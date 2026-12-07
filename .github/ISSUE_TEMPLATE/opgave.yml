@@ -1,0 +1,49 @@
+name: Teknisk opgave
+description: Afgræns en ændring eller afklaring, som gruppen og en kodeagent kan efterprøve.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Søg efter eksisterende issues først. Vælg ansvarlig, milepæl og [Kanban-OKIT-eksamen](https://github.com/users/nixhajete09/projects/4).
+        Brug kilde-ID og syntetiske eksempler. Hold interne bilag, personoplysninger og nøgler ude af GitHub.
+  - type: dropdown
+    id: type
+    attributes:
+      label: Opgavetype
+      options:
+        - Afklaring eller beslutning
+        - Funktion
+        - Fejl
+        - Teknisk dokumentation eller arbejdsform
+        - Release eller hotfix
+    validations:
+      required: true
+  - type: textarea
+    id: behov
+    attributes:
+      label: Behov og grundlag
+      description: Hvem skal gøre hvad, hvorfor og med hvilken forventet effekt? Angiv kilde eller relateret issue og markér antagelser.
+    validations:
+      required: true
+  - type: textarea
+    id: ramme
+    attributes:
+      label: Omfang og mandat
+      description: Hvad må ændres? Hvilke valg, data og afhængigheder er stadig åbne? Hvad kræver afklaring med gruppen?
+    validations:
+      required: true
+  - type: textarea
+    id: accept
+    attributes:
+      label: Acceptkriterier og kontrol
+      description: Angiv observerbare resultater og en metode, en anden kan gentage. Medtag relevant fejlvej eller alternativ.
+      placeholder: |
+        - [ ] Givet … når … så …
+        - [ ] Ved … forventes …
+    validations:
+      required: true
+  - type: textarea
+    id: risiko
+    attributes:
+      label: Data, risiko og afhængigheder
+      description: Angiv datagrundlag, påvirkede roller, relevante adgangskrav og eventuelle blokeringer. Link til beslutningsnotat ved større valg.
