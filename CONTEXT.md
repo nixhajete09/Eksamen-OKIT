@@ -2,11 +2,11 @@
 
 ## Det har vi besluttet
 
-MBFOOD er casevirksomheden. Vi arbejder med det tekniske produkt først. Gruppen bruger GitFlow, GitHub Projects og menneskeligt review. Beslutninger om brugerforløb, teknologi, data og måltal træffes på grundlag af validerede behov. [Arbejdsform](docs/beslutninger/0001-arbejdsform.md)
+Vi udvikler en prototype til MBFOOD. Gruppen bruger GitFlow, GitHub Projects og menneskeligt review. Beslutninger om brugerforløb, teknologi, data og måltal træffes på grundlag af validerede behov. [Arbejdsform](docs/beslutninger/0001-arbejdsform.md)
 
 ## Hvad ved vi om behovene?
 
-Den interne *MB Food Behovsbeskrivelse*, v0.46 med tilføjelser, beskriver vareflowet fra indkøb til levering og opfølgning. De 17 behov B01–B17 er kandidater til afklaring. Tag udgangspunkt i én overlevering og kontrollér, hvad næste rolle skal vide og gøre. Brug behovs-ID og sidetal i stedet for at kopiere bilag.
+MBFOODs vareflow går fra indkøb til levering og opfølgning. De 17 behov B01–B17 fra den interne behovsbeskrivelse v0.46 med tilføjelser er kandidater til afklaring. Angiv behovs-ID som kilde i issuet. Beskriv overleveringen med rolle, beslutning og et anonymiseret eksempel, så en udvikler kan forstå opgaven uden adgang til det interne materiale.
 
 | Spørgsmål til afklaring | Hvad kan afgøre det? |
 | --- | --- |
@@ -19,12 +19,12 @@ Markér kilden som observation, udsagn, foreløbig fortolkning eller åbent spø
 
 ## Erfaringer vi vil bruge
 
-- **Delopgave 1.** Gør det synligt, hvilket alternativ analysen fik os til at fravælge. Knyt den valgte kapabilitet til en handling og en målbar gevinst.
-- **Delopgave 2.** Lad en anden prøve kerneforløbet. Vis hvorfor data er relevante for beslutningen, og efterprøv lagring, adgang, fejl og gendannelse. Lad domæne- og datamodel følge ændringerne i koden.
-- **Tværgående feedback.** Kan en anden i gruppen udpege reglen i koden, forklare vurderingen af et AI-forslag og gentage kontrollen? Gem svaret i PR'en, mens detaljerne er friske.
+- **Prioritering.** Gør det synligt, hvilket alternativ analysen fik os til at fravælge. Knyt den valgte kapabilitet til en handling og en målbar gevinst.
+- **Afprøvning.** Lad en anden prøve kerneforløbet. Vis hvorfor data er relevante for beslutningen, og efterprøv lagring, adgang, fejl og gendannelse. Lad domæne- og datamodel følge ændringerne i koden.
+- **Review.** Kan en anden i gruppen udpege reglen i koden, forklare vurderingen af et AI-forslag og gentage kontrollen? Gem svaret i PR'en, mens detaljerne er friske.
 
 ## Kilder og vedligehold
 
-Den endelige eksamensopgave §§ 1.2–1.6 og 2.2 angiver kravene. Vurderingsmatrix R1–R8 og *Delopgaver, feedback og eksamen* s. 9–22 bruges til review. Internt casegrundlag s. 1–4 og 26–28 forklarer kildestatus og validering. Aftaler om arbejdsform står i [issue #5](https://github.com/nixhajete09/Eksamen-OKIT/issues/5) og på [tavlen](https://github.com/users/nixhajete09/projects/4).
+Se [produktmålene](README.md) og [de tekniske kontroller](ARCHITECTURE.md). Aftaler om arbejdsform står i [issue #5](https://github.com/nixhajete09/Eksamen-OKIT/issues/5) og på [tavlen](https://github.com/users/nixhajete09/projects/4).
 
 Opdatér denne side ved en bekræftet ændring med dato, grundlag og link til beslutningen. Behold opgavestatus på tavlen.

@@ -19,7 +19,7 @@ Vi skal udvikle en afgrænset prototype, som hjælper en medarbejder hos MBFOOD 
 | Hvad bidrager data med? | En evalueret prædiktiv model eller ML-model som domæneservice og selvstændige BI-dashboards med et defineret beslutningsformål. |
 | Kan andre afprøve den? | Reproducerbar opsætning, build, test, deployment, adgangskontrol, driftsobservationer og gendannelse på en identificerbar version. |
 
-[Arkitektur og efterprøvning](ARCHITECTURE.md) viser, hvad vi skal dokumentere under udviklingen. Ved aflevering skal rapport, repo og en demo på 5–10 minutter med vores egne stemmer bygge på den samme version.
+Se [arkitektur og efterprøvning](ARCHITECTURE.md) for de tekniske valg og test. Før hver release skal en ny udvikler kunne følge README fra en ren installation, afprøve kerneforløbet med eksempeldata og kontrollere resultatet på den angivne version.
 
 ## AI i udviklingen
 

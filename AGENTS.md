@@ -2,6 +2,8 @@
 
 Du arbejder på det tekniske produkt til MBFOOD. Læs [kontekst](CONTEXT.md), [aktuel milepæl](PLANS.md) og [arbejdsregler](CONTRIBUTING.md). Brug den aktuelle bestilling, et konkret GitHub-issue og gruppens vedtagne beslutninger til at afgrænse arbejdet.
 
+**Produktet skal kunne stå alene.** Skriv til brugere og udviklere. Beskriv formål, adfærd, opsætning og test i repoet. Udelad altid omtale af og links til andre studieafleveringer i brugerfladen, koden, dokumentationen, agentfilerne og på GitHub. Forklar tekniske valg dér, hvor de bruges.
+
 ## Før ændringer
 
 1. Læs issue, relevante kommentarer, acceptkriterier og den berørte kode. Bekræft repo, branch og lokale ændringer med `git remote -v`, `git status -sb` og `git fetch origin`. Bevar andres arbejde.
