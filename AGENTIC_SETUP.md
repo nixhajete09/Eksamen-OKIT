@@ -21,9 +21,9 @@ Ved manglende adgang gemmes et lokalt udkast med den præcise udestående handli
 ## Hvilket spor gemmer vi?
 
 - PR'en indeholder de konkrete kontroller og hvad mennesket ændrede, afviste eller mangler at kontrollere. Brug egne Git-identiteter. Angiv agentens bidrag i commitbeskeden, fx `AI-assisted-by: OpenAI Codex`. Brug `Co-authored-by` ved reelt medforfatterskab med verificeret identitet.
-- [AI-loggen](.agents/memory/ai-bidrag.md) samler væsentlige bidrag pr. opgave. Opdatér [README](README.md) ved første AI-assisterede kode og når brugen ændres. Gruppen samler ved aflevering et særskilt AI-bilag om værktøj, formål, berørte dele, kontrol og tilpasning. Modellens rolle i selve produktet dokumenteres i arkitekturen.
+- [AI-loggen](.agents/memory/ai-bidrag.md) samler værktøj, formål, berørte filer, kontroller og menneskelige tilpasninger pr. opgave. Opdatér [README](README.md) ved første AI-assisterede kode og når brugen ændres. Beskriv en eventuel models rolle i selve produktet i [arkitekturen](ARCHITECTURE.md).
 - Et [beslutningsnotat](docs/beslutninger/skabelon.md) fastholder væsentlige alternativer og konsekvenser. Brug [arbejdsgangen for evaluering](.agents/workflows/evaluering.md), når der foreligger et resultat. GitHub er kilden til aktuel status. Varig viden deles i repoet, så den næste udvikler kan fortsætte ud fra filerne.
 
 ## Afprøv opsætningen
 
-Åbn repoet, og brug [et opgaveeksempel](.agents/prompts/opgaver.md). Kan agenten finde det rigtige issue, skelne aftaler fra hypoteser og foreslå en test, før den ændrer noget? Bed derefter en medstuderende følge PR'en fra behov til resultat. Hvis et led mangler, så ret arbejdsgangen i det dokument, der ejer den.
+Åbn repoet, og brug [et opgaveeksempel](.agents/prompts/opgaver.md). Kan agenten finde det rigtige issue, skelne aftaler fra hypoteser og foreslå en test, før den ændrer noget? Bed derefter en anden udvikler følge PR'en fra behov til resultat. Hvis et led mangler, så ret arbejdsgangen i det dokument, der ejer den.

@@ -26,6 +26,7 @@
 
 - [ ] Målbranch, issue, omfang og Kanban-status passer sammen.
 - [ ] Den centrale påstand er efterprøvet, og risici er håndteret.
+- [ ] En ny bruger eller udvikler kan forstå og efterprøve ændringen ud fra repoets egne filer.
 - [ ] Dokumentation og AI-log afspejler den faktiske ændring.
 
 En anden i gruppen skal godkende den aktuelle ændring på GitHub før merge.
