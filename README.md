@@ -1,15 +1,28 @@
-# Eksamen-OKIT
+# Eksamen-OKIT · MBFOOD
 
-Vi skal vise, hvordan en digital løsning kan hjælpe en virksomhed med at træffe en konkret beslutning. Vi vælger ét forretningsproblem, beskriver hvem der skal bruge løsningen, og aftaler, hvordan vi måler effekten.
+Vi skal udvikle en afgrænset prototype, som hjælper en medarbejder hos MBFOOD med at træffe en konkret beslutning. Før vi vælger løsning, skal vi kunne svare på tre spørgsmål. Hvem træffer beslutningen? Hvilke oplysninger har personen på det tidspunkt? Hvordan kan vi se, om resultatet bliver bedre?
 
-## Hvad skal vi levere?
+**Status ved projektstart** · Vi har valgt case og arbejdsform. Brugerforløb, succeskriterium, arkitektur og teknologier er åbne. Repoet indeholder indtil videre projektets arbejdsgrundlag. Start- og testkommandoer bliver tilføjet med den første kørbare version.
 
-- **Rapport** – Vi begrunder vores valg af problem, arkitektur og data og vurderer løsningens værdi og begrænsninger.
-- **Fungerende prototype (MVP)** – Vi demonstrerer ét centralt brugerforløb med en integration og en cloud- eller containertjeneste.
-- **Analyse og beslutningsstøtte** – En prædiktiv model eller ML-model indgår som domæneservice. En separat BI-løsning viser de nøgletal, brugeren skal handle på.
-- **Test og drift** – Vi automatiserer build, test og deployment og dokumenterer sikkerhed, overvågning og gendannelse ved fejl.
-- **Demonstration** – En video på 5–10 minutter viser løsningen i brug. Repoet skal indeholde kode, versionshistorik og en vejledning til at køre løsningen.
+## Start her
 
-## Til godkendelse
+1. Find det tekniske issue på [Kanban-OKIT-eksamen](https://github.com/users/nixhajete09/projects/4). Se [milepælene](PLANS.md) og [det vi ved om casen](CONTEXT.md).
+2. Aftal acceptkriterier og ansvarlig. Følg [GitFlow og Kanban](CONTRIBUTING.md) fra opgavebranch til review i `dev` og senere release på `main`.
+3. Arbejder du med en kodeagent, så start med [AGENTS.md](AGENTS.md). Brug [eksemplerne på opgaver](.agents/prompts/opgaver.md) til at afgrænse mandatet.
 
-Hvilken beslutning skal prototypen understøtte, hvem træffer den, og hvilket nøgletal viser, om løsningen hjælper?
+## Hvad skal kunne demonstreres?
+
+| Spørgsmål | Hvad vi skal kunne vise |
+| --- | --- |
+| Hjælper løsningen? | Ét brugerforløb, en begrundet regel, et målbart resultat og en relevant fejlsituation. |
+| Hvordan virker den? | En fungerende integration eller teknisk komponent på en cloud- eller containertjeneste. Følg en regel fra domænemodel gennem kode til gemte data. |
+| Hvad bidrager data med? | En evalueret prædiktiv model eller ML-model som domæneservice og selvstændige BI-dashboards med et defineret beslutningsformål. |
+| Kan andre afprøve den? | Reproducerbar opsætning, build, test, deployment, adgangskontrol, driftsobservationer og gendannelse på en identificerbar version. |
+
+[Arkitektur og efterprøvning](ARCHITECTURE.md) viser, hvad vi skal dokumentere under udviklingen. Ved aflevering skal rapport, repo og en demo på 5–10 minutter med vores egne stemmer bygge på den samme version.
+
+## AI i udviklingen
+
+Vi bruger OpenAI Codex som kodeagent. Ved opstart har Codex udarbejdet arbejdsregler, skabeloner og dokumentation samt kontrolleret deres sammenhæng. Produktkoden kommer i en senere fase. Når agenten bidrager til kode, beskriver vi her de berørte dele, hvordan vi brugte agenten, og hvilke kontroller og rettelser gruppen foretog.
+
+Se [agentopsætning og ansvar](AGENTIC_SETUP.md) og [log over AI-bidrag](.agents/memory/ai-bidrag.md). En anden i gruppen gennemgår ændringerne inden merge.

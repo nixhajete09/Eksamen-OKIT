@@ -1,0 +1,12 @@
+# Lokale filer og private nøgler
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Lokal mappe til privat arbejdsmateriale
+/private/

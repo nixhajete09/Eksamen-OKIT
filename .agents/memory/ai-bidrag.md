@@ -1,0 +1,15 @@
+# Væsentlige AI-bidrag
+
+Loggen er grundlag for gruppens AI-deklaration. Notér kun det, der faktisk skete. Henvis til reviewet for den menneskelige kontrol. Et åbent kontrolpunkt beskrives som afventende, indtil der er belæg.
+
+## 7. december 2026 · Arbejdsgang og dokumentation
+
+- **Opgave og ansvarlig** · [#11](https://github.com/nixhajete09/Eksamen-OKIT/issues/11), johanniemann. Relateret til [#5](https://github.com/nixhajete09/Eksamen-OKIT/issues/5).
+- **Værktøj og formål** · OpenAI Codex med læsende underagenter til kildegennemgang. Formålet var at bruge eksamenskrav, feedback og gruppens GitHub-aftaler i den tekniske arbejdsgang.
+- **Bidrag** · Udkast til README, AGENTS, arbejdsform, planer, arkitekturvejledning, beslutningsnotat, GitHub-skabeloner og agentfiler på `feature/11-agentopsaetning`.
+- **Grundlag og kontrol** · Agenten sammenholdt de eksisterende branches, issue #5, tavlens kolonner og M1–M5 med arbejdsformen. En læsende agent opdagede, at en diff mellem commits kunne overse nye lokale filer. Kontrollen omfatter derfor også nye filer og lokale ændringer før commit. En anden i gruppen skal afprøve forløbet og tage stilling til status efter integration i dev.
+- **Menneskelig vurdering** · Afventer review. Gruppens bestilling fastlagde GitFlow, Kanban og MBFOOD samt tidspunktet for CI/CD.
+
+## Ved næste bidrag
+
+Tilføj dato, issue og ansvarlig, værktøj og kendt model/version, formål, berørte filer, genereret resultat, agentens kontroller, personens egne rettelser eller fravalg, resterende begrænsning og link til PR eller commit. Udelad rå samtaler og interne bilag.
