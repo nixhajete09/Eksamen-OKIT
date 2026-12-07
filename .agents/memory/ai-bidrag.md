@@ -8,7 +8,7 @@ Loggen er grundlag for gruppens AI-deklaration. Notér kun det, der faktisk sket
 - **Værktøj og formål** · OpenAI Codex med læsende underagenter til kildegennemgang. Formålet var at bruge eksamenskrav, feedback og gruppens GitHub-aftaler i den tekniske arbejdsgang.
 - **Bidrag** · Udkast til README, AGENTS, arbejdsform, planer, arkitekturvejledning, beslutningsnotat, GitHub-skabeloner og agentfiler på `feature/11-agentopsaetning`.
 - **Grundlag og kontrol** · Agenten sammenholdt de eksisterende branches, issue #5, tavlens kolonner og M1–M5 med arbejdsformen. En læsende agent opdagede, at en diff mellem commits kunne overse nye lokale filer. Kontrollen omfatter derfor også nye filer og lokale ændringer før commit. En anden i gruppen skal afprøve forløbet og tage stilling til status efter integration i dev.
-- **Menneskelig vurdering** · Afventer review. Gruppens bestilling fastlagde GitFlow, Kanban og MBFOOD samt tidspunktet for CI/CD.
+- **Menneskelig vurdering** · Afventer [review i #12](https://github.com/nixhajete09/Eksamen-OKIT/pull/12). Gruppens bestilling fastlagde GitFlow, Kanban og MBFOOD samt tidspunktet for CI/CD.
 
 ## Ved næste bidrag
 

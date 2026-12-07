@@ -14,7 +14,7 @@ Milepælskortene M1–M9 giver overblik. Opret et nummereret issue i Eksamen-OKI
 | In review | PR'en er klar med testresultater og link til issuet. Ved ændringsønsker går kortet tilbage til In progress. Efter merge i dev noteres commit og udestående release på kortet. |
 | Done | Ændringen er verificeret på main, kriterierne er opfyldt og issuet lukket. For en ren afklaring er et dokumenteret og accepteret svar tilstrækkeligt. |
 
-Den ansvarlige kontrollerer status efter hvert skift, også når GitHub flytter kort automatisk. Ret et for tidligt statusskift. Brug tavlens viste kapacitetsgrænser til at prioritere færdiggørelse. Arbejd videre på samme kort ved review.
+Kontrollér både status ved issue-titlen og feltet **Projects → Kanban-OKIT-eksamen → Status**. Tavlen følger projektfeltet. Ved oprettelsen af [#11](https://github.com/nixhajete09/Eksamen-OKIT/issues/11) satte en projektregel kortet i Backlog, mens issuet stod i In progress. Kontrollér derfor begge felter efter oprettelse, review og merge. Brug tavlens viste kapacitetsgrænser til at prioritere færdiggørelse. Arbejd videre på samme kort ved review.
 
 ## Brancher og retning
 
@@ -47,7 +47,7 @@ Alle committer eget arbejde løbende. Brug små commits, der forklarer ændringe
 
 ### Review og release
 
-1. Kontrollér base og diff. Åbn en [PR](.github/pull_request_template.md) mod `dev` med fx `Refs #11`. Indsæt PR-linket i issuet eller brug Development-feltet. En anden i gruppen kontrollerer acceptkriterier, forklaring, ændrede data, test og risiko. Nye commits efter godkendelse gennemgås igen.
+1. Kontrollér base og diff. Åbn en [PR](.github/pull_request_template.md) mod `dev` med fx `Refs #11`. Kontrollér, at linket til PR’en vises i issuets aktivitet. Tilføj det manuelt, hvis det mangler. En anden i gruppen kontrollerer acceptkriterier, forklaring, ændrede data, test og risiko. Nye commits efter godkendelse gennemgås igen.
 2. Merge først efter mindst én anden persons godkendelse og beståede relevante kontroller. Bevar commit- og reviewhistorik. Notér den integrerede commit i issuet. Samme reviewregel gælder release, hotfix og tilbageførsel.
 3. Opret release fra en aftalt `dev`-version. Frys funktionaliteten og medtag kun nødvendige rettelser. Gennemgå commits og kør `git diff origin/main HEAD` på releasebranchen. Hvis `main` har rettelser, der mangler i `dev`, afstem dem via en reviewet PR og opdatér kandidaten. Afprøv kandidaten og angiv tilbageføringsplan.
 4. I PR'en til `main` bruges én linje med `Closes #<nummer>` pr. færdigt issue. GitHub fortolker lukkende nøgleord ved merge til standardbranchen. Tjek den faktiske version og kortenes status efter merge. Ved fejl genåbnes berørte issues, og seneste fungerende version bruges som udgangspunkt for gendannelse.
