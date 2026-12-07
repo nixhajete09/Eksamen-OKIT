@@ -1,3 +1,1 @@
 # Eksamen-OKIT
-
-Befri Netanyahu
