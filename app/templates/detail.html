@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% from 'ui.html' import rows, inputs, icon %}
+{% set k = item.kind %}
+{% block title %}{{ item.id }} · {{ item.title }}{% endblock %}
+
+{% block body %}
+  <a href="/{{ kinds[k][0] }}" class="crumb">‹ {{ plural[k] }}</a>
+  <div class="recordhead">
+    <span class="bigicon">{{ icon(kinds[k][2]) }}</span>
+    <div>
+      <p class="eyebrow">{{ kinds[k][1] }} · {{ item.id }}</p>
+      <h1>{{ item.title }}</h1>
+    </div>
+  </div>
+  {% if saved %}
+    <p class="saved" role="status">{{ icon('check') }} Gemt på {{ item.id }}.</p>
+  {% endif %}
+
+  <div class="split">
+    <section class="panel">
+      <div class="sectionhead">
+        <h2>Oplysninger</h2>
+        <span class="tag">{{ item.status }}</span>
+      </div>
+      <dl class="facts">
+        {% for key, v in item.fields %}
+          <div>
+            <dt>{{ key }}</dt>
+            <dd>{{ v if v is not none else '–' }}</dd>
+          </div>
+        {% endfor %}
+      </dl>
+    </section>
+
+    {% if k == 'indkoeb' and role == 'modtagelse' and item.remaining %}
+      <section class="panel action">
+        <h2>Modtag leveringen</h2>
+        <p>Registrér de kasser, der er kommet fra {{ item.supplier }}.</p>
+        <form class="stack" action="/arbejde/receive" method="post">
+          {{ inputs(csrf) }}
+          <input type="hidden" name="purchase_id" value="{{ item.id }}">
+          <label>Partimærke på kasserne
+            <input name="lot" placeholder="Fx FISK-02" required maxlength="64">
+          </label>
+          <label>Modtagne kasser
+            <input type="number" name="quantity" min="1" max="{{ item.remaining }}"
+                   value="{{ item.remaining }}" required>
+          </label>
+          <button class="primary">Gem modtagelse</button>
+        </form>
+      </section>
+
+    {% elif k == 'parti' and role == 'lager' %}
+      <section class="panel action">
+        <h2>Placér partiet</h2>
+        <form class="stack" action="/arbejde/place" method="post">
+          {{ inputs(csrf) }}
+          <input type="hidden" name="lot_id" value="{{ item.id }}">
+          <label>Lagerplads
+            <input name="location" value="{{ item.location }}" required maxlength="64">
+          </label>
+          <label>Status
+            <select name="status">
+              {% for st in ['Modtaget', 'Klar til salg', 'Til kontrol'] %}
+                <option {{ 'selected' if st == item.status }}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button class="primary">Opdatér lagerparti</button>
+        </form>
+      </section>
+
+    {% elif k == 'kunde' and role == 'salg' %}
+      <section class="panel action">
+        <h2>Opret en salgsordre</h2>
+        <form class="stack" action="/arbejde/sell" method="post">
+          {{ inputs(csrf) }}
+          <input type="hidden" name="customer_id" value="{{ item.id }}">
+          <label>Vare
+            <select required name="product_id">
+              {% for v in data.lists.vare if v.available > 0 %}
+                <option value="{{ v.id }}">{{ v.title }} · {{ v.available }} ledige kasser</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Antal kasser
+            <input type="number" name="quantity" min="1" required>
+          </label>
+          <button class="primary">Opret ordre</button>
+        </form>
+      </section>
+
+    {% elif k == 'ordre' and role == 'salg' and item.remaining %}
+      <section class="panel action">
+        <h2>Udlevér til kunden</h2>
+        <p>De udleverede kasser forlader lageret, når du gemmer.</p>
+        <form class="stack" action="/arbejde/dispatch" method="post">
+          {{ inputs(csrf) }}
+          <input type="hidden" name="order_id" value="{{ item.id }}">
+          <label>Tag kasser fra
+            <select name="lot_id" required>
+              {% for l in data.lists.parti
+                 if l.product_id == item.product_id and l.quantity > 0 and l.status == 'Klar til salg' %}
+                <option value="{{ l.id }}">{{ l.title }} · {{ l.location }} · {{ l.quantity }} kasser</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Kasser til udlevering
+            <input type="number" min="1" max="{{ item.remaining }}" name="quantity"
+                   value="{{ item.remaining }}" required>
+          </label>
+          <button class="primary">Registrér udlevering</button>
+        </form>
+      </section>
+
+    {% elif k == 'betaling' and role == 'oekonomi' and not item.paid_at %}
+      <section class="panel action">
+        <h2>Registrér kundens betaling</h2>
+        <p>Åbn ordren nedenfor for at se udleveringen. Når alle kasser er udleveret og pengene er modtaget, kan du markere betalingen her.</p>
+        <form method="post" action="/arbejde/pay">
+          {{ inputs(csrf) }}
+          <input type="hidden" name="order_id" value="{{ item.order_id }}">
+          <button class="primary">Markér som betalt</button>
+        </form>
+      </section>
+
+    {% else %}
+      <section class="panel handoff">
+        <h2>Næste skridt</h2>
+        {% if k == 'indkoeb' and item.remaining %}
+          <p>Varemodtageren bruger {{ item.id }} ved rampen og registrerer, hvad der er kommet.</p>
+          <a href="/login?next={{ item.path }}">Skift rolle på denne ordre {{ icon('arrow') }}</a>
+        {% elif k == 'parti' and item.status == 'Modtaget' %}
+          <p>Lageransvarlig kan nu vælge plads og gøre kasserne klar til salg.</p>
+          <a href="/login?next={{ item.path }}">Skift rolle på dette parti {{ icon('arrow') }}</a>
+        {% elif k == 'parti' and item.status == 'Klar til salg' %}
+          <p>Salg kan oprette en ordre fra kundens profil og udlevere kasser fra dette parti.</p>
+          <a href="{{ '/Kunder/K28475' if role == 'salg' else '/login?next=/Kunder/K28475' }}">Fortsæt hos kunden {{ icon('arrow') }}</a>
+        {% elif k == 'ordre' %}
+          <p>Ordrens betaling følger med under tilknyttede kort.</p>
+          <a href="/Betalinger/{{ item.payment_id }}">Åbn {{ item.payment_id }} {{ icon('arrow') }}</a>
+        {% elif k == 'betaling' and not item.paid_at %}
+          <p>Økonomi kan registrere betalingen, når kasserne er udleveret.</p>
+          <a href="/login?next={{ item.path }}">Skift rolle på betalingen {{ icon('arrow') }}</a>
+        {% else %}
+          <p>Følg de tilknyttede kort for at se, hvad der er sket med varen eller handlen.</p>
+        {% endif %}
+      </section>
+    {% endif %}
+  </div>
+
+  {% if item.links %}
+    <section class="panel tablepanel">
+      <div class="sectionhead">
+        <h2>Tilknyttede kort</h2>
+      </div>
+      {{ rows(item.links) }}
+    </section>
+  {% endif %}
+{% endblock %}

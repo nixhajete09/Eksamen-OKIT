@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from 'ui.html' import rows, icon, inputs %}
+{% block title %}{{ plural[kind] if kind else 'Søgning' }}{% endblock %}
+
+{% block body %}
+  <p class="eyebrow">Kartotek</p>
+  <h1>{{ plural[kind] if kind else 'Søgeresultater' }}</h1>
+  <p class="muted">{{ 'Vælg et nummer for at åbne kortet.' if kind
+                      else ('Fundet på “' ~ q ~ '”' if q else 'Alle kort, du har adgang til.') }}</p>
+
+  {% if role == 'salg' and kind == 'kunde' %}
+    <details class="panel">
+      <summary>Opret en kunde</summary>
+      <form method="post" action="/arbejde/customer" class="stack">
+        {{ inputs(csrf) }}
+        <label>Kundens navn
+          <input name="name" maxlength="100" required>
+        </label>
+        <button class="primary">Opret kunde</button>
+      </form>
+    </details>
+  {% endif %}
+
+  <section class="panel tablepanel">
+    {{ rows(rows_list) }}
+  </section>
+{% endblock %}

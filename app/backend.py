@@ -1,0 +1,404 @@
+"""Den samme ordre, vare og kunde på tværs af fem arbejdsopgaver."""
+import hashlib
+import json
+import re
+from uuid import UUID
+
+from sqlalchemy import func, select, text
+
+from . import models as db
+from .models import initialize
+from .security import ROLES
+
+KINDS = {
+    "vare": ("V", "Varer"), "indkoeb": ("I", "Indkoeb"), "parti": ("P", "Partier"),
+    "kunde": ("K", "Kunder"), "ordre": ("O", "Ordre"), "betaling": ("B", "Betalinger"),
+}
+READ = {
+    "indkoeb": ("vare", "indkoeb", "parti"),
+    "modtagelse": ("indkoeb", "vare", "parti"),
+    "lager": ("parti", "vare", "indkoeb"),
+    "salg": ("kunde", "ordre", "vare", "parti", "betaling"),
+    "oekonomi": ("betaling", "ordre", "kunde"),
+}
+WRITE = {"buy": "indkoeb", "receive": "modtagelse", "place": "lager",
+         "customer": "salg", "sell": "salg", "dispatch": "salg", "pay": "oekonomi"}
+LOT_STATUSES = ("Modtaget", "Klar til salg", "Til kontrol")
+
+
+class Problem(ValueError):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+
+# Hver række er en side i platformen. Et resttal beregnes ud fra de registrerede bevægelser.
+QUERIES = {
+    "vare": """
+        SELECT p.id, p.name AS title, p.supplier, p.price_ore,
+               coalesce(l.stock, 0) AS stock, coalesce(l.ready, 0) AS ready,
+               coalesce(s.reserved, 0) AS reserved
+        FROM mb_products p
+        LEFT JOIN (
+            SELECT i.product_id, sum(l.quantity) AS stock,
+                   sum(CASE WHEN l.status = 'Klar til salg' THEN l.quantity ELSE 0 END) AS ready
+            FROM mb_lots l JOIN mb_purchases i ON i.id = l.purchase_id GROUP BY i.product_id
+        ) l ON l.product_id = p.id
+        LEFT JOIN (
+            SELECT s.product_id, sum(s.ordered - coalesce(d.shipped, 0)) AS reserved
+            FROM mb_sales s LEFT JOIN (
+                SELECT sale_id, sum(quantity) AS shipped FROM mb_shipments GROUP BY sale_id
+            ) d ON d.sale_id = s.id GROUP BY s.product_id
+        ) s ON s.product_id = p.id""",
+    "indkoeb": """
+        SELECT i.id, p.name AS title, p.supplier, i.product_id, i.ordered, i.created_at,
+               coalesce(l.received, 0) AS received
+        FROM mb_purchases i JOIN mb_products p ON p.id = i.product_id
+        LEFT JOIN (
+            SELECT purchase_id, sum(received) AS received FROM mb_lots GROUP BY purchase_id
+        ) l ON l.purchase_id = i.id""",
+    "parti": """
+        SELECT l.id, l.label AS title, l.label, p.name AS product, i.product_id,
+               l.purchase_id, l.received, l.quantity, l.location, l.status
+        FROM mb_lots l JOIN mb_purchases i ON i.id = l.purchase_id
+        JOIN mb_products p ON p.id = i.product_id""",
+    "kunde": "SELECT id, name AS title FROM mb_customers",
+    "ordre": """
+        SELECT s.id, p.name AS title, c.name AS customer, s.customer_id, s.product_id,
+               s.ordered, s.price_ore, s.created_at, b.id AS payment_id, coalesce(d.shipped, 0) AS shipped
+        FROM mb_sales s JOIN mb_products p ON p.id = s.product_id
+        JOIN mb_customers c ON c.id = s.customer_id JOIN mb_payments b ON b.order_id = s.id
+        LEFT JOIN (
+            SELECT sale_id, sum(quantity) AS shipped FROM mb_shipments GROUP BY sale_id
+        ) d ON d.sale_id = s.id""",
+    "betaling": """
+        SELECT b.id, c.name AS title, b.amount_ore, b.paid_at, b.order_id, s.customer_id
+        FROM mb_payments b JOIN mb_sales s ON s.id = b.order_id
+        JOIN mb_customers c ON c.id = s.customer_id""",
+}
+
+REFERENCES = {"product_id": "vare", "purchase_id": "indkoeb", "customer_id": "kunde",
+              "order_id": "ordre", "payment_id": "betaling"}
+
+
+def _id(kind, number):
+    return KINDS[kind][0] + str(number)
+
+
+def _number(kind, value):
+    prefix = KINDS[kind][0]
+    value = str(value).strip().upper()
+    if not re.fullmatch(prefix + r"[1-9][0-9]{0,9}", value):
+        raise Problem(422, f"Angiv et nummer, der starter med {prefix}, efterfulgt af cifre.")
+    number = int(value[1:])
+    if number > 2147483647:
+        raise Problem(422, "Nummeret er for langt.")
+    return number
+
+
+def _access(role):
+    if role not in ROLES:
+        raise Problem(403, "Log ind for at åbne platformen.")
+    return READ[role]
+
+
+def _money(ore):
+    return f"{ore // 100:,}".replace(",", ".") + f",{ore % 100:02d} kr."
+
+
+def _present(kind, row):
+    data = dict(row)
+    data["id"] = _id(kind, data["id"])
+    data["kind"] = kind
+    data["path"] = "/" + KINDS[kind][1] + "/" + data["id"]
+    for field, referenced in REFERENCES.items():
+        if field in data:
+            data[field] = _id(referenced, data[field])
+    if kind == "vare":
+        data["available"] = max(0, data["ready"] - data["reserved"])
+        data["status"] = f'{data["stock"]} på lager'
+    elif kind == "indkoeb":
+        data["remaining"] = data["ordered"] - data["received"]
+        data["status"] = ("Modtaget" if not data["remaining"] else
+                          "Delvist modtaget" if data["received"] else "Bestilt")
+    elif kind == "ordre":
+        data["remaining"] = data["ordered"] - data["shipped"]
+        data["total_ore"] = data["ordered"] * data["price_ore"]
+        data["status"] = ("Udleveret" if not data["remaining"] else
+                          "Delvist udleveret" if data["shipped"] else "Afventer udlevering")
+    elif kind == "betaling":
+        data["status"] = "Betalt" if data["paid_at"] else "Ubetalt"
+    elif kind == "kunde":
+        data["status"] = "Kunde"
+    return data
+
+
+def _rows(conn, kind, condition="", limit=None, **values):
+    # Betingelserne kommer udelukkende fra koden herunder. Brugerværdier er parametre.
+    sql = "SELECT * FROM (" + QUERIES[kind] + ") AS a"
+    if condition:
+        sql += " WHERE " + condition
+    sql += " ORDER BY id DESC"
+    if limit is not None:
+        sql += " LIMIT :limit"
+        values["limit"] = limit
+    return [_present(kind, row) for row in conn.execute(text(sql), values).mappings()]
+
+
+def _one(conn, kind, number):
+    rows = _rows(conn, kind, "id = :number", number=number)
+    if not rows:
+        raise Problem(404, "Vi kunne ikke finde siden med det nummer.")
+    return rows[0]
+
+
+def _suggestion(conn):
+    product = _one(conn, "vare", 10001)
+    purchases = _rows(conn, "indkoeb", "product_id = :product_id AND ordered > received", product_id=10001)
+    incoming = sum(order["remaining"] for order in purchases)
+    quantity = 20 if product["stock"] <= 4 and incoming == 0 else 0
+    if incoming:
+        reason = f"Der er allerede bestilt fiskefilet. Vi venter stadig på {incoming} kasser."
+    elif quantity:
+        reason = f'Der er {product["stock"]} kasser fiskefilet på lager. I dette eksempel foreslår assistenten en levering på 20 kasser.'
+    else:
+        reason = "Der er mere end 4 kasser fiskefilet på lager. Prøvescenariet har ingen bestilling lige nu."
+    return {"product_id": product["id"], "product": product["title"], "supplier": product["supplier"],
+            "stock": product["stock"], "incoming": incoming, "target": 24, "quantity": quantity, "reason": reason}
+
+
+def _visible(role, row):
+    if role not in ("salg", "oekonomi") and "price_ore" in row:
+        return {key: value for key, value in row.items() if key != "price_ore"}
+    return row
+
+
+def dashboard(engine, role):
+    kinds = _access(role)
+    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
+        lists = {kind: [_visible(role, row) for row in _rows(conn, kind, limit=100)] for kind in kinds}
+        counts = {kind: conn.scalar(text("SELECT count(*) FROM (" + QUERIES[kind] + ") a")) for kind in kinds}
+        suggestion = _suggestion(conn) if role == "indkoeb" else None
+    return {"role": role, "lists": lists, "counts": counts, "suggestion": suggestion}
+
+
+def search(engine, role, query=""):
+    kinds = _access(role)
+    query = str(query).strip()
+    if len(query) > 160 or "\x00" in query:
+        raise Problem(422, "Søg med højst 160 tegn.")
+    if "/" in query:
+        query = query.rstrip("/").rsplit("/", 1)[-1]
+    result = []
+    with engine.connect() as conn:
+        for kind in kinds:
+            columns = {
+                "vare": "supplier", "indkoeb": "supplier", "parti": "product, location, status",
+                "ordre": "customer", "betaling": "'B' || id", "kunde": "title",
+            }[kind]
+            condition = f"position(lower(:q) in lower(concat_ws(' ', :prefix || CAST(id AS text), title, {columns}))) > 0"
+            rows = _rows(conn, kind, condition, limit=50, q=query, prefix=KINDS[kind][0])
+            result.extend(_visible(role, row) for row in rows)
+    return result
+
+
+FIELD_LABELS = {
+    "vare": [("supplier", "Forhandler"), ("stock", "På lager"), ("ready", "Klar til salg"),
+             ("reserved", "Lovet til kunder"), ("available", "Ledige til nye salg"), ("price_ore", "Pris pr. kasse")],
+    "indkoeb": [("supplier", "Forhandler"), ("ordered", "Bestilte kasser"), ("received", "Modtaget"), ("remaining", "Mangler")],
+    "parti": [("product", "Vare"), ("location", "Lagerplads"), ("status", "Status"),
+              ("received", "Modtaget i alt"), ("quantity", "Kasser tilbage")],
+    "kunde": [("title", "Kundenavn")],
+    "ordre": [("customer", "Kunde"), ("ordered", "Bestilte kasser"), ("shipped", "Udleveret"),
+              ("remaining", "Klar til udlevering"), ("total_ore", "Ordrebeløb")],
+    "betaling": [("order_id", "Salgsordre"), ("amount_ore", "Beløb"), ("status", "Betalingsstatus")],
+}
+
+
+def detail(engine, role, id):
+    kinds = _access(role)
+    value = str(id).strip().upper()
+    kind = next((name for name, pair in KINDS.items() if value.startswith(pair[0])), None)
+    if kind is None:
+        raise Problem(404, "Nummeret passer ikke til en side.")
+    if kind not in kinds:
+        raise Problem(403, "Din rolle har ikke adgang til denne side.")
+    number = _number(kind, value)
+    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
+        row = _visible(role, _one(conn, kind, number))
+        links = []
+
+        def related(target, condition, **params):
+            if target in kinds:
+                links.extend(_visible(role, x) for x in _rows(conn, target, condition, **params))
+
+        for field, target in REFERENCES.items():
+            if field in row:
+                related(target, "id = :number", number=_number(target, row[field]))
+        if kind == "vare":
+            for target in ("indkoeb", "parti", "ordre"):
+                related(target, "product_id = :number", number=number)
+        elif kind == "kunde":
+            related("ordre", "customer_id = :number", number=number)
+        elif kind == "indkoeb":
+            related("parti", "purchase_id = :number", number=number)
+        elif kind == "parti":
+            related("ordre", "id IN (SELECT sale_id FROM mb_shipments WHERE lot_id = :number)", number=number)
+        elif kind == "ordre":
+            related("parti", "id IN (SELECT lot_id FROM mb_shipments WHERE sale_id = :number)", number=number)
+        row["fields"] = [(label, _money(row[field]) if field.endswith("_ore") else row[field])
+                         for field, label in FIELD_LABELS[kind] if field in row]
+        row["links"] = links
+    return row
+
+
+def metrics(engine):
+    """Driftsoverblikket læser kun fire tal for hele lageret."""
+    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
+        return {
+            "lagerkasser": conn.scalar(select(func.coalesce(func.sum(db.lots.c.quantity), 0))),
+            "aabne_koeb": conn.scalar(text("SELECT count(*) FROM (" + QUERIES["indkoeb"] + ") a WHERE ordered > received")),
+            "aabne_salg": conn.scalar(text("SELECT count(*) FROM (" + QUERIES["ordre"] + ") a WHERE ordered > shipped")),
+            "ubetalte_ordrer": conn.scalar(select(func.count()).select_from(db.payments).where(db.payments.c.paid_at.is_(None))),
+        }
+
+
+def _label(value, maximum, field):
+    if not isinstance(value, str) or not 1 <= len(value.strip()) <= maximum or any(ord(c) < 32 for c in value):
+        raise Problem(422, f"Angiv {field} med 1 til {maximum} tegn.")
+    return value.strip()
+
+
+def _quantity(value):
+    if not isinstance(value, (str, int)) or not re.fullmatch(r"[1-9][0-9]{0,5}", str(value)):
+        raise Problem(422, "Angiv et helt antal kasser mellem 1 og 999.999.")
+    return int(value)
+
+
+def _result(kind, number, message):
+    id = _id(kind, number)
+    return {"id": id, "path": f"/{KINDS[kind][1]}/{id}", "message": message}
+
+
+def _buy(conn, fields):
+    proposal = _suggestion(conn)
+    if fields.get("product_id") != proposal["product_id"]:
+        raise Problem(422, "Vælg varen fra assistentens prøveforslag.")
+    if not proposal["quantity"]:
+        raise Problem(409, proposal["reason"])
+    number = conn.scalar(db.purchases.insert().values(
+        product_id=10001, ordered=proposal["quantity"],
+    ).returning(db.purchases.c.id))
+    return _result("indkoeb", number, "Der er bestilt 20 kasser fiskefilet hos Nordhavn Fisk.")
+
+
+def _receive(conn, fields):
+    number = _number("indkoeb", fields.get("purchase_id"))
+    order = _one(conn, "indkoeb", number)
+    boxes = _quantity(fields.get("quantity"))
+    if boxes > order["remaining"]:
+        raise Problem(409, f'Der mangler kun {order["remaining"]} kasser på indkøbsordren.')
+    label = _label(fields.get("lot"), 64, "partinummeret fra leveringen")
+    lot = conn.scalar(db.lots.insert().values(
+        purchase_id=number, label=label, location="Varemodtagelse",
+        status="Modtaget", received=boxes, quantity=boxes,
+    ).returning(db.lots.c.id))
+    return _result("parti", lot, f"{boxes} kasser er modtaget. Partiet kan nu placeres på lageret.")
+
+
+def _place(conn, fields):
+    number = _number("parti", fields.get("lot_id"))
+    lot = _one(conn, "parti", number)
+    if not lot["quantity"]:
+        raise Problem(409, "Alle kasser fra dette parti er udleveret.")
+    location = _label(fields.get("location"), 64, "en lagerplads")
+    status = fields.get("status")
+    if status not in LOT_STATUSES:
+        raise Problem(422, "Vælg en af de viste lagerstatusser.")
+    conn.execute(db.lots.update().where(db.lots.c.id == number).values(location=location, status=status))
+    return _result("parti", number, "Partiets lagerplads og status er gemt.")
+
+
+def _customer(conn, fields):
+    name = _label(fields.get("name"), 100, "kundens navn")
+    number = conn.scalar(db.customers.insert().values(name=name).returning(db.customers.c.id))
+    return _result("kunde", number, "Kunden er oprettet.")
+
+
+def _sell(conn, fields):
+    customer = _number("kunde", fields.get("customer_id"))
+    _one(conn, "kunde", customer)
+    number = _number("vare", fields.get("product_id"))
+    product = _one(conn, "vare", number)
+    boxes = _quantity(fields.get("quantity"))
+    if boxes > product["available"]:
+        raise Problem(409, f'Kun {product["available"]} kasser er ledige til et nyt salg.')
+    order = conn.scalar(db.orders.insert().values(
+        customer_id=customer, product_id=number, ordered=boxes, price_ore=product["price_ore"],
+    ).returning(db.orders.c.id))
+    conn.execute(db.payments.insert().values(order_id=order, amount_ore=product["price_ore"] * boxes))
+    return _result("ordre", order, f"Salgsordren er oprettet. {boxes} kasser er lovet til kunden.")
+
+
+def _dispatch(conn, fields):
+    number = _number("ordre", fields.get("order_id"))
+    order = _one(conn, "ordre", number)
+    lot_id = _number("parti", fields.get("lot_id"))
+    lot = _one(conn, "parti", lot_id)
+    boxes = _quantity(fields.get("quantity"))
+    if lot["product_id"] != order["product_id"] or lot["status"] != "Klar til salg":
+        raise Problem(409, "Vælg et salgsklart parti med varen på denne ordre.")
+    if boxes > order["remaining"] or boxes > lot["quantity"]:
+        raise Problem(409, "Antallet overstiger de kasser, der mangler på ordren eller er tilbage i partiet.")
+    conn.execute(db.shipments.insert().values(sale_id=number, lot_id=lot_id, quantity=boxes))
+    conn.execute(db.lots.update().where(db.lots.c.id == lot_id).values(quantity=db.lots.c.quantity - boxes))
+    return _result("ordre", number, f"{boxes} kasser er udleveret til kunden og trukket fra lageret.")
+
+
+def _pay(conn, fields):
+    number = _number("ordre", fields.get("order_id"))
+    order = _one(conn, "ordre", number)
+    if order["remaining"]:
+        raise Problem(409, "Registrér betalingen, når hele ordren er udleveret.")
+    payment = _number("betaling", order["payment_id"])
+    if _one(conn, "betaling", payment)["paid_at"] is not None:
+        return _result("betaling", payment, "Betalingen er allerede registreret.")
+    conn.execute(db.payments.update().where(db.payments.c.id == payment).values(paid_at=func.now()))
+    return _result("betaling", payment, "Betalingen er registreret.")
+
+
+HANDLERS = {"buy": _buy, "receive": _receive, "place": _place, "customer": _customer,
+            "sell": _sell, "dispatch": _dispatch, "pay": _pay}
+
+
+ACTION_FIELDS = {
+    "buy": {"product_id"}, "receive": {"purchase_id", "quantity", "lot"},
+    "place": {"lot_id", "location", "status"}, "customer": {"name"},
+    "sell": {"customer_id", "product_id", "quantity"},
+    "dispatch": {"order_id", "lot_id", "quantity"}, "pay": {"order_id"},
+}
+
+
+def act(engine, role, action, /, *, request_id=None, **fields):
+    _access(role)
+    if action not in HANDLERS or WRITE[action] != role:
+        raise Problem(403, "Din rolle har ikke adgang til denne handling.")
+    if fields.keys() != ACTION_FIELDS[action]:
+        raise Problem(422, "Brug de viste felter til denne handling.")
+    try:
+        key = str(UUID(str(request_id)))
+    except ValueError as exc:
+        raise Problem(422, "Åbn formularen igen for at få et gyldigt handlingsnummer.") from exc
+    payload = json.dumps([role, action, fields], ensure_ascii=True, sort_keys=True, default=str)
+    fingerprint = hashlib.sha256(payload.encode()).hexdigest()
+    with engine.begin() as conn:
+        # Demoen har ét lager. Behandl én ændring ad gangen, så to salg ikke lover de samme kasser.
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('mbfood.platform.write'))"))
+        previous = conn.execute(select(db.requests).where(db.requests.c.request_id == key)).mappings().one_or_none()
+        if previous:
+            if previous["fingerprint"] != fingerprint:
+                raise Problem(409, "Handlingsnummeret er brugt til andre oplysninger. Åbn formularen igen.")
+            return previous["result"]
+        result = HANDLERS[action](conn, fields)
+        conn.execute(db.requests.insert().values(request_id=key, fingerprint=fingerprint, result=result))
+        return result

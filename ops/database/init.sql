@@ -1,0 +1,8 @@
+-- Docker kører filen én gang ved første start af en ny database.
+\set ON_ERROR_STOP on
+\getenv app_password MBFOOD_DB_APP_PASSWORD
+CREATE ROLE mbfood LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'app_password';
+REVOKE ALL ON DATABASE mbfood FROM PUBLIC;
+GRANT CONNECT ON DATABASE mbfood TO mbfood;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO mbfood;

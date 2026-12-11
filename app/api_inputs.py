@@ -1,0 +1,69 @@
+"""Felterne og de danske eksempler, som medarbejderne ser i Swagger."""
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+ActionName = Literal["buy", "receive", "place", "customer", "sell", "dispatch", "pay"]
+Quantity = Annotated[int, Field(strict=True)] | str
+
+
+class InputFields(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Buy(InputFields):
+    product_id: str
+
+
+class Receive(InputFields):
+    purchase_id: str
+    quantity: Quantity
+    lot: str
+
+
+class Place(InputFields):
+    lot_id: str
+    location: str
+    status: Literal["Modtaget", "Klar til salg", "Til kontrol"]
+
+
+class Customer(InputFields):
+    name: str
+
+
+class Sell(InputFields):
+    customer_id: str
+    product_id: str
+    quantity: Quantity
+
+
+class Dispatch(InputFields):
+    order_id: str
+    lot_id: str
+    quantity: Quantity
+
+
+class Pay(InputFields):
+    order_id: str
+
+
+class ActionBody(InputFields):
+    request_id: UUID = Field(description="Hver ny handling får et nyt UUID. Brug det samme ved genindsendelse.")
+    fields: Buy | Receive | Place | Customer | Sell | Dispatch | Pay
+
+
+# Numrene følger en frisk prøvedatabase. Ved senere gennemspilninger bruges de numre appen giver.
+def example(number, summary, **fields):
+    return {"summary": summary, "value": {"request_id": f"c8ce1e94-1200-4b79-9a52-{number:012d}", "fields": fields}}
+
+
+ACTION_EXAMPLES = {
+    "buy": example(1, "buy · Indkøb bestiller forslagets 20 kasser", product_id="V10001"),
+    "receive": example(2, "receive · Varemodtagelsen modtager alle 20 kasser", purchase_id="I40002", quantity=20, lot="FISK-02"),
+    "place": example(3, "place · Lageret placerer partiet", lot_id="P50002", location="Køl A3", status="Klar til salg"),
+    "sell": example(4, "sell · Salg sælger 6 kasser til Havnekøkkenet", customer_id="K28475", product_id="V10001", quantity=6),
+    "dispatch": example(5, "dispatch · Salg udleverer de 6 kasser", order_id="O58330", lot_id="P50002", quantity=6),
+    "pay": example(6, "pay · Økonomi registrerer kundens betaling", order_id="O58330"),
+    "customer": example(7, "customer · Salg opretter en anden kunde", name="Fjordens Køkken"),
+}

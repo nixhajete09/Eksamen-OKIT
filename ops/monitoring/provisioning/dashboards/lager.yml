@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: MB FOOD
+    type: file
+    folder: MB FOOD
+    options:
+      path: /var/lib/mbfood-dashboards

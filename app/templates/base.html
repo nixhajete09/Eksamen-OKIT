@@ -1,0 +1,54 @@
+{% from 'ui.html' import icon, brand %}
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#153e38">
+  <title>{% block title %}Lagerplatform{% endblock %} · MB FOOD</title>
+  <link href="/static/platform.css" rel="stylesheet">
+</head>
+<body>
+  <a class="skip" href="#main">Spring til indhold</a>
+  {% if role in roles and not login_screen %}
+    <div class="shell">
+      <aside>
+        <a class="brandlink" href="/">{{ brand() }}</a>
+        <div class="rail-caption">Arbejdsplads</div>
+        <nav aria-label="Hovedmenu">
+          <a href="/" class="{{ 'on' if active == 'start' }}">{{ icon('home') }}Overblik</a>
+          {% for k in access[role] %}
+            <a href="/{{ kinds[k][0] }}" class="{{ 'on' if active == k }}">{{ icon(kinds[k][2]) }}{{ plural[k] }}</a>
+          {% endfor %}
+        </nav>
+        <div class="railfoot">
+          <a href="/login">{{ icon('user') }} Skift rolle</a>
+          <form method="post" action="/logud">
+            <input name="csrf" type="hidden" value="{{ csrf }}">
+            <button class="link">{{ icon('out') }} Log ud</button>
+          </form>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <header class="topbar">
+          <form action="/Soeg" class="search">
+            {{ icon('search') }}
+            <input type="search" name="q" value="{{ q|default('') }}"
+                   aria-label="Søg i kartoteket" placeholder="Søg efter navn eller nummer …">
+            <button>Søg</button>
+          </form>
+          <a class="persona" href="/login">{{ icon('user') }} {{ roles[role] }}</a>
+        </header>
+  {% endif %}
+
+  <main id="main" class="{{ 'content' if role in roles and not login_screen else 'standalone' }}">
+    {% block body %}{% endblock %}
+  </main>
+
+  {% if role in roles and not login_screen %}
+      </div>
+    </div>
+  {% endif %}
+</body>
+</html>

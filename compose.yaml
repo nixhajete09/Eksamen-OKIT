@@ -1,0 +1,33 @@
+name: mbfood-platform
+include:
+  - path: compose.db.yaml
+    env_file: .env.platform
+  - path: compose.app.yaml
+    env_file: .env.platform
+services:
+  test-db:
+    profiles: [test]
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    environment:
+      POSTGRES_DB: mbfood_test
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: ${MBFOOD_TEST_PASSWORD:?Sæt prøvedatabasens kode}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "test", "-d", "mbfood_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      target: tests
+    environment:
+      POSTGRES_DB: mbfood_test
+      POSTGRES_USER: test
+      POSTGRES_HOST: test-db
+      POSTGRES_PASSWORD: ${MBFOOD_TEST_PASSWORD:?Sæt prøvedatabasens kode}
+    depends_on:
+      test-db:
+        condition: service_healthy

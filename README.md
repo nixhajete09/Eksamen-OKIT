@@ -1,28 +1,46 @@
-# Eksamen-OKIT · MBFOOD
+# MB FOOD · Fra indkøb til levering
 
-Vi skal udvikle en afgrænset prototype, som hjælper en medarbejder hos MBFOOD med at træffe en konkret beslutning. Før vi vælger løsning, skal vi kunne svare på tre spørgsmål. Hvem træffer beslutningen? Hvilke oplysninger har personen på det tidspunkt? Hvordan kan vi se, om resultatet bliver bedre?
+MB FOOD køber fiskefilet hos Nordhavn Fisk og sælger kasserne videre til Havnekøkkenet. I lagerplatformen kan fem medarbejdere følge samme vare. Et indkøb får et nummer, hver modtagelse bliver et lagerparti, og en udlevering knytter partiet til kundens ordre. Betalingen kan åbnes direkte fra ordren.
 
-**Status ved projektstart** · Vi har valgt case og arbejdsform. Brugerforløb, succeskriterium, arkitektur og teknologier er åbne. Repoet indeholder indtil videre projektets arbejdsgrundlag. Start- og testkommandoer bliver tilføjet med den første kørbare version.
+## Åbn platformen lokalt
 
-## Start her
+Du skal bruge Docker med Compose og OpenSSL. Åbn projektmappen og kør:
 
-1. Find det tekniske issue på [Kanban-OKIT-eksamen](https://github.com/users/nixhajete09/projects/4). Se [milepælene](PLANS.md) og [det vi ved om casen](CONTEXT.md).
-2. Aftal acceptkriterier og ansvarlig. Følg [GitFlow og Kanban](CONTRIBUTING.md) fra opgavebranch til review i `dev` og senere release på `main`.
-3. Arbejder du med en kodeagent, så start med [AGENTS.md](AGENTS.md). Brug [eksemplerne på opgaver](.agents/prompts/opgaver.md) til at afgrænse mandatet.
+```sh
+./ops/start.sh
+```
 
-## Hvad skal kunne demonstreres?
+[Åbn MB FOOD](http://127.0.0.1:8200). Vælg **Indkøber** for at begynde. På egen computer kan du vælge en prøverolle med ét klik. Under **Skift rolle** kan du overtage næste medarbejders opgave. Den fælles installation kræver kontoens adgangskode. Kontonavnene står i tabellen. De fem individuelle koder findes ved `MBFOOD_PASSWORD_…` i den private indstillingsfil til den pågældende installation.
 
-| Spørgsmål | Hvad vi skal kunne vise |
-| --- | --- |
-| Hjælper løsningen? | Ét brugerforløb, en begrundet regel, et målbart resultat og en relevant fejlsituation. |
-| Hvordan virker den? | En fungerende integration eller teknisk komponent på en cloud- eller containertjeneste. Følg en regel fra domænemodel gennem kode til gemte data. |
-| Hvad bidrager data med? | En evalueret prædiktiv model eller ML-model som domæneservice og selvstændige BI-dashboards med et defineret beslutningsformål. |
-| Kan andre afprøve den? | Reproducerbar opsætning, build, test, deployment, adgangskontrol, driftsobservationer og gendannelse på en identificerbar version. |
+## Prøv én handel
 
-Se [arkitektur og efterprøvning](ARCHITECTURE.md) for de tekniske valg og test. Før hver release skal en ny udvikler kunne følge README fra en ren installation, afprøve kerneforløbet med eksempeldata og kontrollere resultatet på den angivne version.
+På en frisk demo er 4 kasser fiskefilet tilbage. Følg numrene på dine egne kort, når du gør følgende.
 
-## AI i udviklingen
+| Log ind som | Det gør du | Det kan den næste se |
+| --- | --- | --- |
+| Indkøber · `indkoeb` | Se det simulerede forslag om 20 kasser og vælg **Bestil hos Nordhavn Fisk**. | En indkøbsordre med I-nummer. Bestillingen giver først lagerbeholdning, når kasserne bliver modtaget. |
+| Varemodtager · `modtagelse` | Åbn indkøbsordren, skriv partimærket `FISK-02` og modtag alle 20 kasser. | Et nyt P-nummer med 20 kasser. Der er nu 24 kasser fiskefilet på lageret, når de 4 fra før tælles med. |
+| Lageransvarlig · `lager` | Åbn det nye parti, angiv `Køl A3` og vælg **Klar til salg**. | De 20 kasser kan nu sælges. Rollen kan ændre partiets lagerplads og status. |
+| Salg · `salg` | Åbn kunden K28475, sælg 6 kasser fiskefilet og udlevér dem fra `FISK-02` på den nye salgsordre. | Den nye O-ordre er udleveret. Der er 14 kasser tilbage i partiet og 18 kasser fiskefilet på hele lageret. Ordren har et link til betalingen. |
+| Økonomi · `oekonomi` | Find samme O-nummer, åbn betalingen og markér den som betalt, når pengene er modtaget. | Betalingen på 1.500 kr. kan genfindes fra både kundeprofilen og ordren. |
 
-Vi bruger OpenAI Codex som kodeagent. Ved opstart har Codex udarbejdet arbejdsregler, skabeloner og dokumentation samt kontrolleret deres sammenhæng. Produktkoden kommer i en senere fase. Når agenten bidrager til kode, beskriver vi her de berørte dele, hvordan vi brugte agenten, og hvilke kontroller og rettelser gruppen foretog.
+En anden prøve er at modtage 18 af de 20. Så viser indkøbsordren, at der mangler 2.
 
-Se [agentopsætning og ansvar](AGENTIC_SETUP.md) og [log over AI-bidrag](.agents/memory/ai-bidrag.md). En anden i gruppen gennemgår ændringerne inden merge.
+Indkøbsassistenten er en **mock**. Den viser et fast forslag, når der er højst fire kasser fiskefilet og ingen åbne køb af varen. Eksemplet viser, hvad en fremtidig assistent kan hjælpe med. Forslaget bliver til en ordre, når indkøberen vælger at bestille. Efter en genstart fortsætter demoen med de allerede gemte handler.
+
+## Find tilbage til et kort
+
+Skriv fx `Havnekøkkenet`, `Fiskefilet` eller et nummer i søgefeltet. Du kan også åbne adresserne direkte. Med **Salg** eller **Økonomi** kan du prøve en handel, der allerede er afsluttet:
+
+[Kunde K28475](http://127.0.0.1:8200/Kunder/K28475) → [Ordre O58329](http://127.0.0.1:8200/Ordre/O58329) → [Betaling B60001](http://127.0.0.1:8200/Betalinger/B60001).
+
+Du møder samme adgangskontrol ved direkte links, søgning og handlinger. V står for vare, I for indkøbsordre og P for lagerparti.
+
+## Swagger, Grafana og Docker
+
+- [Swagger](http://127.0.0.1:8200/docs) viser appens indgange til andre programmer. Under **Authorize** bruger du fx salgskontoen til `GET /api/kort/K28475`. Skrivehandlinger bruger et unikt `request_id`. Genbrug det, hvis det samme forsøg skal gentages.
+- [Grafana](http://127.0.0.1:3200/d/mbfood-lager/lager-og-drift) er til den, der følger drift og nøgletal. Log ind med `admin` og den lokale `MBFOOD_GRAFANA_PASSWORD`. Se bl.a. antal kasser, åbne køb og appens tilgængelighed. Medarbejderne gennemfører hele handlen i MB FOOD.
+- Stop den lokale installation med `docker compose --env-file .env.platform stop`. Data ligger i Docker.
+- Kør prøverne efter opsætning med `docker compose --env-file .env.platform run --build --rm tests`. Prøverne bruger deres egen database.
+
+[Arkitektur og Azure](ARCHITECTURE.md) · [Kanban](https://github.com/users/nixhajete09/projects/4/views/7) · [GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions) · [Gruppens arbejdsform](AGENTS.md)
