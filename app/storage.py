@@ -40,6 +40,18 @@ receipts = Table(
     CheckConstraint("quantity > 0", name="positive_receipt_quantity"),
     CheckConstraint("btrim(lot) <> ''", name="nonempty_lot"),
 )
+stock_movements = Table(
+    "stock_movements",
+    metadata,
+    Column("movement_id", Uuid, primary_key=True),
+    Column("lot", Text, nullable=False),
+    Column("action", Text, nullable=False),
+    Column("quantity", Integer, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.clock_timestamp()),
+    CheckConstraint("action IN ('hold', 'release', 'reserve', 'dispatch')", name="known_stock_action"),
+    CheckConstraint("quantity > 0", name="positive_stock_quantity"),
+    CheckConstraint("btrim(lot) <> ''", name="nonempty_stock_lot"),
+)
 
 
 def initialize(engine: Engine) -> None:
@@ -47,10 +59,11 @@ def initialize(engine: Engine) -> None:
         # Opstarter to app-processer samtidig, må kun én af dem oprette tabellerne ad gangen.
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('mbfood.receiving_schema'))"))
         metadata.create_all(conn)
-        demo_order = insert(purchase_orders).values(
-            order_id="PO-1001", product="Fiskefilet", ordered=20,
-        )
-        conn.execute(demo_order.on_conflict_do_nothing(index_elements=["order_id"]))
+        demo_orders = insert(purchase_orders).values([
+            {"order_id": "PO-1001", "product": "Fiskefilet", "ordered": 20},
+            {"order_id": "PO-1002", "product": "Fiskefilet", "ordered": 100},
+        ])
+        conn.execute(demo_orders.on_conflict_do_nothing(index_elements=["order_id"]))
 
 
 def _load_order(conn: Connection, order_id: str, *, lock: bool = False) -> PurchaseOrder:

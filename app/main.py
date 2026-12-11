@@ -1,11 +1,13 @@
 import os
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import FastAPI, Form, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, StringConstraints
@@ -14,16 +16,41 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import domain, storage
+from app import domain, stock, storage
 
 ROOT = Path(__file__).parent
 templates = Jinja2Templates(directory=ROOT / "templates")
+release_login = HTTPBasic(auto_error=False)
+LotName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+BoxQuantity = Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
 
 
 class ReceiptInput(BaseModel):
     receipt_id: UUID
-    lot: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-    quantity: Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
+    lot: LotName
+    quantity: BoxQuantity
+
+
+class MovementInput(BaseModel):
+    movement_id: UUID
+    lot: LotName
+    action: Literal["hold", "release", "reserve", "dispatch"]
+    quantity: BoxQuantity
+
+
+class StockBalance(BaseModel):
+    physical: int
+    held: int
+    reserved: int
+    available: int
+
+
+class LotBalance(StockBalance):
+    lot: str
+
+
+class StockView(StockBalance):
+    lots: list[LotBalance]
 
 
 class OrderView(BaseModel):
@@ -43,6 +70,29 @@ def database_url() -> URL:
         host=os.environ.get("POSTGRES_HOST", "db"),
         database=os.environ["POSTGRES_DB"],
     )
+
+
+def check_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    if origin is not None and origin != str(request.base_url).rstrip("/"):
+        raise HTTPException(403, "Formularen skal sendes fra appen.")
+
+
+def record_movement(engine: Engine, movement: MovementInput, username: str, password: str) -> bool:
+    if movement.action == "release":
+        expected = os.environ.get("MBFOOD_RELEASE_CODE", "")
+        if not expected or username != "kvalitet" or not secrets.compare_digest(
+            password.encode(), expected.encode()
+        ):
+            raise HTTPException(
+                403, "Kun en medarbejder med frigivelsesret kan frigive kasser. Tjek brugernavn og adgangskode."
+            )
+    try:
+        return stock.move(engine, **movement.model_dump())
+    except stock.InvalidMovement as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except stock.StockConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 def create_app(engine: Engine | None = None) -> FastAPI:
@@ -79,6 +129,26 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     def read_order(order_id: str):
         return storage.get_order(app.state.db, order_id)
 
+    @app.get("/api/stock", response_model=StockView, summary="Se lageret og de ledige kasser i hvert parti")
+    def read_stock():
+        return stock.get_stock(app.state.db)
+
+    @app.post("/api/stock/movements", status_code=201, response_model=StockView,
+              summary="Sæt kasser til kontrol, frigiv, reservér eller udlevér dem",
+              description="Ved frigivelse skal kvalitetsmedarbejderen logge ind med HTTP Basic. "
+                          "De øvrige lagerhandlinger kan udføres direkte i den lokale demo. "
+                          "Brug samme movement_id, hvis den samme handling skal sendes igen.",
+              responses={200: {"description": "Handlingen er allerede gemt"},
+                         403: {"description": "Brugeren har ikke ret til at frigive kasser"},
+                         409: {"description": "Partiet, antallet eller kvitteringen passer ikke til handlingen"}})
+    def update_stock(movement: MovementInput, response: Response,
+                     credentials: Annotated[HTTPBasicCredentials | None, Depends(release_login)]):
+        created = record_movement(app.state.db, movement,
+                                  credentials.username if credentials else "",
+                                  credentials.password if credentials else "")
+        response.status_code = 201 if created else 200
+        return stock.get_stock(app.state.db)
+
     @app.post("/api/orders/{order_id}/receipts", status_code=201, response_model=OrderView,
               responses={200: {"description": "Kvitteringen var allerede gemt"}})
     def receive_api(order_id: str, receipt: ReceiptInput, response: Response):
@@ -93,13 +163,19 @@ def create_app(engine: Engine | None = None) -> FastAPI:
 
     def order_page(request: Request, order_id: str, *, receipt_id: str, lot: str = "",
                    quantity: str = "", error: str | None = None, success: str | None = None,
-                   status: int = 200):
+                   status: int = 200, stock_error: str | None = None,
+                   stock_message: str | None = None, stock_form_lot: str = "",
+                   stock_form_action: str = "", stock_form_quantity: str = ""):
         order = storage.get_order(app.state.db, order_id)
         return templates.TemplateResponse(
             request=request, name="order.html", status_code=status,
             headers={"Cache-Control": "no-store"},
             context={"order": order, "receipt_id": receipt_id, "lot": lot, "quantity": quantity,
-                     "error": error, "success": success},
+                     "error": error, "success": success, "stock": stock.get_stock(app.state.db),
+                     "movement_id": str(uuid4()), "release_movement_id": str(uuid4()),
+                     "stock_error": stock_error, "stock_message": stock_message,
+                     "stock_form_lot": stock_form_lot, "stock_form_action": stock_form_action,
+                     "stock_form_quantity": stock_form_quantity},
         )
 
     @app.get("/", include_in_schema=False)
@@ -107,16 +183,17 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         return RedirectResponse("/orders/PO-1001", status_code=303)
 
     @app.get("/orders/{order_id}", response_class=HTMLResponse, include_in_schema=False)
-    def show_order(request: Request, order_id: str, saved: Literal["new", "repeat"] | None = None):
+    def show_order(request: Request, order_id: str, saved: Literal["new", "repeat"] | None = None,
+                   stock_saved: Literal["new", "repeat"] | None = None):
         messages = {"new": "Modtagelsen er gemt.", "repeat": "Denne kvittering var allerede gemt."}
-        return order_page(request, order_id, receipt_id=str(uuid4()), success=messages.get(saved))
+        stock_messages = {"new": "Lageret er opdateret.", "repeat": "Handlingen var allerede gemt."}
+        return order_page(request, order_id, receipt_id=str(uuid4()), success=messages.get(saved),
+                          stock_message=stock_messages.get(stock_saved))
 
     @app.post("/orders/{order_id}/receipts", include_in_schema=False)
     def submit(request: Request, order_id: str, receipt_id: Annotated[str, Form()] = "",
                lot: Annotated[str, Form()] = "", quantity: Annotated[str, Form()] = ""):
-        origin = request.headers.get("origin")
-        if origin is not None and origin != str(request.base_url).rstrip("/"):
-            raise HTTPException(403, "Formularen skal sendes fra appen.")
+        check_origin(request)
         try:
             receipt = ReceiptInput(receipt_id=receipt_id, lot=lot, quantity=int(quantity))
             created = storage.receive(app.state.db, order_id, **receipt.model_dump())
@@ -132,6 +209,29 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             return RedirectResponse(f"/orders/{order_id}?saved={result}", status_code=303)
         return order_page(request, order_id, receipt_id=receipt_id, lot=lot, quantity=quantity,
                           error=error, status=status)
+
+    @app.post("/orders/{order_id}/stock", include_in_schema=False)
+    def stock_form(request: Request, order_id: str, movement_id: Annotated[str, Form()] = "",
+                   lot: Annotated[str, Form()] = "", action: Annotated[str, Form()] = "",
+                   quantity: Annotated[str, Form()] = "", release_user: Annotated[str, Form()] = "",
+                   release_code: Annotated[str, Form()] = ""):
+        check_origin(request)
+        # Formularen hører til en eksisterende ordre, selv om lageret er fælles.
+        storage.get_order(app.state.db, order_id)
+        try:
+            movement = MovementInput(movement_id=movement_id, lot=lot, action=action, quantity=int(quantity))
+        except ValueError:
+            error, status = "Vælg et parti og en handling, og angiv et helt antal kasser større end nul.", 422
+        else:
+            try:
+                created = record_movement(app.state.db, movement, release_user, release_code)
+            except HTTPException as exc:
+                error, status = exc.detail, exc.status_code
+            else:
+                saved = "new" if created else "repeat"
+                return RedirectResponse(f"/orders/{order_id}?stock_saved={saved}#lager", status_code=303)
+        return order_page(request, order_id, receipt_id=str(uuid4()), stock_error=error, status=status,
+                          stock_form_lot=lot, stock_form_action=action, stock_form_quantity=quantity)
 
     return app
 

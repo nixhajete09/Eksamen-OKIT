@@ -21,7 +21,9 @@ services:
     build:
       context: .
       target: web
-    environment: *database-settings
+    environment:
+      <<: *database-settings
+      MBFOOD_RELEASE_CODE: ${MBFOOD_RELEASE_CODE:-}
     ports:
       - "127.0.0.1:${MBFOOD_PORT:-8100}:8000"
     depends_on:

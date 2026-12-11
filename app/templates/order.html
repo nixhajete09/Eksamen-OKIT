@@ -1,24 +1,49 @@
+{% macro lot_quantity(prefix, lots, restore=false) -%}
+  <div class="field">
+    <label for="{{ prefix }}-lot">Partinummer</label>
+    <select id="{{ prefix }}-lot" name="lot" required>
+      {% set previous_lot_missing = restore and stock_form_lot not in lots|map(attribute='lot')|list %}
+      {% if lots|length > 1 or previous_lot_missing %}
+      <option value=""{% if previous_lot_missing %} selected{% endif %}>Vælg et parti</option>
+      {% endif %}
+      {% for item in lots %}
+      <option value="{{ item.lot }}"{% if restore and stock_form_lot == item.lot %} selected{% endif %}>{{ item.lot }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="{{ prefix }}-quantity">Antal kasser</label>
+    <input id="{{ prefix }}-quantity" name="quantity" type="number" inputmode="numeric"
+           min="1" step="1" required{% if restore %} value="{{ stock_form_quantity }}"{% endif %}>
+  </div>
+{%- endmacro %}
 <!doctype html>
 <html lang="da">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ order.order_id }} · Varemodtagelse · MB FOOD</title>
+  <title>{{ order.order_id }} · Varemodtagelse og lager · MB FOOD</title>
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
   <header class="masthead">
     <div class="page-width">
       <strong>MB FOOD</strong>
-      <span>Varemodtagelse</span>
+      <span>Varemodtagelse og lager</span>
     </div>
   </header>
 
   <main class="page-width">
+    <nav class="demo-orders" aria-label="Demoordrer">
+      {% for number in ['PO-1001', 'PO-1002'] %}
+      <a href="/orders/{{ number }}"{% if order.order_id == number %} aria-current="page"{% endif %}>Ordre {{ number }}</a>
+      {% endfor %}
+      <a href="#lager">Se lageret</a>
+    </nav>
     <p class="order-number">Indkøbsordre <strong>{{ order.order_id }}</strong></p>
     <h1>{{ order.product }}</h1>
     <dl class="quantities" aria-label="Ordrestatus i kasser">
-      {% for label, amount in [('Bestilt', order.ordered), ('Modtaget', order.received), ('Udestående', order.remaining)] %}
+      {% for label, amount in [('Bestilt', order.ordered), ('Modtaget', order.received), ('Mangler fra leverandøren', order.remaining)] %}
       <div{% if loop.last %} class="remaining"{% endif %}>
         <dt>{{ label }}</dt>
         <dd>{{ amount }} <small>{{ 'kasse' if amount == 1 else 'kasser' }}</small></dd>
@@ -67,6 +92,83 @@
         {% endif %}
       </section>
     </div>
+
+    <section id="lager" class="stock-section" aria-labelledby="stock-heading">
+      <h2 id="stock-heading">Lageret lige nu</h2>
+      <p>Her tæller vi kasserne fra alle modtagelser. Under <strong>Kan reserveres</strong> har vi trukket kasser til kontrol og kasser, der er lovet væk, fra.</p>
+      {% if stock_error %}<p role="alert" class="notice error">{{ stock_error }}</p>{% endif %}
+      {% if stock_message %}<p role="status" class="notice success">{{ stock_message }}</p>{% endif %}
+      <dl class="quantities stock-quantities" aria-label="Lager i kasser">
+        {% for label, amount in [('På lager', stock.physical), ('Til kontrol', stock.held), ('Reserveret', stock.reserved), ('Kan reserveres', stock.available)] %}
+        <div{% if loop.last %} class="remaining"{% endif %}>
+          <dt>{{ label }}</dt>
+          <dd>{{ amount }} <small>{{ 'kasse' if amount == 1 else 'kasser' }}</small></dd>
+        </div>
+        {% endfor %}
+      </dl>
+
+      {% set physical_lots = stock.lots|selectattr('physical', 'gt', 0)|list %}
+      {% if physical_lots %}
+      <div class="panel stock-lots">
+        <h3 id="lots-heading">Kasser i hvert parti</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="lots-heading">
+          <table aria-labelledby="lots-heading">
+            <thead>
+              <tr><th scope="col">Partinummer</th><th scope="col">På lager</th><th scope="col">Til kontrol</th><th scope="col">Reserveret</th><th scope="col">Kan reserveres</th></tr>
+            </thead>
+            <tbody>
+              {% for item in physical_lots %}
+              <tr><th scope="row">{{ item.lot }}</th><td>{{ item.physical }}</td><td>{{ item.held }}</td><td>{{ item.reserved }}</td><td>{{ item.available }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="workspace stock-workspace">
+        <section class="panel" aria-labelledby="move-heading">
+          <h3 id="move-heading">Hvad skal der ske med kasserne?</h3>
+          <form action="/orders/{{ order.order_id }}/stock#lager" method="post">
+            <input type="hidden" id="stock-move-id" name="movement_id" value="{{ movement_id }}">
+            <div class="field">
+              <label for="stock-action">Vælg handling</label>
+              <select id="stock-action" name="action" required>
+                <option value="">Vælg en handling</option>
+                {% for action, label in [('hold', 'Sæt til kontrol'), ('reserve', 'Reservér til en kunde'), ('dispatch', 'Udlevér reserverede kasser')] %}
+                <option value="{{ action }}"{% if stock_form_action == action %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            {{ lot_quantity('stock', physical_lots, stock_error and stock_form_action != 'release') }}
+            <button type="submit">Gem lagerhandling</button>
+          </form>
+        </section>
+        {% set held_lots = physical_lots|selectattr('held', 'gt', 0)|list %}
+        {% if held_lots %}
+        <section class="panel" aria-labelledby="release-heading">
+          <h3 id="release-heading">Frigiv kasser efter kontrol</h3>
+          <p>Kun en medarbejder med ret til at frigive varer kan gøre disse kasser ledige igen. Brugernavn og adgangskode bruges kun her.</p>
+          <form action="/orders/{{ order.order_id }}/stock#lager" method="post">
+            <input type="hidden" id="stock-release-id" name="movement_id" value="{{ release_movement_id }}">
+            <input type="hidden" name="action" value="release">
+            {{ lot_quantity('release', held_lots, stock_error and stock_form_action == 'release') }}
+            <div class="field">
+              <label for="release-user">Brugernavn til frigivelse</label>
+              <input id="release-user" name="release_user" type="text" autocomplete="username" required>
+            </div>
+            <div class="field">
+              <label for="release-code">Adgangskode til frigivelse</label>
+              <input id="release-code" name="release_code" type="password" autocomplete="current-password" required>
+            </div>
+            <button type="submit">Frigiv kasser</button>
+          </form>
+        </section>
+        {% endif %}
+      </div>
+      {% else %}
+      <p>Der er ingen kasser på lager. Når lageret modtager et parti, kan du finde det her.</p>
+      {% endif %}
+    </section>
   </main>
 </body>
 </html>
