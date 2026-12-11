@@ -1,55 +1,27 @@
-# Sådan registreres en levering
+# Arkitektur og teknisk dokumentation
 
-Lageret bruger en formular til at kvittere for det antal kasser, der er kommet. Indkøb kan slå samme ordre op og se den åbne rest. Det faglige ansvar for indkøbsordren, modtagelsen og lagertallet kan ligge i én FastAPI-app. PostgreSQL er den fælles database. Den lokale demo bruger én standardvare pr. ordre og måler i hele kasser.
+**Status** · Problem, teknologier, komponentgrænser og datakilder er til afklaring. Her dokumenterer vi det godkendte design og linker til den version, der realiserer det. Første arkitekturskitse følger med M2.
 
-## Fra tablet til lagertal
+## Fra behov til implementering
 
-1. Jinja2 viser ordren og giver formularen et nyt kvitterings-ID. Både formularen og JSON-API'et kalder samme registrering i [storage.py](app/storage.py).
-2. Registreringen starter en transaktion i PostgreSQL og låser den pågældende ordre. To medarbejdere kan dermed ikke begge bruge den samme åbne rest.
-3. [PurchaseOrder](app/domain.py) genkender en tidligere kvittering og tjekker den nye mængde mod resten. En gentagelse med identiske oplysninger returnerer det gemte resultat. Ændrede oplysninger under samme ID afvises.
-4. Ved en ny modtagelse gemmes én kvittering. Dens mængde er lagerets tilgang. Modtaget antal er summen af kvitteringerne, og åben rest er bestilt minus modtaget.
+Udfyld én sammenhængende beskrivelse for det valgte brugerforløb. Giv designforslag og implementerede dele hver sin status. Brug links til issue, beslutningsnotat, kode og test i samme revision.
 
-### Domænemodel
+| Perspektiv | Hvad skal vi kunne forklare? | Hvilket belæg samler vi? |
+| --- | --- | --- |
+| Forretning | Hvilket mål og trin i værdistrømmen ændres? Hvem har behovet, og hvilken kapabilitet er afgørende? | Kilde-ID, overlevering, baseline, mål og fravalgt alternativ. |
+| Domæne | Hvor gælder begreberne? Hvilken regel skal altid være sand, og hvem håndhæver den? | Context map ved flere kontekster. Domænemodel med relevante aggregater, entiteter, værdiobjekter og services. Link reglen til kode og test. |
+| Lagring og integration | Hvem ejer data, hvordan udveksles de, og hvad lagres ved fejl eller gentagelse? | Separat fysisk datamodel med nøgler eller dokumentstruktur. Vis sammenhængen med domænet, integrationens kontrakt og faktisk genlæsning. |
+| Teknik | Hvad skal køre sammen, og hvad kan fejle uafhængigt? Hvilket alternativ var enklere? | Systemoversigt og ét sekvensdiagram, begrundet cloud- eller containervalg, startvejledning og grænser for skalering. |
+| Kvalitet og drift | Hvilken fejl skal vi opdage, og hvem kan gendanne løsningen? | Kontroller i relevante miljøer, version, log, måling eller spor, alarm, ansvarlig og afprøvet tilbageførsel. |
+| Data og analyse | Hvilken handling ændrer et modelresultat? Hvilken beslutning hjælper BI med? | Datakilder og dataflow, modellens testresultat og selvstændige BI-dashboards med kontrolleret beregning. |
+| Sikkerhed | Hvem kan læse og ændre hvad? Hvad hvis en kontrol svigter? | Dataminimering, rettigheder, konfiguration, flere relevante beskyttelseslag og negativ adgangstest. |
+| Evaluering | Hvilken effekt har vi faktisk set? Hvad mangler vi at undersøge? | Observeret udfald, teknisk begrænsning og hvilket resultat der ville ændre valget. |
 
-```mermaid
-classDiagram
-  class PurchaseOrder {
-    order_id
-    product
-    ordered
-    received
-    remaining
-    should_record(receipt)
-  }
-  class Receipt {
-    receipt_id
-    lot
-    quantity
-  }
-  PurchaseOrder "1" *-- "0..*" Receipt
-```
+## Kontroller mens vi bygger
 
-### Data i PostgreSQL
+- **Regler og data.** Placér forretningsreglen i domænet. Test grænseværdier og fejlsituationer. Ved skrivning afprøves genlæsning i den valgte database. Overvej samtidighed, dobbeltlevering og delvise fejl, hvor hændelser kan gentages.
+- **Model.** Definér udfald, tidspunkt og tilgængelige input. Sammenlign på adskilte testdata med en enkel baseline. Begrund metrikken med konsekvensen af en fejl. Vis eksempel på modellens svar gennem en domæneservice og den sikre handling ved utilstrækkelige data.
+- **BI.** Angiv kilde, periode, enhed, filtrering, opdatering og ejer for hvert nøgletal. Regn et lille kendt eksempel efter. Beskriv eventuelle supplerende kilder. En driftsmåling som svartid besvarer et andet spørgsmål end brugerens nøgletal.
+- **Drift.** Følg én fremprovokeret fejl fra et sikkert testinput til observation, handling og genoprettelse. Registrér miljø og version. Vælg kontrol efter risiko, fx afvist adgang, begrænset kaldemængde eller lavest mulige rettigheder.
 
-```mermaid
-erDiagram
-  purchase_orders ||--o{ receipts : modtages
-  purchase_orders {
-    text order_id PK
-    text product
-    integer ordered
-  }
-  receipts {
-    text order_id PK, FK
-    uuid receipt_id PK
-    text lot
-    integer quantity
-    timestamptz created_at
-  }
-```
-
-Den sammensatte nøgle gør en kvittering unik inden for ordren. Databasen kræver en positiv mængde og et parti. Felter og relationer er defineret i [storage.py](app/storage.py), og de faglige regler testes også gennem API'et mod rigtig PostgreSQL. [Integrationstest](tests/test_receipts.py)
-
-## Næste trin
-
-Modtaget antal viser den fysiske tilgang for denne ordre. En senere version skal kunne spærre et parti, frigive det og reservere de disponible kasser. Først derefter kan det disponible lager bruges direkte til købsbeslutningen. [Tekniske milepæle](PLANS.md)
+Brug [produktmålene i README](README.md) til at afgrænse den første version. Gem testtrin og resultater i [PR'en](.github/pull_request_template.md) og større tekniske valg i [beslutningsnotater](docs/beslutninger/skabelon.md).

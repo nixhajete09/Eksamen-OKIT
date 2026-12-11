@@ -2,8 +2,6 @@
 
 ## Det har vi besluttet
 
-**11. december 2026.** Første tekniske forløb er modtagelse af en standardvare i hele kasser. Lageret registrerer en dellevering, og indkøb får den åbne rest. Vi prøver det på syntetiske data og samler app, PostgreSQL og automatiske test i [#17](https://github.com/nixhajete09/Eksamen-OKIT/issues/17). [Tekniske milepæle](PLANS.md)
-
 Vi udvikler en prototype til MBFOOD. Gruppen bruger GitFlow, GitHub Projects og menneskeligt review. Beslutninger om brugerforløb, teknologi, data og måltal træffes på grundlag af validerede behov. [Arbejdsform](docs/beslutninger/0001-arbejdsform.md)
 
 ## Hvad ved vi om behovene?
