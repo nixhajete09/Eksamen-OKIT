@@ -10,3 +10,8 @@
 
 # Lokal mappe til privat arbejdsmateriale
 /private/
+
+# Python
+__pycache__/
+.pytest_cache/
+.venv/
