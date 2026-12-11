@@ -2,6 +2,8 @@
 
 Lageret kan åbne en indkøbsordre, registrere et parti og se, hvor mange kasser der mangler. Indkøb kan læse den samme ordre. Den lokale demo starter med **20 bestilte kasser fiskefilet på PO-1001**. Alle data er syntetiske.
 
+**Ny i udviklingen?** Klon udviklingsbranchen med `git clone --branch dev https://github.com/nixhajete09/Eksamen-OKIT.git`. Åbn repoets rod i Codex og skriv fx `Læs AGENTS.md og tag issue #<nr> frem til en testet PR.` Indsæt dit issuenummer. [Fælles agentvejledning](AGENTS.md)
+
 ## Start lokalt
 
 Brug Docker med Compose og en terminal med OpenSSL. Kør fra repoets rod. Første kommando opretter et lokalt databasekodeord, hvis `.env` mangler. Behold filen, så appen kan forbinde til databasen efter genstart.

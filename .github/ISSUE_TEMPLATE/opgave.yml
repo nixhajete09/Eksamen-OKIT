@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Søg efter eksisterende issues først. Vælg ansvarlig, milepæl og [Kanban-OKIT-eksamen](https://github.com/users/nixhajete09/projects/4).
+        Søg efter et eksisterende issue. Vælg ansvarlig, åben milepæl og projektet Kanban-OKIT-eksamen. Kontrollér kortet på [Teknisk udvikling](https://github.com/users/nixhajete09/projects/4/views/6).
         Brug kilde-ID og syntetiske eksempler. Hold interne bilag, personoplysninger og nøgler ude af GitHub.
   - type: dropdown
     id: type
@@ -26,13 +26,6 @@ body:
     validations:
       required: true
   - type: textarea
-    id: ramme
-    attributes:
-      label: Omfang og mandat
-      description: Hvad må ændres? Hvilke valg, data og afhængigheder er stadig åbne? Hvad kræver afklaring med gruppen?
-    validations:
-      required: true
-  - type: textarea
     id: accept
     attributes:
       label: Acceptkriterier og kontrol
@@ -45,5 +38,5 @@ body:
   - type: textarea
     id: risiko
     attributes:
-      label: Data, risiko og afhængigheder
-      description: Angiv datagrundlag, påvirkede roller, relevante adgangskrav og eventuelle blokeringer. Link til beslutningsnotat ved større valg.
+      label: Afgrænsning og afhængigheder
+      description: Nævn kun de data, åbne valg eller andre opgaver, som har betydning her.

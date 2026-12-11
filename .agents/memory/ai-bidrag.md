@@ -20,6 +20,10 @@ Loggen viser, hvor AI har bidraget til produktet og arbejdsgangen. Notér kun de
 
 OpenAI Codex har bidraget til domæneregel, PostgreSQL-transaktion, FastAPI, tabletformular, Compose, GitHub Actions, test og udviklervejledning i [#17](https://github.com/nixhajete09/Eksamen-OKIT/issues/17). Gruppen ønskede en afgrænset første levering med samme issue på Kanban og M3. Codex har kørt 16 automatiske test mod PostgreSQL. De omfatter bl.a. samtidige indsendelser, ændret kvittering og direkte aflæsning af gemte data. Ved kontrol af formularen tilføjede Codex en vej til en ny kvittering ved konflikt. Gruppens egen afprøvning og godkendelse af PR'en afventer review.
 
+## 11. december 2026 · Fælles agentvejledning
+
+I [#23](https://github.com/nixhajete09/Eksamen-OKIT/issues/23) samlede OpenAI Codex gruppens instruktioner i AGENTS.md og tilpassede vejledningen og GitHub-skabelonerne. Kontroller og gruppens review kan følges fra issuet.
+
 ## Ved næste bidrag
 
-Tilføj dato, issue og ansvarlig, værktøj og kendt model/version, formål, berørte filer, genereret resultat, agentens kontroller, personens egne rettelser eller fravalg, resterende begrænsning og link til PR eller commit. Udelad rå samtaler og interne bilag.
+Skriv kort, hvilket issue det gjaldt, hvad agenten leverede, og hvordan resultatet blev kontrolleret. Link til issue eller PR. Reviewerens egne observationer hører til i GitHub-reviewet.

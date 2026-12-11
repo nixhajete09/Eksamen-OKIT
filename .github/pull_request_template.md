@@ -1,32 +1,13 @@
-## Opgave og retning
+## Ændring
 
-<!-- Indsæt Refs #nummer ved integration. Ved release til main bruges Closes #nummer pr. færdigt issue. -->
+Refs #<nummer>
 
-<!-- Link til Kanban-kortet. Angiv målbranch og milepæl. Hvad bliver muligt for brugeren eller gruppen? -->
+<!-- Beskriv hvad brugeren eller gruppen nu kan gøre. Ved release til main bruges Closes #<nummer> for hvert færdigt issue. -->
 
-## Valg og konsekvens
+## Sådan afprøver reviewer ændringen
 
-<!-- Hvad ændrede du og hvorfor? Nævn relevant fravalg, konsekvens og evt. beslutningsnotat. -->
+<!-- Angiv kommando eller trin, forventet og observeret resultat samt en relevant fejlvej. Link til CI eller angiv testet commit. Nævn det, der stadig er uafprøvet. -->
 
-## Sådan kan en anden kontrollere ændringen
+## AI og menneskeligt review
 
-<!-- Angiv testet commit, miljø og reproducerbare trin. Brug kun delbare testdata. -->
-
-| Kriterium | Input eller trin | Forventet | Observeret og belæg |
-| --- | --- | --- | --- |
-| | | | |
-
-<!-- Medtag relevant fejlsituation, adgang, data, drift og tilbageførsel. Angiv uafprøvede forhold. -->
-
-## AI og menneskelig kontrol
-
-<!-- Angiv værktøj, berørte filer og bidrag eller skriv "Ingen AI anvendt". Hvad blev kontrolleret, rettet eller forkastet af en person? Markér afventende kontrol særskilt. -->
-
-## Til reviewer
-
-- [ ] Målbranch, issue, omfang og Kanban-status passer sammen.
-- [ ] Den centrale påstand er efterprøvet, og risici er håndteret.
-- [ ] En ny bruger eller udvikler kan forstå og efterprøve ændringen ud fra repoets egne filer.
-- [ ] Dokumentation og AI-log afspejler den faktiske ændring.
-
-En anden i gruppen skal godkende den aktuelle ændring på GitHub før merge.
+<!-- Hvad bidrog Codex med, og hvordan blev det kontrolleret? Reviewer skriver sin egen observation, rettelse eller sit fravalg i GitHub-reviewet og godkender den aktuelle ændring. -->
