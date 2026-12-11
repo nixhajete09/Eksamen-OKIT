@@ -1,13 +1,13 @@
-## Ændring
+## Hvad kan man nu?
 
 Refs #<nummer>
 
-<!-- Beskriv hvad brugeren eller gruppen nu kan gøre. Ved release til main bruges Closes #<nummer> for hvert færdigt issue. -->
+<!-- Beskriv det med en sætning, en underviser kan forstå. Fx “Lageret kan nu se, at der mangler to kasser på ordren.” Ved udgivelse til main bruges Closes #<nummer> for hver færdig opgave. -->
 
-## Sådan afprøver reviewer ændringen
+## Sådan kan du selv prøve det
 
-<!-- Angiv kommando eller trin, forventet og observeret resultat samt en relevant fejlvej. Link til CI eller angiv testet commit. Nævn det, der stadig er uafprøvet. -->
+<!-- Skriv hvor man starter, hvad man gør, og hvad man skal se. Hvad skete der, da du prøvede? Nævn også en situation, hvor noget kan gå galt. Link til den automatiske kontrol eller til den version, du afprøvede. Skriv, hvis noget stadig mangler at blive prøvet. -->
 
-## AI og menneskeligt review
+## Hvad gjorde AI, og hvad har gruppen tjekket?
 
-<!-- Hvad bidrog Codex med, og hvordan blev det kontrolleret? Reviewer skriver sin egen observation, rettelse eller sit fravalg i GitHub-reviewet og godkender den aktuelle ændring. -->
+<!-- Fortæl kort, hvad agenten skrev og kontrollerede. Den person, der gennemgår forslaget, skriver selv sin observation eller sit ønske om en rettelse på GitHub, før den seneste ændring godkendes. -->

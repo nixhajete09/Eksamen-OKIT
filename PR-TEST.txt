@@ -1,2 +1,7 @@
+Tidlig prøve af gruppens samarbejde på GitHub
+
+De to linjer nedenfor viser, hvilke veje gruppen afprøvede mellem grenene.
+Vores nuværende arbejdsgang står i CONTRIBUTING.md.
+
 Test af pull request-flow: test/pr-flow-esben -> Esben(Teknik) -> dev -> main.
 Direkte pull request fra Esben(Teknik) til main.

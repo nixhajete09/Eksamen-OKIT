@@ -1,50 +1,68 @@
-# MB FOOD · Varemodtagelse
+# MB FOOD · Hvad er der kommet på lageret?
 
-Lageret kan åbne en indkøbsordre, registrere et parti og se, hvor mange kasser der mangler. Indkøb kan læse den samme ordre. Den lokale demo starter med **20 bestilte kasser fiskefilet på PO-1001**. Alle data er syntetiske.
+Indkøb har bestilt 20 kasser fiskefilet. På rampen står der 18. Lagermedarbejderen tæller kasserne, skriver partinummeret og gemmer modtagelsen. Når indkøb åbner samme ordre, kan de se, at leverandøren stadig skylder 2 kasser.
 
-**Ny i udviklingen?** Klon udviklingsbranchen med `git clone --branch dev https://github.com/nixhajete09/Eksamen-OKIT.git`. Åbn repoets rod i Codex og skriv fx `Læs AGENTS.md og tag issue #<nr> frem til en testet PR.` Indsæt dit issuenummer. [Fælles agentvejledning](AGENTS.md)
+Det forløb kan du prøve på din egen computer med en opdigtet ordre. Næste skridt er at vise, hvor mange af de modtagne kasser lageret må bruge. [Hvad vi bygger og hvorfor](CONTEXT.md)
 
-## Start lokalt
+## Følg med på GitHub
 
-Brug Docker med Compose og en terminal med OpenSSL. Kør fra repoets rod. Første kommando opretter et lokalt databasekodeord, hvis `.env` mangler. Behold filen, så appen kan forbinde til databasen efter genstart.
+| Hvis du vil se … | Så kig her |
+| --- | --- |
+| Hvad gruppen arbejder på nu | På [opgavetavlen (Kanban)](https://github.com/users/nixhajete09/projects/4/views/6) er hvert kort en opgave. Åbn kortet for at se, hvem der har den, og hvad der skal virke. |
+| Hvad vi vil kunne vise, når en del af projektet er færdig | En [milepæl](https://github.com/nixhajete09/Eksamen-OKIT/milestones) samler opgaver om ét mål. [Vores plan](PLANS.md) forklarer de tre mål med eksempler. |
+| Om en ændring har bestået de automatiske prøver | Under [Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions) kan du åbne en kørsel. Et grønt flueben betyder, at prøverne for den version bestod. Ved et rødt kryds kan du åbne det røde trin og se, hvor kontrollen gik galt. |
+| Hvilke ændringer gruppen gennemgår | En [pull request (PR)](https://github.com/nixhajete09/Eksamen-OKIT/pulls) er et forslag til en ændring. Her viser vi, hvad vi har prøvet, så en anden i gruppen kan kontrollere det. |
+
+## Prøv at modtage 18 kasser
+
+Til demoen skal du have Git, Docker med Compose og en terminal med OpenSSL. Start Docker. Hent gruppens udviklingsversion (`dev`) og åbn mappen i terminalen. Hvis du allerede har hentet projektet, kan du starte i din projektmappe.
+
+```sh
+git clone --branch dev https://github.com/nixhajete09/Eksamen-OKIT.git
+cd Eksamen-OKIT
+```
+
+Den første linje nedenfor laver en lokal adgangskode til databasen, hvis den mangler. Behold filen `.env` på din computer til næste gang. Den anden linje starter appen og databasen sammen.
 
 ```sh
 test -f .env || (umask 077 && printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env)
 docker compose up --build --wait web
 ```
 
-Åbn [varemodtagelsen](http://127.0.0.1:8100/). Skærmen tilpasser sig tabletbredde. Denne udviklingsversion er kun tilgængelig fra computeren, som kører Docker. Pilotadgang med personlige konti og HTTPS følger i M5. Hvis porten er optaget, sæt fx `MBFOOD_PORT=8101` i `.env` og brug den port i browseren.
+1. Åbn [varemodtagelsen på din computer](http://127.0.0.1:8100/). På en frisk demo viser ordre `PO-1001` 20 bestilte kasser og 0 modtagne.
+2. Skriv `DEMO-A` som partinummer og `18` som antal kasser. Tryk **Gem modtagelse**.
+3. Nu er 18 kasser modtaget, og der mangler 2. Under **Registrerede modtagelser** står `DEMO-A` én gang med 18 kasser.
+4. Genåbn ordren. Du kan også genstarte app og database med `docker compose restart web db`. Når [forbindelsen til databasen](http://127.0.0.1:8100/health) er klar, kan du se de samme tal igen.
 
-## Prøv en dellevering
+Stop demoen med `docker compose down`. De registrerede kasser ligger i databasen til næste gang. Demoen kører på din egen computer. En fælles prøveversion med personlige konti er et mål for [milepæl 5](https://github.com/nixhajete09/Eksamen-OKIT/milestone/5).
 
-1. Åbn PO-1001, angiv partinummer `DEMO-A` og **18** kasser, og tryk **Gem modtagelse**.
-2. Skærmen viser 20 bestilt, 18 modtaget og 2 udestående. Under *Registrerede modtagelser* står partiet og de 18 kasser.
-3. Åbn [ordren som JSON](http://127.0.0.1:8100/api/orders/PO-1001). Hver kvittering har et ID. Et nyt forsøg med samme ID, parti og antal tæller kun én gang. En ny fysisk levering skal have et nyt ID.
-4. Genstart med `docker compose restart web db`. Når [sundhedstjekket](http://127.0.0.1:8100/health) svarer, kan du åbne ordren igen og genfinde partiet.
+## Hvordan kontrollerer vi tallene?
 
-Læs de gemte bevægelser direkte i PostgreSQL:
+Kør prøverne fra projektmappen. De bruger hver deres midlertidige område i databasen. En af prøverne sender den samme kvittering på 18 kasser to gange og læser de gemte oplysninger. Der skal stadig kun stå én modtagelse og mangle 2 kasser.
+
+```sh
+docker compose run --build --rm tests
+```
+
+Den automatiske kontrol hedder **Virker varemodtagelsen?** GitHub kører den, når gruppen foreslår en ændring til udviklingsversionen (`dev`) eller den stabile version (`main`), og igen, når ændringen er taget ind. Til sidst starter GitHub appen og kontrollerer, at demoordren og formularen kan åbnes. [Sådan er kontrollen sat op](.github/workflows/test.yml)
+
+<details>
+<summary>Se tallene i databasen eller start en ny demo</summary>
+
+Du kan se præcis de oplysninger, et andet program kan hente, i [opslaget for PO-1001](http://127.0.0.1:8100/api/orders/PO-1001). [API-oversigten](http://127.0.0.1:8100/docs) viser også, hvordan et program kan sende en kvittering. Du kan også læse kvitteringerne direkte i databasen med denne kommando.
 
 ```sh
 docker compose exec db psql -U mbfood -d mbfood -c 'SELECT order_id, receipt_id, lot, quantity FROM receipts ORDER BY created_at'
 ```
 
-[API-oversigten](http://127.0.0.1:8100/docs) viser opslag og registrering. En ny kvittering giver HTTP 201, identisk gentagelse giver 200, og genbrug af et ID med andre data eller flere kasser end restmængden giver 409.
+- **Ny, tom demo.** Stop den første demo og start en separat med `docker compose -p mbfood-ny up --build --wait web`. Vælg et nyt navn, hver gang du vil begynde med en tom database. Stop den separate demo med `docker compose -p mbfood-ny down`.
+- **Adressen er optaget.** Tilføj fx `MBFOOD_PORT=8101` i `.env`, start appen igen og brug port 8101 i browseren.
+- **Docker afviser en mappesti med danske tegn på macOS.** Kør fra mappen ovenover med `docker compose -f "mappenavn/compose.yaml" up --build --wait web`. Udskift `mappenavn` med navnet på din projektmappe.
 
-## Test og stop
+</details>
 
-```sh
-docker compose run --build --rm tests
-docker compose down
-```
+## Hvis du udvikler med gruppen
 
-Testene får hvert sit midlertidige databaseskema. Demoordren og dens registreringer ligger i et vedvarende Docker-volume. En frisk demo kan startes med et nyt projektnavn, fx `docker compose -p mbfood-ny up --build --wait web`, efter at den første er stoppet. På macOS kan Buildx afvise en sti med forskelligt kodede danske tegn. Kør da Compose fra modermappen med `-f "mappenavn/compose.yaml"`.
+Vi bruger Codex til at skrive det meste af koden. I varemodtagelsen har Codex bl.a. skrevet formularen, reglerne for at tælle kasser og prøverne. I ændringsforslaget kan et andet gruppemedlem se, hvad der blev prøvet, og selv gentage kontrollen. [Opgaven om dellevering](https://github.com/nixhajete09/Eksamen-OKIT/issues/17) · [Log over AI-bidrag](.agents/memory/ai-bidrag.md)
 
-GitHub Actions kører domæne-, API-, formular- og databasetest ved PR til `dev` og `main`. Derefter starter workflowet appen og henter demoordren gennem det publicerede lokale endpoint. [Workflow](.github/workflows/test.yml)
-
-## Afgrænsning og videre arbejde
-
-I denne version er en gemt modtagelse den fysiske tilgang. Kvalitetsfrigivelse, reservation og udlevering er næste del af [M3](https://github.com/nixhajete09/Eksamen-OKIT/milestone/3). Prognose, testleverandør og selvstændigt BI hører til [M4](https://github.com/nixhajete09/Eksamen-OKIT/milestone/4). Pilotudgivelse og gendannelse følger i [M5](https://github.com/nixhajete09/Eksamen-OKIT/milestone/5). Se [arkitekturen](ARCHITECTURE.md), [planen](PLANS.md) og [arbejdsformen](CONTRIBUTING.md).
-
-## AI i koden
-
-OpenAI Codex har bidraget til formular, API, domæneregler, PostgreSQL, test og workflow i [issue #17](https://github.com/nixhajete09/Eksamen-OKIT/issues/17). De automatiske prøver bruger kendte mængder, direkte opslag i databasen og samtidige indsendelser. Et andet gruppemedlem gennemgår ændringen før merge. [Agentvejledning](AGENTS.md) · [AI-log](.agents/memory/ai-bidrag.md)
+Åbn projektmappen i Codex, indsæt dit opgavenummer, og skriv fx `Læs AGENTS.md og tag issue #<nr> frem til en testet PR.` [Gruppens arbejdsform](CONTRIBUTING.md) · [Agentvejledningen](AGENTS.md) · [Sådan virker varemodtagelsen](ARCHITECTURE.md)

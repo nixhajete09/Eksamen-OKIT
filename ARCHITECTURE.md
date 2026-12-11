@@ -1,15 +1,24 @@
-# Sådan registreres en levering
+# Sådan holder appen styr på en levering
 
-Lageret bruger en formular til at kvittere for det antal kasser, der er kommet. Indkøb kan slå samme ordre op og se den åbne rest. Det faglige ansvar for indkøbsordren, modtagelsen og lagertallet kan ligge i én FastAPI-app. PostgreSQL er den fælles database. Den lokale demo bruger én standardvare pr. ordre og måler i hele kasser.
+Indkøb har bestilt 20 kasser fiskefilet. Når lageret registrerer 18, skal både lageret og indkøb se, at der mangler 2. Hvis forbindelsen afbrydes, og den samme kvittering sendes igen, skal tallene stadig være 18 og 2.
 
-## Fra tablet til lagertal
+Vi bruger én app (FastAPI) og én database (PostgreSQL). Lageret kan skrive på en formular, der passer til en tabletskærm. Appen har også en indgang til andre programmer, som kaldes et API. Begge veje bruger de samme regler for at gemme en levering.
 
-1. Jinja2 viser ordren og giver formularen et nyt kvitterings-ID. Både formularen og JSON-API'et kalder samme registrering i [storage.py](app/storage.py).
-2. Registreringen starter en transaktion i PostgreSQL og låser den pågældende ordre. To medarbejdere kan dermed ikke begge bruge den samme åbne rest.
-3. [PurchaseOrder](app/domain.py) genkender en tidligere kvittering og tjekker den nye mængde mod resten. En gentagelse med identiske oplysninger returnerer det gemte resultat. Ændrede oplysninger under samme ID afvises.
-4. Ved en ny modtagelse gemmes én kvittering. Dens mængde er lagerets tilgang. Modtaget antal er summen af kvitteringerne, og åben rest er bestilt minus modtaget.
+## Hvad sker der, når man trykker Gem?
 
-### Domænemodel
+1. Når lageret åbner ordren, viser appen en formular og giver den et kvitteringsnummer. Medarbejderen skriver partinummeret fra kasserne og det antal, der er kommet. Appen bygger siden med Jinja2. [Formularen](app/templates/order.html)
+2. Appen slår ordren op. Hvis to registreringer kommer samtidig, lader databasen dem vente på hinanden for netop den ordre. Den næste registrering bliver dermed vurderet ud fra det antal, der faktisk mangler. [Sådan læser og gemmer appen](app/storage.py)
+3. Appen genkender en kvittering på dens nummer. Er nummer, parti og antal de samme som før, beholder den den første registrering. Er oplysningerne ændret under det samme nummer, får medarbejderen en fejl. Appen afviser også flere kasser, end der mangler. [Reglerne for en ordre](app/domain.py)
+4. En ny, gyldig kvittering bliver gemt på ordren. Når nogen åbner ordren, lægger appen antallet fra kvitteringerne sammen. Hvis de sidste 2 kasser senere kommer, registrerer lageret dem som en ny modtagelse. Det giver 20 modtaget og 0 tilbage.
+
+## Hvad gemmer vi?
+
+En **indkøbsordre** indeholder varen og det bestilte antal. Den kan have flere **kvitteringer**, én for hver registreret modtagelse. Vi gemmer tidspunkt, parti og antal. To partier kan dermed findes igen, selv om de er leveret til den samme ordre. Antal modtaget og antal tilbage bliver beregnet, når nogen åbner ordren.
+
+<details>
+<summary>Se modellen i koden, felterne i databasen og svarene fra API'et</summary>
+
+I koden hedder ordren `PurchaseOrder` og kvitteringen `Receipt`. Metoden `should_record` afgør, om en kvittering er ny, allerede gemt eller i strid med en regel.
 
 ```mermaid
 classDiagram
@@ -29,7 +38,7 @@ classDiagram
   PurchaseOrder "1" *-- "0..*" Receipt
 ```
 
-### Data i PostgreSQL
+Databasen gemmer ordrer og kvitteringer i hver sin tabel. `order_id` knytter dem sammen. Kombinationen af ordrenummer og kvitteringsnummer er unik. Databasen kræver også et partinummer og en mængde større end nul.
 
 ```mermaid
 erDiagram
@@ -48,8 +57,10 @@ erDiagram
   }
 ```
 
-Den sammensatte nøgle gør en kvittering unik inden for ordren. Databasen kræver en positiv mængde og et parti. Felter og relationer er defineret i [storage.py](app/storage.py), og de faglige regler testes også gennem API'et mod rigtig PostgreSQL. [Integrationstest](tests/test_receipts.py)
+I API'et betyder HTTP 201, at en ny kvittering er gemt. 200 betyder ved genindsendelse, at kvitteringen allerede fandtes. 409 betyder, at antal eller kvittering er i konflikt med ordren. For eksempel kan man ikke registrere 3 nye kasser, hvis der kun mangler 2. [API-koden](app/main.py) · [Tabellerne](app/storage.py) · [Prøver med PostgreSQL](tests/test_receipts.py)
 
-## Næste trin
+</details>
 
-Modtaget antal viser den fysiske tilgang for denne ordre. En senere version skal kunne spærre et parti, frigive det og reservere de disponible kasser. Først derefter kan det disponible lager bruges direkte til købsbeslutningen. [Tekniske milepæle](PLANS.md)
+## Hvad kommer senere?
+
+En kvittering fortæller, hvad der er kommet ind ad døren. For at kunne love kasserne til en kunde skal lageret også kunne se, hvilke kasser der afventer kontrol, og hvilke der er reserveret. Det er næste del af lagerarbejdet. [Opgaven om frigivelse og reservation](https://github.com/nixhajete09/Eksamen-OKIT/issues/18) · [Gruppens milepæle](PLANS.md)

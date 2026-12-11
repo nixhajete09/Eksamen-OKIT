@@ -1,42 +1,42 @@
-name: Teknisk opgave
-description: Afgræns en ændring eller afklaring, som gruppen og en kodeagent kan efterprøve.
+name: Opgave for gruppen
+description: Beskriv hvad vi vil gøre lettere, og hvordan vi kan se, at det virker.
 body:
   - type: markdown
     attributes:
       value: |
-        Søg efter et eksisterende issue. Vælg ansvarlig, åben milepæl og projektet Kanban-OKIT-eksamen. Kontrollér kortet på [Teknisk udvikling](https://github.com/users/nixhajete09/projects/4/views/6).
-        Brug kilde-ID og syntetiske eksempler. Hold interne bilag, personoplysninger og nøgler ude af GitHub.
+        Søg først efter opgaven. Vælg ansvarlig, milepæl og projektet Kanban-OKIT-eksamen. Så kan gruppen finde opgaven på [tavlen](https://github.com/users/nixhajete09/projects/4/views/6).
+        Brug et opdigtet eksempel. Interne bilag, personoplysninger og nøgler hører til uden for GitHub.
   - type: dropdown
     id: type
     attributes:
-      label: Opgavetype
+      label: Hvad handler opgaven om?
       options:
-        - Afklaring eller beslutning
-        - Funktion
-        - Fejl
-        - Teknisk dokumentation eller arbejdsform
-        - Release eller hotfix
+        - Et spørgsmål eller en beslutning
+        - Noget nyt brugeren skal kunne
+        - En fejl der skal rettes
+        - En vejledning eller en måde at samarbejde på
+        - En udgivelse eller en hasterettelse
     validations:
       required: true
   - type: textarea
     id: behov
     attributes:
-      label: Behov og grundlag
-      description: Hvem skal gøre hvad, hvorfor og med hvilken forventet effekt? Angiv kilde eller relateret issue og markér antagelser.
+      label: Hvem har brug for det, og hvorfor?
+      description: Beskriv en konkret situation. Henvis gerne til en tidligere opgave, hvis den forklarer behovet.
     validations:
       required: true
   - type: textarea
     id: accept
     attributes:
-      label: Acceptkriterier og kontrol
-      description: Angiv observerbare resultater og en metode, en anden kan gentage. Medtag relevant fejlvej eller alternativ.
+      label: Hvordan kan en anden se, at det virker?
+      description: Skriv hvad personen skal gøre og se. Giv også et eksempel på noget, der kan gå galt.
       placeholder: |
-        - [ ] Givet … når … så …
-        - [ ] Ved … forventes …
+        - [ ] Registrér 18 af 20 kasser. Ordren skal vise, at der mangler 2.
+        - [ ] Send samme kvittering igen. Der skal stadig stå 18 modtaget.
     validations:
       required: true
   - type: textarea
     id: risiko
     attributes:
-      label: Afgrænsning og afhængigheder
-      description: Nævn kun de data, åbne valg eller andre opgaver, som har betydning her.
+      label: Er der noget, vi skal vide først?
+      description: Nævn fx en anden opgave, vi venter på, eller en beslutning, gruppen skal tage.

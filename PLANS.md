@@ -1,11 +1,11 @@
-# Tekniske milepæle
+# Hvad vil vi kunne vise?
 
-GitHub er kilden til datoer, issues og status. Alle tre milepæle følger samme standardvare fra indkøb til lager.
+Hver milepæl samler de opgaver, der skal til for at vise én del af vareforløbet. Datoer og fremdrift står på GitHub. [Aktuelle milepæle](https://github.com/nixhajete09/Eksamen-OKIT/milestones)
 
-| Milepæl | Hvad skal en anden kunne vise? |
+| Milepæl | Sådan kan vi vise, at det virker |
 | --- | --- |
-| [M3 · Lageret kan registrere og følge en levering](https://github.com/nixhajete09/Eksamen-OKIT/milestone/3) | Registrér 18 af 20 kasser og genindsend kvitteringen. Vis den åbne rest på 2 og én fysisk tilgang. Afprøv derefter frigivelse, reservation og udlevering. |
-| [M4 · Indkøb kan genbestille og følge op på leverancer](https://github.com/nixhajete09/Eksamen-OKIT/milestone/4) | Brug en evalueret prognose til et kontrolleret køb hos testleverandøren. Vis indkøberens beslutning ved tvivl og afstem en levering i Metabase. |
-| [M5 · En testbruger kan gennemføre vareforløbet på Azure](https://github.com/nixhajete09/Eksamen-OKIT/milestone/5) | Følg en bestemt version fra test til pilot, afprøv brugeradgang og vis gendannelse efter en fejl. |
+| [M3 · Fra levering til lager](https://github.com/nixhajete09/Eksamen-OKIT/milestone/3) | Lageret modtager 18 af 20 kasser. Selv hvis kvitteringen sendes igen, mangler der stadig 2. Den del kan prøves nu. Dernæst skal lageret kunne holde kasser tilbage til kontrol, frigive dem, reservere dem til en kunde og registrere udleveringen. |
+| [M4 · Hvornår skal indkøb bestille mere?](https://github.com/nixhajete09/Eksamen-OKIT/milestone/4) | Vi vil prøve en model, der anslår, hvor mange kasser der bliver brug for, og måle, hvor godt den rammer. Når betingelserne er opfyldt, skal appen kunne genbestille hos en testleverandør. Ved tvivl tager indkøberen beslutningen. Indkøb skal også kunne se manglende eller forsinkede leveringer i rapportværktøjet Metabase. |
+| [M5 · Kan en anden bruge løsningen?](https://github.com/nixhajete09/Eksamen-OKIT/milestone/5) | En testbruger skal kunne logge ind og gennemføre vareforløbet på en fælles prøveversion, som kører hos Microsoft Azure. Gruppen skal kunne pege på den afprøvede version, vise, hvem der har adgang, og gendanne data efter en fejl. |
 
-På [Teknisk udvikling](https://github.com/users/nixhajete09/projects/4/views/6) vises repoets issues. Hvert aktivt issue har en ansvarlig og en milepæl. Flyt kortet til *In progress* ved start og *In review*, når en anden kan afprøve PR'en. En milepæl følger gruppens samlede leverance gennem flere issues.
+På [opgavetavlen](https://github.com/users/nixhajete09/projects/4/views/6) kan du åbne hvert kort og se opgaven, den ansvarlige og den tilhørende milepæl. Kort i *In progress* er i gang. *In review* betyder, at ændringen er klar til gennemgang eller er kommet med i udviklingsversionen og venter på udgivelse. [Sådan bruger vi tavlen](CONTRIBUTING.md)

@@ -1,29 +1,25 @@
-# Væsentlige AI-bidrag
+# Hvor har vi brugt AI?
 
-Loggen viser, hvor AI har bidraget til produktet og arbejdsgangen. Notér kun det, der faktisk skete. Henvis til reviewet for den menneskelige kontrol. Et åbent kontrolpunkt beskrives som afventende, indtil der er belæg.
+Gruppen bruger Codex til at skrive kode, prøve appen og vedligeholde vejledninger. Her kan du se, hvad agenten bidrog med, og hvordan vi kontrollerede det. Links til ændringsforslagene viser gruppens egne godkendelser.
 
-## 7. december 2026 · Arbejdsgang og dokumentation
+## 7. december 2026 · Gruppens første arbejdsgang
 
-- **Opgave og ansvarlig** · [#11](https://github.com/nixhajete09/Eksamen-OKIT/issues/11), johanniemann. Relateret til [#5](https://github.com/nixhajete09/Eksamen-OKIT/issues/5).
-- **Værktøj og formål** · OpenAI Codex med læsende underagenter til kildegennemgang. Formålet var at bruge eksamenskrav, feedback og gruppens GitHub-aftaler i den tekniske arbejdsgang.
-- **Bidrag** · Udkast til README, AGENTS, arbejdsform, planer, arkitekturvejledning, beslutningsnotat, GitHub-skabeloner og agentfiler på `feature/11-agentopsaetning`.
-- **Grundlag og kontrol** · Agenten sammenholdt de eksisterende branches, issue #5, tavlens kolonner og M1–M5 med arbejdsformen. En læsende agent opdagede, at en diff mellem commits kunne overse nye lokale filer. Kontrollen omfatter derfor også nye filer og lokale ændringer før commit. En anden i gruppen skal afprøve forløbet og tage stilling til status efter integration i dev.
-- **Menneskelig vurdering** · [#13](https://github.com/nixhajete09/Eksamen-OKIT/pull/13) erstattede [#12](https://github.com/nixhajete09/Eksamen-OKIT/pull/12) og blev godkendt før merge til `dev`. Gruppens bestilling fastlagde GitFlow, Kanban og MBFOOD samt tidspunktet for CI/CD.
+Johan stod for opgave #11. Codex læste gruppens aftaler og skrev første udkast til forsiden, agentvejledningen, arbejdsplanen og skabelonerne på GitHub. Under gennemgangen opdagede en agent, at helt nye filer kunne mangle, når vi sammenlignede gemte versioner i Git. Derfor læser vi også nye filer igennem. Det oprindelige forslag #12 blev erstattet af #13, som gruppen godkendte og tog ind i udviklingsversionen. [Opgave #11](https://github.com/nixhajete09/Eksamen-OKIT/issues/11) · [Gruppens aftale](https://github.com/nixhajete09/Eksamen-OKIT/issues/5) · [Godkendelsen af #13](https://github.com/nixhajete09/Eksamen-OKIT/pull/13)
 
-## 7. december 2026 · Selvstændig produktdokumentation
+Senere samme dag bad gruppen om, at en ny læser kunne forstå projektet ud fra repoet alene. Codex omskrev beskrivelserne og kontrollerede filerne, links og skabeloner. På det tidspunkt havde gruppen endnu ingen app at afprøve. [Ændringsforslag #16](https://github.com/nixhajete09/Eksamen-OKIT/pull/16)
 
-- **Opgave og ansvarlig** · [#11](https://github.com/nixhajete09/Eksamen-OKIT/issues/11), johanniemann. Produktet skal kunne forstås og afprøves ud fra repoet alene.
-- **Bidrag** · OpenAI Codex tilpassede README, planer, kontekst, arkitektur, agentvejledning, PR-skabelon og denne log på `feature/11-selvstaendigt-produkt`. En læsende agent gennemgik dokumenternes afhængigheder.
-- **Kontrol** · Codex gennemgik de sporede filer, lokale links og skabeloner. En anden udvikler skal efterprøve vejledningen ved review. Første kørbare version er endnu ikke tilgængelig.
+## 11. december 2026 · Første levering på lageret
 
-## 11. december 2026 · Lokal varemodtagelse
+Codex skrev formularen, reglerne for at tælle kasser, forbindelsen til databasen og de automatiske kontroller. Agenten kørte 16 prøver. To modtagelser blev fx sendt samtidig, og resultatet blev læst tilbage fra databasen. Under afprøvningen fik formularen et link til at begynde igen, hvis en kvittering allerede var brugt med andre oplysninger. Et andet gruppemedlem godkendte ændringen, som derefter kom med i udviklingsversionen. [Opgave #17](https://github.com/nixhajete09/Eksamen-OKIT/issues/17) · [Godkendelsen af #22](https://github.com/nixhajete09/Eksamen-OKIT/pull/22)
 
-OpenAI Codex har bidraget til domæneregel, PostgreSQL-transaktion, FastAPI, tabletformular, Compose, GitHub Actions, test og udviklervejledning i [#17](https://github.com/nixhajete09/Eksamen-OKIT/issues/17). Gruppen ønskede en afgrænset første levering med samme issue på Kanban og M3. Codex har kørt 16 automatiske test mod PostgreSQL. De omfatter bl.a. samtidige indsendelser, ændret kvittering og direkte aflæsning af gemte data. Ved kontrol af formularen tilføjede Codex en vej til en ny kvittering ved konflikt. Gruppens egen afprøvning og godkendelse af PR'en afventer review.
+## 11. december 2026 · Én vejledning til gruppens agenter
 
-## 11. december 2026 · Fælles agentvejledning
+Codex samlede vejledningen i AGENTS.md, tilpassede skabelonerne og kontrollerede links, opgaveformularen og de automatiske prøver fra en ny kopi af repoet. En agent læste vejledningen uden vores samtalehistorik. Det førte til en præcisering om at tjekke for igangværende ændringsforslag, selv når en opgave ser ledig ud. [Opgave #23](https://github.com/nixhajete09/Eksamen-OKIT/issues/23) · [Ændringsforslag #24](https://github.com/nixhajete09/Eksamen-OKIT/pull/24)
 
-I [#23](https://github.com/nixhajete09/Eksamen-OKIT/issues/23) samlede OpenAI Codex vejledningen i AGENTS.md og tilpassede GitHub-skabelonerne. Fra en ren klon kontrollerede Codex links, issueformularen og Compose-testene. En agent læste klonen uden samtalehistorik og gennemspillede arbejdsgangen. Det førte til en præcisering om åbne PR’er på issues uden en ansvarlig.
+## 11. december 2026 · Et sprog hele gruppen kan følge
+
+Codex omskrev beskrivelserne af projektet og brugte eksemplet med 18 af 20 kasser til at forklare, hvad lageret og indkøb kan se. Agentvejledningen og GitHub-skabelonerne beder nu den, der skriver, om at vise handling og resultat med et eksempel. Gruppen kan følge ændringerne og kontrollerne fra [opgave #25](https://github.com/nixhajete09/Eksamen-OKIT/issues/25).
 
 ## Ved næste bidrag
 
-Skriv kort, hvilket issue det gjaldt, hvad agenten leverede, og hvordan resultatet blev kontrolleret. Link til issue eller PR. Reviewerens egne observationer hører til i GitHub-reviewet.
+Skriv, hvilken opgave det gjaldt, hvad agenten lavede, og hvad der faktisk blev prøvet. Link til opgaven eller ændringsforslaget. Det gruppemedlem, som gennemgår ændringen, skriver sin egen observation på GitHub.
