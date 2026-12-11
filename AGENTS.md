@@ -4,7 +4,7 @@ Gruppen bruger Codex til at skrive det meste af koden. Når et medlem bestiller 
 
 ## 1. Find opgaven
 
-- Kør `git remote -v`, `git status -sb` og `git fetch origin`. Bevar lokale ændringer. Hvis gruppen beder om næste opgave, vælg et ledigt kort under den aktuelle [milepæl](PLANS.md). Læs issue, kommentarer og eventuel PR. Genoptag din opgave på samme branch. Har en anden taget den, så aftal overdragelsen først.
+- Kør `git remote -v`, `git status -sb` og `git fetch origin`. Bevar lokale ændringer. Hvis gruppen beder om næste opgave, vælg et ledigt kort under den aktuelle [milepæl](PLANS.md). Læs issue, kommentarer og eventuel PR. Genoptag din opgave på samme branch. Er en anden tildelt issuet eller har åbnet en PR, så aftal overdragelsen først. En åben PR tæller også, når issuet mangler en ansvarlig.
 - Genbrug et eksisterende issue, eller opret ét med behov og et resultat, en anden kan afprøve. Kontrollér, at issuet er på tavlen, har den relevante åbne milepæl og er tildelt det medlem, du arbejder for. Brug medlemmets egen GitHub-konto. Genlæs ejer og status før du starter.
 - Sæt issue og kort til `In progress`. Start nye opgaver fra `origin/dev` på `feature/<nr>-<emne>` eller `bugfix/<nr>-<emne>`.
 

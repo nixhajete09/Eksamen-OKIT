@@ -22,7 +22,7 @@ OpenAI Codex har bidraget til domæneregel, PostgreSQL-transaktion, FastAPI, tab
 
 ## 11. december 2026 · Fælles agentvejledning
 
-I [#23](https://github.com/nixhajete09/Eksamen-OKIT/issues/23) samlede OpenAI Codex gruppens instruktioner i AGENTS.md og tilpassede vejledningen og GitHub-skabelonerne. Kontroller og gruppens review kan følges fra issuet.
+I [#23](https://github.com/nixhajete09/Eksamen-OKIT/issues/23) samlede OpenAI Codex vejledningen i AGENTS.md og tilpassede GitHub-skabelonerne. Fra en ren klon kontrollerede Codex links, issueformularen og Compose-testene. En agent læste klonen uden samtalehistorik og gennemspillede arbejdsgangen. Det førte til en præcisering om åbne PR’er på issues uden en ansvarlig.
 
 ## Ved næste bidrag
 
