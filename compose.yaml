@@ -1,3 +1,5 @@
+name: mbfood
+
 x-database-settings: &database-settings
   POSTGRES_DB: mbfood
   POSTGRES_USER: mbfood
