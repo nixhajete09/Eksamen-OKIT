@@ -25,6 +25,10 @@ jobs:
           docker compose up --build --wait web
           curl --fail --silent http://127.0.0.1:8100/api/orders/PO-1001 | jq -e '.ordered == 20 and .remaining == 20'
           curl --fail --silent http://127.0.0.1:8100/orders/PO-1001 | grep -q 'name="receipt_id"'
+      - name: Tjek at lagerprøven starter med 100 bestilte kasser og et tomt lager
+        run: |
+          curl --fail --silent http://127.0.0.1:8100/api/orders/PO-1002 | jq -e '.ordered == 100 and .received == 0'
+          curl --fail --silent http://127.0.0.1:8100/api/stock | jq -e '.physical == 0 and .available == 0'
       - name: Luk appen og fjern prøvens data
         if: always()
         run: docker compose down --volumes

@@ -2,7 +2,7 @@
 
 Indkøb har bestilt 20 kasser fiskefilet. På rampen står der 18. Lagermedarbejderen tæller kasserne, skriver partinummeret og gemmer modtagelsen. Når indkøb åbner samme ordre, kan de se, at leverandøren stadig skylder 2 kasser.
 
-Det forløb kan du prøve på din egen computer med en opdigtet ordre. Næste skridt er at vise, hvor mange af de modtagne kasser lageret må bruge. [Hvad vi bygger og hvorfor](CONTEXT.md)
+Det forløb kan du prøve på din egen computer med en opdigtet ordre. På samme side kan lageret se, hvor mange kasser der er til kontrol, hvor mange der er lovet væk, og hvor mange der stadig kan reserveres. [Hvad vi bygger og hvorfor](CONTEXT.md)
 
 ## Følg med på GitHub
 
@@ -22,10 +22,11 @@ git clone --branch dev https://github.com/nixhajete09/Eksamen-OKIT.git
 cd Eksamen-OKIT
 ```
 
-Den første linje nedenfor laver en lokal adgangskode til databasen, hvis den mangler. Behold filen `.env` på din computer til næste gang. Den anden linje starter appen og databasen sammen.
+De første to linjer gemmer lokale adgangskoder til databasen og til prøvekontoen `kvalitet`. Behold filen `.env` på din computer. Den sidste linje starter appen og databasen.
 
 ```sh
 test -f .env || (umask 077 && printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env)
+grep -q '^MBFOOD_RELEASE_CODE=' .env || (umask 077 && printf '\nMBFOOD_RELEASE_CODE=%s\n' "$(openssl rand -hex 24)" >> .env)
 docker compose up --build --wait web
 ```
 
@@ -35,6 +36,20 @@ docker compose up --build --wait web
 4. Genåbn ordren. Du kan også genstarte app og database med `docker compose restart web db`. Når [forbindelsen til databasen](http://127.0.0.1:8100/health) er klar, kan du se de samme tal igen.
 
 Stop demoen med `docker compose down`. De registrerede kasser ligger i databasen til næste gang. Demoen kører på din egen computer. En fælles prøveversion med personlige konti er et mål for [milepæl 5](https://github.com/nixhajete09/Eksamen-OKIT/milestone/5).
+
+## Prøv at reservere og udlevere kasser
+
+Åbn [ordre PO-1002 med 100 bestilte kasser](http://127.0.0.1:8100/orders/PO-1002). Brug et nyt partinummer, fx `FISK-95`. Begge demoordrer bruger samme lager. Har du allerede prøvet ordren på 20 kasser, så følg rækken for dit parti i **Kasser i hvert parti**. Tallene øverst viser hele lageret.
+
+| Det gør du | På lager i partiet | Til kontrol | Reserveret | Kan reserveres |
+| --- | ---: | ---: | ---: | ---: |
+| Registrér 95 kasser på ordren | 95 | 0 | 0 | 95 |
+| Vælg partiet og sæt 5 til kontrol | 95 | 5 | 0 | 90 |
+| Reservér 10 til en kunde | 95 | 5 | 10 | 80 |
+| Udlevér de 10 reserverede kasser | 85 | 5 | 0 | 80 |
+| Frigiv de 5 efter kontrol | 85 | 0 | 0 | 85 |
+
+Der mangler stadig 5 kasser **fra leverandøren** på ordren. De 5, der stod til kontrol, var allerede i bygningen. Ved frigivelse bruger du brugernavnet `kvalitet` og koden fra `MBFOOD_RELEASE_CODE` i din lokale `.env`. Prøv først med et forkert brugernavn og tjek, at alle tal er de samme. I den lokale demo bruges kontoen kun ved frigivelse. [Sådan beregner appen tallene](ARCHITECTURE.md)
 
 ## Hvordan kontrollerer vi tallene?
 

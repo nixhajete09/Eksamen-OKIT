@@ -55,12 +55,25 @@ erDiagram
     integer quantity
     timestamptz created_at
   }
+  stock_movements {
+    uuid movement_id PK
+    text lot
+    text action
+    integer quantity
+    timestamptz created_at
+  }
 ```
 
 I API'et betyder HTTP 201, at en ny kvittering er gemt. 200 betyder ved genindsendelse, at kvitteringen allerede fandtes. 409 betyder, at antal eller kvittering er i konflikt med ordren. For eksempel kan man ikke registrere 3 nye kasser, hvis der kun mangler 2. [API-koden](app/main.py) · [Tabellerne](app/storage.py) · [Prøver med PostgreSQL](tests/test_receipts.py)
 
 </details>
 
-## Hvad kommer senere?
+## Hvor mange kasser kan lageret love væk?
 
-En kvittering fortæller, hvad der er kommet ind ad døren. For at kunne love kasserne til en kunde skal lageret også kunne se, hvilke kasser der afventer kontrol, og hvilke der er reserveret. Det er næste del af lagerarbejdet. [Opgaven om frigivelse og reservation](https://github.com/nixhajete09/Eksamen-OKIT/issues/18) · [Gruppens milepæle](PLANS.md)
+Ordren viser, hvad leverandøren mangler at aflevere. Lageret tæller alle modtagelser af standardvaren på tværs af ordrer. Modtager vi samme parti to gange, indgår begge leveringer. Også kvitteringer fra den første udgave af appen tæller med.
+
+Hver lagerhandling gemmes med partinummer, antal, tidspunkt og sit eget nummer i `stock_movements`. At sætte kasser til kontrol eller reservere dem kræver, at de er ledige. Kun reserverede kasser kan udleveres. Frigivelse kræver kasser til kontrol og den lokale kvalitetskontos adgangskode. Både formularen og indgangen til andre programmer kontrollerer adgangen på serveren.
+
+Appen regner først **på lager** som modtagne minus udleverede kasser. Den trækker derefter kasser til kontrol og reserverede kasser fra for at finde **kan reserveres**. Det giver samme svar på tabletsiden og i [lageropslaget](http://127.0.0.1:8100/api/stock).
+
+I vores ene lager behandler databasen én lagerhandling ad gangen, mens lageret fortsat kan læses. Hvis to medarbejdere vil have den sidste kasse, ser den anden det nye antal, før noget bliver gemt. Sender en medarbejder den samme handling igen, genkender appen nummeret og tæller den én gang. [Lagerreglerne](app/stock.py) · [Sådan afprøver vi dem](tests/test_stock.py)

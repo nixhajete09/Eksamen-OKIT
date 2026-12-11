@@ -20,6 +20,10 @@ Codex samlede vejledningen i AGENTS.md, tilpassede skabelonerne og kontrollerede
 
 Codex omskrev beskrivelserne af projektet og brugte eksemplet med 18 af 20 kasser til at forklare, hvad lageret og indkøb kan se. Agentvejledningen og GitHub-skabelonerne beder nu den, der skriver, om at vise handling og resultat med et eksempel. Gruppen kan følge ændringerne og kontrollerne fra [opgave #25](https://github.com/nixhajete09/Eksamen-OKIT/issues/25).
 
+## 11. december 2026 · Hvad kan lageret love en kunde?
+
+I [opgave #18](https://github.com/nixhajete09/Eksamen-OKIT/issues/18) skrev Codex lagerreglerne, tabletsiden og de automatiske prøver. Agenten afprøvede 95 modtagne kasser og kontrollerede, at der stadig var 80 ledige efter udlevering. To samtidige forsøg på den sidste kasse gav én reservation i databasen. Under gennemgangen blev partivælgeren rettet, så en medarbejder skal vælge igen, hvis en anden har tømt partiet, mens formularen stod åben. Gruppens egen afprøvning følger i ændringsforslaget.
+
 ## Ved næste bidrag
 
 Skriv, hvilken opgave det gjaldt, hvad agenten lavede, og hvad der faktisk blev prøvet. Link til opgaven eller ændringsforslaget. Det gruppemedlem, som gennemgår ændringen, skriver sin egen observation på GitHub.
