@@ -25,6 +25,10 @@ jobs:
         run: |
           docker compose --env-file .env --env-file .env.bi run --rm --no-deps bi-db-setup \
             psql -X -v ON_ERROR_STOP=1 -f /bi/test-report.sql
+      - name: Følg en ny bestilling gennem lageret og indkøberens oversigt
+        run: |
+          docker compose --env-file .env --env-file .env.bi run --rm --no-deps bi-dashboard-setup \
+            python -B /bi/check_purchase_flow.py
       - name: Registrér 18 af de 20 kasser på prøveordren
         run: |
           curl --fail --silent --show-error -H 'Content-Type: application/json' \

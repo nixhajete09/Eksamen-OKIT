@@ -16,7 +16,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import domain, stock, storage
+from app import domain, purchasing, stock, storage
 
 ROOT = Path(__file__).parent
 templates = Jinja2Templates(directory=ROOT / "templates")
@@ -172,11 +172,64 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             headers={"Cache-Control": "no-store"},
             context={"order": order, "receipt_id": receipt_id, "lot": lot, "quantity": quantity,
                      "error": error, "success": success, "stock": stock.get_stock(app.state.db),
+                     "bi_port": os.environ.get("MBFOOD_BI_PORT", "3100"),
                      "movement_id": str(uuid4()), "release_movement_id": str(uuid4()),
                      "stock_error": stock_error, "stock_message": stock_message,
                      "stock_form_lot": stock_form_lot, "stock_form_action": stock_form_action,
                      "stock_form_quantity": stock_form_quantity},
         )
+
+    def purchase_page(request: Request, selected: UUID | None = None, error: str | None = None,
+                      status: int = 200):
+        cases = purchasing.history(app.state.db)
+        selected_case = next((case for case in cases if str(case["request_id"]) == str(selected)), None)
+        return templates.TemplateResponse(
+            request=request, name="purchase.html", status_code=status, headers={"Cache-Control": "no-store"},
+            context={"plan": purchasing.preview(app.state.db), "cases": cases, "selected": selected_case,
+                     "request_id": uuid4(), "error": error},
+        )
+
+    @app.get("/indkoeb", response_class=HTMLResponse, include_in_schema=False)
+    def show_purchase(request: Request, sag: UUID | None = None):
+        return purchase_page(request, sag)
+
+    def verify_buyer(request: Request, code: str) -> None:
+        check_origin(request)
+        expected = os.environ.get("MBFOOD_PURCHASE_CODE", "")
+        if not expected or not secrets.compare_digest(code.encode(), expected.encode()):
+            raise HTTPException(403, "Tjek indkøberens adgangskode. Den fulde demo startes med ./bi/start.sh.")
+
+    @app.post("/indkoeb/bestil", include_in_schema=False)
+    def order_from_supplier(request: Request, request_id: Annotated[UUID, Form()],
+                            buyer_code: Annotated[str, Form()] = "",
+                            scenario: Annotated[Literal["normal", "lost", "sparse"], Form()] = "normal"):
+        try:
+            verify_buyer(request, buyer_code)
+        except HTTPException as exc:
+            return purchase_page(request, error=exc.detail, status=exc.status_code)
+        try:
+            case = purchasing.submit(app.state.db, request_id, lose_reply=scenario == "lost",
+                                     sparse=scenario == "sparse")
+        except purchasing.PurchaseConflict as exc:
+            return purchase_page(request, selected=request_id, error=str(exc), status=409)
+        return RedirectResponse(f"/indkoeb?sag={case['request_id']}#besked", status_code=303)
+
+    @app.post("/indkoeb/afgoer", include_in_schema=False)
+    def resolve_purchase(request: Request, request_id: Annotated[UUID, Form()],
+                         decision: Annotated[Literal["approve", "reject"], Form()],
+                         buyer_code: Annotated[str, Form()] = "",
+                         quantity: Annotated[int | None, Form()] = None,
+                         revision: Annotated[int | None, Form()] = None):
+        try:
+            verify_buyer(request, buyer_code)
+        except HTTPException as exc:
+            return purchase_page(request, selected=request_id, error=exc.detail, status=exc.status_code)
+        try:
+            case = purchasing.decide(app.state.db, request_id, decision == "approve",
+                                     quantity=quantity, revision=revision)
+        except purchasing.PurchaseConflict as exc:
+            return purchase_page(request, selected=request_id, error=str(exc), status=409)
+        return RedirectResponse(f"/indkoeb?sag={case['request_id']}#besked", status_code=303)
 
     @app.get("/", include_in_schema=False)
     def home():

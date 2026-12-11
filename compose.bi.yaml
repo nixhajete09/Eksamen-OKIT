@@ -1,4 +1,8 @@
 services:
+  web:
+    environment:
+      MBFOOD_PURCHASE_CODE: ${MBFOOD_BUYER_PASSWORD:?}
+
   bi-db-setup:
     image: postgres:16-alpine
     environment:

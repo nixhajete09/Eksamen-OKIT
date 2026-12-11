@@ -1,8 +1,21 @@
-# MB FOOD · Hvad er der kommet på lageret?
+# MB FOOD · Følg en kasse fiskefilet fra indkøb til lager
 
-Indkøb har bestilt 20 kasser fiskefilet. På rampen står der 18. Lagermedarbejderen tæller kasserne, skriver partinummeret og gemmer modtagelsen. Når indkøb åbner samme ordre, kan de se, at leverandøren stadig skylder 2 kasser.
+MB FOOD forventer at bruge 140 kasser fiskefilet på tre dage. Der er 120 på åbne ordrer og ingen ledige på lageret. Skal indkøb bestille flere? I den lokale demo kan du følge de næste 20 kasser fra købsbeslutning til levering. Alle tal og leverandøren er opdigtede.
 
-Det forløb kan du prøve på din egen computer med en opdigtet ordre. På samme side kan lageret se, hvor mange kasser der er til kontrol, hvor mange der er lovet væk, og hvor mange der stadig kan reserveres. [Hvad vi bygger og hvorfor](CONTEXT.md)
+## Prøv én ordre fra start til slut
+
+Start Docker, åbn projektmappen i en terminal og kør `./bi/start.sh`. Du skal have Docker Compose og OpenSSL. Første start kan tage et par minutter. Kommandoen viser adresserne og gemmer demoens koder lokalt. Indkøberens kode står ved **MBFOOD_BUYER_PASSWORD** i filen `.env.bi`. Brug samme kode, når du bestiller og når du åbner Metabase.
+
+| Trin | Det gør du | Det kan du se |
+| --- | --- | --- |
+| 1. Du er indkøber | Åbn [Skal vi bestille fiskefilet?](http://127.0.0.1:8100/indkoeb). Se de ledige kasser, det forventede forbrug og de åbne ordrer. Indtast indkøberens kode og vælg **Vurdér behov og bestil ved behov**. | På en frisk demo er der brug for 20 nye kasser. Testleverandøren bekræfter ordren. Brug det ordrenummer, appen viser. |
+| 2. Du står på lageret | Følg linket til din nye ordre. På prøverampen står der 18 af de 20 kasser. Skriv `DEMO-FISK` som parti, indtast `18` og tryk **Gem modtagelse**. | På samme ordre står der nu 20 bestilt, 18 modtaget og 2 i rest. Har demoen andre starttal, viser ordresiden hvilket antal du kan prøve. |
+| 3. Du følger op som indkøber | Åbn [Metabase](http://127.0.0.1:3100) som `indkoeb@example.test`. I samlingen **Indkøb · MB FOOD** åbner du **Hvilke leveringer skal vi følge op på?**. Find din ordre under **Alle ordrer og modtagelser**. | De sidste 2 er lovet om tre dage. Ordren står som **Delvist modtaget**. Den kommer først på opfølgningslisten, hvis fristen overskrides og der stadig mangler kasser. Den faste prøveordre `PO-1001` viser en frist, der allerede er overskredet. |
+| 4. De sidste kasser kommer | Gå tilbage til samme lagerordre og registrér de sidste 2. Opdatér Metabase. | Nu står der 20 modtaget, 0 i rest og **Leveret til tiden**. |
+
+Lagerappen gemmer købet og modtagelserne. Metabase er indkøberens læseoversigt over de samme ordrer. Dit arbejde bliver gemt, også når du lukker demoen. Har du allerede bestilt, finder du ordren under **Tidligere vurderinger og bestillinger** på indkøbssiden.
+
+**Hvis noget går galt.** Åbn **Prøv en fejl i demoen**, før du bestiller. Vælg et mistet svar og hent det igen på samme sag. Testleverandøren beholder én ordre. Med for få forbrugstal sendes sagen til indkøberen, som kan vælge et antal eller afvise købet. Vælg det almindelige forløb til første gennemspilning.
 
 ## Følg med på GitHub
 
@@ -17,7 +30,7 @@ Det forløb kan du prøve på din egen computer med en opdigtet ordre. På samme
 
 I [indkøbsoversigten i Metabase](bi/README.md) kan indkøberen se, om de sidste kasser stadig er på vej, eller om den aftalte tid er overskredet. Oversigten kræver login og kan startes sammen med lagerappen fra projektmappen med `./bi/start.sh`.
 
-## Prøv at modtage 18 kasser
+## Prøv varemodtagelsen alene med en fast ordre
 
 Til demoen skal du have Git, Docker med Compose og en terminal med OpenSSL. Start Docker. Hent gruppens udviklingsversion (`dev`) og åbn mappen i terminalen. Hvis du allerede har hentet projektet, kan du starte i din projektmappe.
 

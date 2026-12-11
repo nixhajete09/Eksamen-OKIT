@@ -23,6 +23,8 @@ services:
       target: web
     environment:
       <<: *database-settings
+      MBFOOD_PURCHASE_CODE: ${MBFOOD_PURCHASE_CODE:-}
+      MBFOOD_BI_PORT: ${MBFOOD_BI_PORT:-3100}
       MBFOOD_RELEASE_CODE: ${MBFOOD_RELEASE_CODE:-}
     ports:
       - "127.0.0.1:${MBFOOD_PORT:-8100}:8000"

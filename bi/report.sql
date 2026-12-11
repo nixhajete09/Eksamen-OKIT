@@ -13,16 +13,12 @@ CREATE TABLE IF NOT EXISTS bi.delivery_calendar (
     expected_at timestamptz NOT NULL
 );
 
--- Prøveaftalerne fastlægges ved første start. En genstart flytter ikke fristen.
-INSERT INTO bi.delivery_calendar (order_id, supplier, expected_at)
-SELECT order_id, 'Testleverandøren',
-       statement_timestamp() + CASE order_id
-           WHEN 'PO-1001' THEN interval '-1 day'
-           WHEN 'PO-1002' THEN interval '1 day'
-       END
-FROM public.purchase_orders
-WHERE order_id IN ('PO-1001', 'PO-1002')
-ON CONFLICT (order_id) DO NOTHING;
+-- Bevar aftalerne fra ældre demoer. Nye ordrer får deres dato fra testleverandøren.
+UPDATE public.test_supplier_orders AS t
+SET supplier = c.supplier, expected_at = c.expected_at
+FROM bi.delivery_calendar AS c
+WHERE c.order_id IN ('PO-1001', 'PO-1002') AND c.order_id = t.order_id
+  AND (t.supplier, t.expected_at) IS DISTINCT FROM (c.supplier, c.expected_at);
 
 CREATE OR REPLACE VIEW bi.delivery_overview AS
 WITH received AS (
@@ -30,13 +26,14 @@ WITH received AS (
     FROM public.receipts
     GROUP BY order_id
 ), deliveries AS (
-    SELECT o.order_id, c.supplier, o.product, o.ordered AS ordered_boxes,
+    SELECT o.order_id, coalesce(t.supplier, c.supplier) AS supplier, o.product, o.ordered AS ordered_boxes,
            coalesce(r.received_boxes, 0) AS received_boxes,
            o.ordered - coalesce(r.received_boxes, 0) AS missing_boxes,
-           c.expected_at, r.last_received_at,
+           coalesce(t.expected_at, c.expected_at) AS expected_at, r.last_received_at,
            CASE WHEN r.received_boxes >= o.ordered THEN r.last_received_at END AS completed_at,
            statement_timestamp() AS checked_at
     FROM public.purchase_orders AS o
+    LEFT JOIN public.test_supplier_orders AS t USING (order_id)
     LEFT JOIN bi.delivery_calendar AS c USING (order_id)
     LEFT JOIN received AS r USING (order_id)
 )

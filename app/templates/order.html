@@ -35,6 +35,7 @@
 
   <main class="page-width">
     <nav class="demo-orders" aria-label="Demoordrer">
+      <a href="/indkoeb">Start hos indkøb</a>
       {% for number in ['PO-1001', 'PO-1002'] %}
       <a href="/orders/{{ number }}"{% if order.order_id == number %} aria-current="page"{% endif %}>Ordre {{ number }}</a>
       {% endfor %}
@@ -53,6 +54,22 @@
 
     {% if error %}<p role="alert" class="notice error">{{ error }} <a href="/orders/{{ order.order_id }}">Åbn en ny formular</a></p>{% endif %}
     {% if success %}<p role="status" class="notice success">{{ success }}</p>{% endif %}
+
+    {% if order.order_id.startswith('PO-G') %}
+    <section class="notice success" aria-label="Følg denne ordre">
+      {% if order.received %}
+      <strong>Se, hvad indkøberen ved nu.</strong> Åbn <a href="http://127.0.0.1:{{ bi_port }}/">Metabase</a>,
+      vælg <strong>Hvilke leveringer skal vi følge op på?</strong> i samlingen <strong>Indkøb · MB FOOD</strong>
+      og find {{ order.order_id }} under <strong>Alle ordrer og modtagelser</strong>.
+      {% if order.remaining %}Der mangler {{ order.remaining }}. Når de ankommer, kan du registrere dem her.{% endif %}
+      {% elif order.ordered > 2 %}
+      <strong>Du er nu på lageret.</strong> På prøverampen står der {{ order.ordered - 2 }} af de {{ order.ordered }} kasser.
+      Skriv partinummeret DEMO-FISK og registrér de {{ order.ordered - 2 }}, der er kommet.
+      {% else %}
+      <strong>Du er nu på lageret.</strong> Registrér de kasser, der er kommet, med partinummeret DEMO-FISK.
+      {% endif %}
+    </section>
+    {% endif %}
 
     <div class="workspace">
       <section class="panel" aria-labelledby="receive-heading">

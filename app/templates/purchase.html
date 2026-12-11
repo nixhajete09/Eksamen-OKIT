@@ -1,0 +1,121 @@
+{% macro password(id) -%}
+  <div class="field">
+    <label for="{{ id }}">Indkøberens adgangskode</label>
+    <input id="{{ id }}" name="buyer_code" type="password" autocomplete="current-password" required>
+  </div>
+{%- endmacro %}
+{% set labels = {'sent': 'Bestilt hos testleverandøren', 'awaiting_reply': 'Leverandørens svar mangler',
+                 'review': 'Indkøberen skal tage stilling', 'covered': 'Behovet er dækket', 'rejected': 'Fravalgt af indkøberen'} %}
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skal vi bestille fiskefilet? · MB FOOD</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="masthead"><div class="page-width"><strong>MB FOOD</strong><span>Indkøb</span></div></header>
+  <main class="page-width">
+    <nav class="demo-orders" aria-label="Afdelinger"><a href="/orders/PO-1001">Se den faste prøveordre PO-1001 på lageret</a></nav>
+    <h1>Skal vi bestille fiskefilet?</h1>
+    <p>Du er indkøber hos MB FOOD. Her kan du se, om der er fiskefilet nok frem til næste levering.
+       Når testleverandøren bekræfter et køb, følger det samme ordrenummer med ud på lageret.</p>
+
+    {% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
+    {% if selected %}
+    <section id="besked" class="notice success" aria-live="polite">
+      <strong>{{ 'Følg op på de forsinkede kasser' if selected.status == 'covered' and selected.needs_follow_up else labels[selected.status] }}{% if selected.order_id and selected.status in ['sent', 'awaiting_reply'] %} · {{ selected.order_id }}{% endif %}</strong>
+      {% if selected.status == 'sent' %}
+      <p>{{ selected.reason }}</p>
+      <p>Der er bestilt {{ selected.quantity }} kasser. De tæller nu med i de åbne ordrer nedenfor. <a href="/orders/{{ selected.order_id }}">Åbn {{ selected.order_id }} på lageret</a> for at modtage leveringen.</p>
+      {% else %}
+      {% if selected.status == 'awaiting_reply' %}<p>Testleverandøren har fået ordren. Hent svaret igen på den samme sag, så lageret får sin bekræftelse.</p>{% endif %}
+      <p>{{ selected.reason }}{% if selected.status in ['review', 'awaiting_reply'] %} <a href="#sager">Fortsæt med sagen nedenfor</a>.{% endif %}</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <h2 class="purchase-now">Behovet lige nu</h2>
+    <dl class="quantities stock-quantities" aria-label="Grundlaget for næste køb">
+      {% for label, amount in [('Forventet forbrug på ' ~ plan.lead_days ~ ' dage', plan.forecast.boxes),
+                                 ('Ledige på lager', plan.available), ('Fra åbne ordrer i beregningen', plan.incoming),
+                                 ('Behov for nye kasser', plan.needed)] %}
+      <div{% if loop.last %} class="remaining"{% endif %}><dt>{{ label }}</dt>
+        <dd>{% if amount is not none %}{{ amount }} <small>kasser</small>{% else %}Ukendt{% endif %}</dd></div>
+      {% endfor %}
+    </dl>
+    <div class="workspace">
+      <section class="panel">
+        <h2>Vurdér næste køb</h2>
+        <p>{{ plan.reason }}</p>
+        <p>Et sikkert bud på højst {{ plan.auto_limit }} kasser kan sendes med det samme. Ved tvivl får du sagen til gennemgang.</p>
+        <form action="/indkoeb/bestil" method="post">
+          <input type="hidden" name="request_id" value="{{ request_id }}">
+          {{ password('start-code') }}
+          <small>Brug koden til demoens indkøber, som også åbner oversigten i Metabase.</small>
+          <details>
+            <summary>Prøv en fejl i demoen</summary>
+            <label for="scenario">Hvad skal der ske?</label>
+            <select id="scenario" name="scenario">
+              <option value="normal">Almindeligt forløb</option>
+              <option value="lost">Leverandøren får ordren, men svaret går tabt</option>
+              <option value="sparse">Indkøb har for få dages forbrugstal</option>
+            </select>
+          </details>
+          <button type="submit">Vurdér behov og bestil ved behov</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2>Hvor kommer buddet fra?</h2>
+        <p>Demoen afspiller otte uger med opdigtet forbrug, som om den sidste dag var i går. Modellen lærer af de første seks uger, både af ugedagene og af ændringer over tid.</p>
+        {% if plan.forecast.model_mae is not none %}
+        <p>På {{ plan.forecast.test_days }} senere prøvedage ramte modellen i gennemsnit
+           <strong>{{ '%.1f'|format(plan.forecast.model_mae)|replace('.', ',') }} kasser</strong> ved siden af pr. dag.
+           Med forbruget fra samme ugedag ugen før var fejlen <strong>{{ '%.1f'|format(plan.forecast.baseline_mae)|replace('.', ',') }} kasser</strong>.</p>
+        {% endif %}
+        {% if plan.forecast.method %}
+        <p>Appen bruger <strong>{{ plan.forecast.method|lower }}</strong>, som havde den laveste fejl i prøven.
+           {% if plan.forecast.model_boxes is not none and plan.forecast.baseline_boxes is not none %}
+           De to bud på de næste {{ plan.lead_days }} dage er {{ plan.forecast.model_boxes }} og {{ plan.forecast.baseline_boxes }} kasser.
+           {% endif %}</p>
+        {% endif %}
+        {% if plan.forecast.warning %}<p>{{ plan.forecast.warning }}</p>{% endif %}
+        <p>Begge metoder prøves på de samme dage. Store afvigelser tæller med, uanset om buddet er for højt eller for lavt.</p>
+      </section>
+    </div>
+
+    <section id="sager" class="stock-section">
+      <h2>Tidligere vurderinger og bestillinger</h2>
+      {% if not cases %}<p>Her kommer din første vurdering, når du har bedt appen tjekke behovet.</p>{% endif %}
+      {% for case in cases %}
+      <article class="panel purchase-case">
+        <h3>{{ 'Følg op på de forsinkede kasser' if case.status == 'covered' and case.needs_follow_up else labels[case.status] }}{% if case.order_id and case.status != 'covered' %} · {{ case.order_id }}{% endif %}</h3>
+        <p>{{ case.reason }}</p>
+        {% if case.status == 'sent' %}
+        <p><a href="/orders/{{ case.order_id }}">Åbn ordre {{ case.order_id }} på {{ case.quantity }} kasser på lageret</a></p>
+        {% elif case.status == 'awaiting_reply' %}
+        <form action="/indkoeb/bestil" method="post">
+          <input type="hidden" name="request_id" value="{{ case.request_id }}">
+          {{ password('retry-' ~ loop.index) }}
+          <button type="submit">Hent svaret igen med samme ordrenummer</button>
+        </form>
+        {% elif case.status == 'review' %}
+        <form action="/indkoeb/afgoer" method="post">
+          <input type="hidden" name="request_id" value="{{ case.request_id }}">
+          <input type="hidden" name="revision" value="{{ case.revision }}">
+          {% if not case.quantity %}
+          <div class="field"><label for="manual-{{ loop.index }}">Antal kasser, hvis du vil bestille</label>
+            <input id="manual-{{ loop.index }}" name="quantity" type="number" min="1" step="1"></div>
+          {% endif %}
+          {{ password('decision-' ~ loop.index) }}
+          <div><button name="decision" value="approve">Bestil {% if case.quantity %}{{ case.quantity }} {% endif %}kasser</button>
+            <button class="secondary" name="decision" value="reject" formnovalidate>Afvis købet</button></div>
+        </form>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </section>
+  </main>
+</body>
+</html>

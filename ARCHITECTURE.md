@@ -4,6 +4,16 @@ Indkøb har bestilt 20 kasser fiskefilet. Når lageret registrerer 18, skal båd
 
 Vi bruger én app (FastAPI) og én database (PostgreSQL). Lageret kan skrive på en formular, der passer til en tabletskærm. Appen har også en indgang til andre programmer, som kaldes et API. Begge veje bruger de samme regler for at gemme en levering.
 
+## Fra forventet forbrug til indkøbsordre
+
+På [indkøbssiden](http://127.0.0.1:8100/indkoeb) afspiller vi otte ugers opdigtede forbrug. En enkel model lærer af de første seks uger, hvordan forbruget ændrer sig med tiden og med ugedagen. Vi sammenligner dens bud på de sidste to uger med forbruget samme ugedag ugen før. Hver afvigelse tæller i kasser, uanset retning. Appen bruger den metode, der havde den mindste gennemsnitlige fejl. [Prognosen](app/forecast.py)
+
+Appen ser på tre dages forbrug og trækker ledige kasser og åbne ordremængder med frist senest på leveringsdagen fra. Forsinkede kasser tæller stadig som bestilte. Indkøb kan derfor følge op på den gamle ordre og undgå at købe den to gange. Beregningen viser det samlede behov ved næste levering. Et lager kan stadig løbe tør, inden en bil når frem.
+
+Når indkøberen starter vurderingen, sendes et sikkert køb på højst 40 kasser automatisk til den lokale testleverandør. Grænser og forbrugstal er valgt til demoen. Over grænsen eller ved usikre tal skal indkøberen tage stilling. Lageret og Metabases læsekonto kan ikke godkende køb. [Købsreglerne](app/purchasing.py)
+
+Testleverandøren er en lille del af den samme app. Den gemmer ordrenummer, antal og leveringsfrist i sin egen tabel. Først når bekræftelsen når tilbage, kan lageret åbne ordren. Hvis svaret går tabt, bruger appen samme ordrenummer igen. [Testleverandøren](app/supplier.py)
+
 ## Hvad sker der, når man trykker Gem?
 
 1. Når lageret åbner ordren, viser appen en formular og giver den et kvitteringsnummer. Medarbejderen skriver partinummeret fra kasserne og det antal, der er kommet. Appen bygger siden med Jinja2. [Formularen](app/templates/order.html)
@@ -13,7 +23,7 @@ Vi bruger én app (FastAPI) og én database (PostgreSQL). Lageret kan skrive på
 
 ## Hvad gemmer vi?
 
-Indkøbsoversigten bruger antallet fra lagerets kvitteringer og den aftalte tid fra en separat prøvekalender. Metabase læser en række pr. ordre, hvor databasen har beregnet rest og status. Den kan derfor vise, hvad indkøb skal følge op på, uden at give indkøberen adgang til at ændre en modtagelse. [Sådan kan gruppen afprøve oversigten](bi/README.md)
+Indkøbsoversigten bruger antallet fra lagerets kvitteringer og den aftalte tid fra testleverandørens bekræftelse. Metabase læser en række pr. ordre, hvor databasen har beregnet rest og status. Den kan derfor vise, hvad indkøb skal følge op på, uden at give indkøberen adgang til at ændre en modtagelse. [Sådan kan gruppen afprøve oversigten](bi/README.md)
 
 En **indkøbsordre** indeholder varen og det bestilte antal. Den kan have flere **kvitteringer**, én for hver registreret modtagelse. Vi gemmer tidspunkt, parti og antal. To partier kan dermed findes igen, selv om de er leveret til den samme ordre. Antal modtaget og antal tilbage bliver beregnet, når nogen åbner ordren.
 

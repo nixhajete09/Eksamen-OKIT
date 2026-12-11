@@ -33,9 +33,10 @@ compose() {
     docker compose --env-file "$project_dir/.env" --env-file "$project_dir/.env.bi" \
         -f "$project_dir/compose.yaml" -f "$project_dir/compose.bi.yaml" "$@"
 }
-# En allerede kørende lagerdemo kan fortsætte med sit eget image og lokale indstillinger.
-compose up -d --wait --no-recreate web
+# Opdatér appen og bevar de ordrer, der allerede ligger i databasen.
+compose up -d --build --wait web
 compose run --rm --no-deps bi-db-setup
 compose up -d --wait metabase
 compose run --rm --no-deps bi-dashboard-setup
+printf 'Start hos indkøb på http://%s/indkoeb. Følg ordrenummeret til lageret.\n' "$(compose port web 8000)"
 printf 'Åbn Metabase på http://%s som indkoeb@example.test. Demoejeren finder indkøberens kode ved MBFOOD_BUYER_PASSWORD i .env.bi.\n' "$(compose port metabase 3000)"

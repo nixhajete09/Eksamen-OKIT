@@ -102,3 +102,13 @@ th:last-child, td:last-child { padding-left: 1rem; text-align: right; }
   .quantities small { display: block; }
   button { width: 100%; }
 }
+
+.purchase-case { margin-top: 1rem; }
+.panel form { max-width: 31rem; }
+.panel details select { margin-top: .5rem; }
+.panel summary { cursor: pointer; }
+.secondary { background: white; color: var(--green); border: 1px solid currentColor; }
+.secondary:hover { background: #e4efe6; }
+.notice a, .panel a { color: var(--green); }
+
+.purchase-now { margin: 1.5rem 0 .65rem; }

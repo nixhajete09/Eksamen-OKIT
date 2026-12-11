@@ -28,6 +28,10 @@ Codex omskrev beskrivelserne af projektet og brugte eksemplet med 18 af 20 kasse
 
 I [opgave #18](https://github.com/nixhajete09/Eksamen-OKIT/issues/18) skrev Codex lagerreglerne, tabletsiden og de automatiske prøver. Agenten afprøvede 95 modtagne kasser og kontrollerede, at der stadig var 80 ledige efter udlevering. To samtidige forsøg på den sidste kasse gav én reservation i databasen. Under gennemgangen blev partivælgeren rettet, så en medarbejder skal vælge igen, hvis en anden har tømt partiet, mens formularen stod åben. Gruppens egen afprøvning følger i ændringsforslaget.
 
+## 11. december 2026 · Følg en genbestilling fra indkøb til lager
+
+I [opgave #19](https://github.com/nixhajete09/Eksamen-OKIT/issues/19) skrev Codex prognosen, købsreglerne, testleverandøren og indkøbssiden. I en separat demo blev PO-G0001 bestilt med 20 kasser, modtaget med 18 og til sidst afsluttet med de sidste 2. Indkøberen så først 2 i rest og derefter fuld levering i Metabase. Alle 48 prøver af appen bestod, bl.a. samtidige køb, mistet svar og afvist køb med lagerets kode. Ved gennemgangen rettede vi datoafgrænsningen, så en ny ordre også dækker behovet ved næste vurdering. Gruppens egen afprøvning følger i ændringsforslaget.
+
 ## Ved næste bidrag
 
 Skriv, hvilken opgave det gjaldt, hvad agenten lavede, og hvad der faktisk blev prøvet. Link til opgaven eller ændringsforslaget. Det gruppemedlem, som gennemgår ændringen, skriver sin egen observation på GitHub.

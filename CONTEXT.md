@@ -7,7 +7,7 @@ Den 11. december 2026 valgte vi det som første forløb i prototypen. Det er let
 ## Hvilke spørgsmål kommer bagefter?
 
 - **Lageret.** Hvor mange af de modtagne kasser kan vi love en kunde? Den lokale demo viser nu, hvilke partier der står til kontrol, og hvor mange kasser der allerede er reserveret. [Prøv lagerforløbet](README.md)
-- **Indkøb.** Hvornår skal vi bestille flere kasser? Vi vil afprøve en prognose for efterspørgslen og undersøge, hvornår en indkøber selv skal tage stilling.
+- **Indkøb.** Hvornår skal vi bestille flere kasser? Appen vurderer nu behovet ud fra forbrug, lager, åbne ordrer og leveringstid. Indkøberen tager stilling ved usikkerhed eller større køb. [Følg en ny ordre](README.md)
 - **Gruppen.** Kan en anden medarbejder gennemføre forløbet i en fælles prøveversion? Vi vil også vise, at vi kan gendanne oplysningerne, hvis noget går galt.
 
 [Målene for lager, indkøb og fælles afprøvning](PLANS.md)
