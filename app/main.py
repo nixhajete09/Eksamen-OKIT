@@ -9,11 +9,13 @@ from time import monotonic
 from uuid import uuid4
 
 from fastapi import Body, Depends, FastAPI, Form, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import URL, create_engine, text
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import backend, security
@@ -156,6 +158,13 @@ def create_app(engine=None):
 
     def redirect(path):
         return RedirectResponse(path, status_code=303)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def show_http_error(request, exc):
+        if request.url.path.startswith(("/api/", "/metrics", "/health")):
+            return await http_exception_handler(request, exc)
+        message = "Siden findes ikke." if exc.detail == "Not Found" else str(exc.detail)
+        return page(request, "error.html", exc.status_code, message=message)
 
     @app.exception_handler(backend.Problem)
     async def domain_error(request, exc):

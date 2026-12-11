@@ -1,0 +1,5 @@
+# Brug sammen med compose.db.yaml på databasens egen VM.
+services:
+  db:
+    ports:
+      - "${MBFOOD_DB_PRIVATE_IP:?Angiv DB-maskinens private adresse}:5432:5432"

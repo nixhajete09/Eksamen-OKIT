@@ -14,7 +14,7 @@
         <span class="featurelabel">{{ icon('spark') }} AI-indkøbsassistent</span>
         <span class="demotag">Simuleret forslag</span>
       </div>
-      <h2>{{ 'Bestil ' ~ s.quantity ~ ' kasser fiskefilet' if s.quantity else 'Fiskefilet er dækket' }}</h2>
+      <h2>{{ 'Bestil ' ~ s.quantity ~ ' kasser fiskefilet' if s.quantity else ('Afvent fiskefileten' if s.incoming else 'Intet nyt forslag') }}</h2>
       <p>{{ s.reason }}</p>
       {% if s.quantity %}
         <form action="/arbejde/buy" method="post">

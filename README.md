@@ -39,7 +39,7 @@ Du møder samme adgangskontrol ved direkte links, søgning og handlinger. V stå
 ## Swagger, Grafana og Docker
 
 - [Swagger](http://127.0.0.1:8200/docs) viser appens indgange til andre programmer. Under **Authorize** bruger du fx salgskontoen til `GET /api/kort/K28475`. Skrivehandlinger bruger et unikt `request_id`. Genbrug det, hvis det samme forsøg skal gentages.
-- [Grafana](http://127.0.0.1:3200/d/mbfood-lager/lager-og-drift) er til den, der følger drift og nøgletal. Log ind med `admin` og den lokale `MBFOOD_GRAFANA_PASSWORD`. Se bl.a. antal kasser, åbne køb og appens tilgængelighed. Medarbejderne gennemfører hele handlen i MB FOOD.
+- Grafana har to oversigter. **Lager og handel** viser kasser, åbne køb, åbne salg og ubetalte ordrer. **Platformens drift** viser om appen svarer, og om der har været serverfejl. Begge kræver login med `admin` og koden ved `MBFOOD_GRAFANA_PASSWORD` i `.env.platform`. [Lager og handel](http://127.0.0.1:3200/d/mbfood-lager/lager-og-handel) · [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift)
 - Stop den lokale installation med `docker compose --env-file .env.platform stop`. Data ligger i Docker.
 - Kør prøverne efter opsætning med `docker compose --env-file .env.platform run --build --rm tests`. Prøverne bruger deres egen database.
 

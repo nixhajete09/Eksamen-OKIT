@@ -54,27 +54,47 @@ def grafana_api(path):
 
 
 def check_monitor(expected_stock):
-    dashboard = grafana_api("/api/dashboards/uid/mbfood-lager")["dashboard"]
-    assert dashboard["title"] == "Lager og drift" and len(dashboard["panels"]) == 6
-    stock_query = quote("sum(mbfood_lagerkasser)")
-    path = "/api/datasources/proxy/uid/mbfood-prom/api/v1/query?query=" + stock_query
+    dashboards = {
+        "mbfood-lager": ("Lager og handel", "/d/mbfood-drift/platformens-drift", {
+            "Kasser på lager": expected_stock, "Åbne indkøbsordrer": 0,
+            "Åbne salgsordrer": 0, "Ubetalte ordrer": 0,
+        }),
+        "mbfood-drift": ("Platformens drift", "/d/mbfood-lager/lager-og-handel", {
+            "Kan lagerplatformen svare?": 1, "Serverfejl de sidste 15 minutter": 0,
+        }),
+    }
+    queries = []
+    for uid, (title, other_dashboard, expected) in dashboards.items():
+        path = "/api/dashboards/uid/" + uid
+        denied(lambda: request(grafana + path), 401)
+        dashboard = grafana_api(path)["dashboard"]
+        assert dashboard["title"] == title and len(dashboard["panels"]) == len(expected)
+        assert any(link["url"] == other_dashboard for link in dashboard["links"])
+        for panel in dashboard["panels"]:
+            expression = panel["targets"][0]["expr"]
+            queries.append((expected[panel["title"]], quote(expression)))
+
+    # Serverfejl over tid kræver to målinger fra Prometheus. Vent også på den sidste handel.
     deadline = time.monotonic() + 80
     while time.monotonic() < deadline:
+        actual = []
         try:
-            rows = grafana_api(path)["data"]["result"]
-            if rows and int(float(rows[0]["value"][1])) == expected_stock:
+            for _, query in queries:
+                result = grafana_api("/api/datasources/proxy/uid/mbfood-prom/api/v1/query?query=" + query)
+                rows = result["data"]["result"]
+                actual.append(float(rows[0]["value"][1]) if rows else None)
+            if actual == [value for value, _ in queries]:
                 return
         except (HTTPError, URLError):
             pass
         time.sleep(2)
-    raise RuntimeError(f"Grafana fik ikke målingen på {expected_stock} kasser fra Prometheus.")
+    raise RuntimeError("Grafana fik ikke de forventede seks lager- og driftstal.")
 
 
 def main():
     assert "Swagger UI" in request(web + "/docs").decode()
     assert "/api/soeg" in json.loads(request(web + "/openapi.json"))["paths"]
     denied(lambda: request(web + "/metrics"), 403)
-    denied(lambda: request(grafana + "/api/dashboards/uid/mbfood-lager"), 401)
     denied(lambda: act("lager", "buy", product_id="V10001"), 403)
     order = act("indkoeb", "buy", product_id="V10001")
     batch = act("modtagelse", "receive", purchase_id=order, quantity=20, lot="PRØVE-FISK")

@@ -1,13 +1,13 @@
 {
   "uid": "mbfood-lager",
-  "title": "Lager og drift",
-  "description": "Fælles tal for lageret og appens drift.",
+  "title": "Lager og handel",
+  "description": "Kasser på lager og handler, der mangler modtagelse, udlevering eller betaling.",
   "tags": [
     "MB FOOD"
   ],
   "timezone": "browser",
   "schemaVersion": 40,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
   "time": {
     "from": "now-3h",
@@ -137,68 +137,14 @@
         },
         "overrides": []
       }
-    },
+    }
+  ],
+  "links": [
     {
-      "id": 5,
-      "type": "stat",
-      "title": "Kan lagerplatformen svare?",
-      "description": "1 betyder, at Prometheus kan hente appens og databasens fælles tal. 0 betyder, at den seneste måling mislykkedes.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mbfood-prom"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "up{job=\"mbfood\"}",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "gridPos": {
-        "x": 0,
-        "y": 10,
-        "w": 12,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "unit": "short"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "Serverfejl de sidste 15 minutter",
-      "description": "Antal serversvar med HTTP 500–599 i perioden, beregnet af Prometheus.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mbfood-prom"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(increase(mbfood_http_errors_total[15m]))",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "gridPos": {
-        "x": 12,
-        "y": 10,
-        "w": 12,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "unit": "short"
-        },
-        "overrides": []
-      }
+      "type": "link",
+      "title": "Platformens drift",
+      "url": "/d/mbfood-drift/platformens-drift",
+      "icon": "dashboard"
     }
   ]
 }

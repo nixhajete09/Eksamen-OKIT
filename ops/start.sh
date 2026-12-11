@@ -50,4 +50,7 @@ compose() {
 compose up -d --wait db
 compose up -d --build --wait web prometheus grafana
 printf 'Åbn lagerplatformen på http://%s og Swagger på http://%s/docs\n' "$(compose port web 8000)" "$(compose port web 8000)"
-printf 'Grafana: http://%s/d/mbfood-lager/lager-og-drift · login admin, kode MBFOOD_GRAFANA_PASSWORD i .env.platform.\n' "$(compose port grafana 3000)"
+grafana_address=$(compose port grafana 3000)
+printf 'Lager og handel: http://%s/d/mbfood-lager/lager-og-handel\n' "$grafana_address"
+printf 'Platformens drift: http://%s/d/mbfood-drift/platformens-drift\n' "$grafana_address"
+printf 'Log ind i Grafana som admin med koden ved MBFOOD_GRAFANA_PASSWORD i .env.platform.\n'
