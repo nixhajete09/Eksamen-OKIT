@@ -6,6 +6,7 @@ Refs #<nummer>
 
 ## Sådan kan du selv prøve det
 
+<!-- Hvis adgang eller datadeling ændres, skriv hvilken rolle der kunne udføre opgaven, og hvilken handling der blev afvist i prøven. -->
 <!-- Skriv hvor man starter, hvad man gør, og hvad man skal se. Hvad skete der, da du prøvede? Nævn også en situation, hvor noget kan gå galt. Link til den automatiske kontrol eller til den version, du afprøvede. Skriv, hvis noget stadig mangler at blive prøvet. -->
 
 ## Hvad gjorde AI, og hvad har gruppen tjekket?

@@ -13,6 +13,8 @@ Vi bruger én app (FastAPI) og én database (PostgreSQL). Lageret kan skrive på
 
 ## Hvad gemmer vi?
 
+Indkøbsoversigten bruger antallet fra lagerets kvitteringer og den aftalte tid fra en separat prøvekalender. Metabase læser en række pr. ordre, hvor databasen har beregnet rest og status. Den kan derfor vise, hvad indkøb skal følge op på, uden at give indkøberen adgang til at ændre en modtagelse. [Sådan kan gruppen afprøve oversigten](bi/README.md)
+
 En **indkøbsordre** indeholder varen og det bestilte antal. Den kan have flere **kvitteringer**, én for hver registreret modtagelse. Vi gemmer tidspunkt, parti og antal. To partier kan dermed findes igen, selv om de er leveret til den samme ordre. Antal modtaget og antal tilbage bliver beregnet, når nogen åbner ordren.
 
 <details>

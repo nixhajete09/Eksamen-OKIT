@@ -12,6 +12,10 @@ Senere samme dag bad gruppen om, at en ny læser kunne forstå projektet ud fra 
 
 Codex skrev formularen, reglerne for at tælle kasser, forbindelsen til databasen og de automatiske kontroller. Agenten kørte 16 prøver. To modtagelser blev fx sendt samtidig, og resultatet blev læst tilbage fra databasen. Under afprøvningen fik formularen et link til at begynde igen, hvis en kvittering allerede var brugt med andre oplysninger. Et andet gruppemedlem godkendte ændringen, som derefter kom med i udviklingsversionen. [Opgave #17](https://github.com/nixhajete09/Eksamen-OKIT/issues/17) · [Godkendelsen af #22](https://github.com/nixhajete09/Eksamen-OKIT/pull/22)
 
+## 11. december 2026 · Hvilke leveringer mangler?
+
+I [opgave #20](https://github.com/nixhajete09/Eksamen-OKIT/issues/20) byggede Codex prøvekalenderen, de to oversigter i Metabase og en læsekonto. Agenten fulgte en ordre på 20 kasser fra lagerappen til indkøberens login, hvor begge oversigter viste de sidste 2. Den afprøvede også en overskredet frist, en manglende aftale og afvist adgang til data uden for rapporten.
+
 ## 11. december 2026 · Én vejledning til gruppens agenter
 
 Codex samlede vejledningen i AGENTS.md, tilpassede skabelonerne og kontrollerede links, opgaveformularen og de automatiske prøver fra en ny kopi af repoet. En agent læste vejledningen uden vores samtalehistorik. Det førte til en præcisering om at tjekke for igangværende ændringsforslag, selv når en opgave ser ledig ud. [Opgave #23](https://github.com/nixhajete09/Eksamen-OKIT/issues/23) · [Ændringsforslag #24](https://github.com/nixhajete09/Eksamen-OKIT/pull/24)

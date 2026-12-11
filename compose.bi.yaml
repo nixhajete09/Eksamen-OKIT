@@ -1,0 +1,60 @@
+services:
+  bi-db-setup:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: db
+      PGDATABASE: mbfood
+      PGUSER: mbfood
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      MBFOOD_BI_PASSWORD: ${MBFOOD_BI_PASSWORD:?}
+      MBFOOD_METABASE_DB_PASSWORD: ${MBFOOD_METABASE_DB_PASSWORD:?}
+    volumes:
+      - ./bi:/bi:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/bi/metabase-db.sql", "-f", "/bi/report.sql"]
+    profiles: [setup]
+
+  metabase:
+    image: metabase/metabase:v0.64.11@sha256:509feb88d86d421186e77666d98c48ff2dd728cbaaeb7e1851f4860434e8aa34
+    user: "2000:2000"
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: db
+      MB_DB_PORT: "5432"
+      MB_DB_DBNAME: mbfood_metabase
+      MB_DB_USER: mbfood_metabase_app
+      MB_DB_PASS: ${MBFOOD_METABASE_DB_PASSWORD:?}
+      MB_ENCRYPTION_SECRET_KEY: ${MBFOOD_METABASE_KEY:?}
+      MB_ENABLE_PUBLIC_SHARING: "false"
+      MB_LOAD_SAMPLE_CONTENT: "false"
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_REPORT_TIMEZONE: Europe/Copenhagen
+    ports:
+      - "127.0.0.1:${MBFOOD_BI_PORT:-3100}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 30s
+
+  bi-dashboard-setup:
+    image: python:3.13-slim
+    user: "65534:65534"
+    read_only: true
+    environment:
+      MBFOOD_BI_PASSWORD: ${MBFOOD_BI_PASSWORD:?}
+      MBFOOD_BUYER_PASSWORD: ${MBFOOD_BUYER_PASSWORD:?}
+      MBFOOD_METABASE_PASSWORD: ${MBFOOD_METABASE_PASSWORD:?}
+      MBFOOD_METABASE_URL: http://metabase:3000
+    volumes:
+      - ./bi:/bi:ro
+      - bi-setup-lock:/run/bi-setup-lock:ro
+    command: ["python", "-B", "/bi/setup_metabase.py"]
+    profiles: [setup]
+
+volumes:
+  bi-setup-lock:

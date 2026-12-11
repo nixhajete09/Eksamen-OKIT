@@ -16,6 +16,7 @@ Brug samme sprog i appen, README, opgaver, kort, milepæle, ændringsforslag og 
 
 ## Lav og afprøv ændringen
 
+- Giv hver bruger og tjeneste adgang til netop de oplysninger og handlinger, opgaven kræver. Ved ændringer i adgang, data eller forbindelser skal du afprøve både det, den rette bruger må, og det, en anden får afvist. Beskriv resultatet i PR’en uden at dele koder.
 - Læs den relevante kode og [beskrivelsen af appen](ARCHITECTURE.md). Vælg den enkleste ændring, der løser opgaven. Opdatér [README](README.md), når fremgangsmåden ændres. Brug opdigtede testdata. Hold nøgler, persondata og interne bilag ude af GitHub og beskeder til agenter. Forklar produktet ud fra repoet alene.
 - Ved kodeændringer følger du README, kører `docker compose run --build --rm tests` og prøver både det forventede forløb og en situation, hvor noget kan gå galt. Ved dokumentændringer følger du vejledningen og dens links fra en ren kopi af repoet.
 - Læs alle dine ændringer, også nye filer. Sammenhold det forventede resultat med det, du faktisk så. Ret fejl og prøv igen. Skriv kort i [AI-loggen](.agents/memory/ai-bidrag.md), hvad agenten leverede og kontrollerede. Brug medlemmets egen Git-identitet og `AI-assisted-by: OpenAI Codex` i commitbeskeden ved AI-bidrag.
