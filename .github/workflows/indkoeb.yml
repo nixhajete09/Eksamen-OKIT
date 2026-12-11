@@ -1,0 +1,39 @@
+name: Kan indkøberen se, hvad der mangler?
+on:
+  pull_request:
+    branches: [dev, main]
+    paths: ['bi/**', 'compose*.yaml', 'app/**', 'Dockerfile', 'requirements.txt', '.github/workflows/indkoeb.yml']
+  push:
+    branches: [dev, main]
+    paths: ['bi/**', 'compose*.yaml', 'app/**', 'Dockerfile', 'requirements.txt', '.github/workflows/indkoeb.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  oversigt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: compose.yaml:compose.bi.yaml
+    steps:
+      - name: Hent den foreslåede version
+        uses: actions/checkout@v4
+      - name: Start prøveordren og den private Metabase
+        run: ./bi/start.sh
+      - name: Tjek frister, antal og rapportens læseadgang
+        run: |
+          docker compose --env-file .env --env-file .env.bi run --rm --no-deps bi-db-setup \
+            psql -X -v ON_ERROR_STOP=1 -f /bi/test-report.sql
+      - name: Registrér 18 af de 20 kasser på prøveordren
+        run: |
+          curl --fail --silent --show-error -H 'Content-Type: application/json' \
+            -d '{"receipt_id":"a654ac12-a625-4fef-a017-cb7bac681a04","lot":"BI-TEST","quantity":18}' \
+            http://127.0.0.1:8100/api/orders/PO-1001/receipts | jq -e '.received == 18 and .remaining == 2'
+      - name: Log ind som indkøber og find de to manglende kasser
+        run: |
+          docker compose --env-file .env --env-file .env.bi run --rm --no-deps bi-dashboard-setup \
+            python -B /bi/check_dashboard.py
+      - name: Ryd den midlertidige demonstration op
+        if: always() && hashFiles('.env.bi') != ''
+        run: docker compose --env-file .env --env-file .env.bi down --volumes

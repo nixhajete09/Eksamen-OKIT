@@ -2,6 +2,8 @@
 
 Hver milepæl samler de opgaver, der skal til for at vise én del af vareforløbet. Datoer og fremdrift står på GitHub. [Aktuelle milepæle](https://github.com/nixhajete09/Eksamen-OKIT/milestones)
 
+Under M4 kan gruppen nu prøve [indkøberens oversigt over forsinkede leveringer](bi/README.md). Prognosen og genbestillingen er en særskilt [opgave under samme milepæl](https://github.com/nixhajete09/Eksamen-OKIT/issues/19).
+
 | Milepæl | Sådan kan vi vise, at det virker |
 | --- | --- |
 | [M3 · Fra levering til lager](https://github.com/nixhajete09/Eksamen-OKIT/milestone/3) | Prøv først 18 af 20 kasser på PO-1001. Prøv derefter 95 af 100 på PO-1002. Når 5 af de modtagne står til kontrol og 10 er reserveret, kan lageret love 80 mere væk. Se hvordan tallene ændrer sig ved udlevering og frigivelse i [demoen](README.md). |

@@ -13,6 +13,10 @@ Det forløb kan du prøve på din egen computer med en opdigtet ordre. På samme
 | Om en ændring har bestået de automatiske prøver | Under [Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions) kan du åbne en kørsel. Et grønt flueben betyder, at prøverne for den version bestod. Ved et rødt kryds kan du åbne det røde trin og se, hvor kontrollen gik galt. |
 | Hvilke ændringer gruppen gennemgår | En [pull request (PR)](https://github.com/nixhajete09/Eksamen-OKIT/pulls) er et forslag til en ændring. Her viser vi, hvad vi har prøvet, så en anden i gruppen kan kontrollere det. |
 
+## Hvilke leverandører skal indkøb kontakte?
+
+I [indkøbsoversigten i Metabase](bi/README.md) kan indkøberen se, om de sidste kasser stadig er på vej, eller om den aftalte tid er overskredet. Oversigten kræver login og kan startes sammen med lagerappen fra projektmappen med `./bi/start.sh`.
+
 ## Prøv at modtage 18 kasser
 
 Til demoen skal du have Git, Docker med Compose og en terminal med OpenSSL. Start Docker. Hent gruppens udviklingsversion (`dev`) og åbn mappen i terminalen. Hvis du allerede har hentet projektet, kan du starte i din projektmappe.
