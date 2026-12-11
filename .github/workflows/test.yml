@@ -1,0 +1,29 @@
+name: Test varemodtagelse
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Klargør midlertidig testdatabase
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Test domæne, API og database
+        run: docker compose run --build --rm tests
+      - name: Start appen og åbn demoordren
+        run: |
+          docker compose up --build --wait web
+          curl --fail --silent http://127.0.0.1:8100/api/orders/PO-1001 | jq -e '.ordered == 20 and .remaining == 20'
+          curl --fail --silent http://127.0.0.1:8100/orders/PO-1001 | grep -q 'name="receipt_id"'
+      - name: Stop testmiljøet
+        if: always()
+        run: docker compose down --volumes
