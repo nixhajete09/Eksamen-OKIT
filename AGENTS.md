@@ -16,7 +16,8 @@ Gruppen bruger Codex til at skrive det meste af koden. Når et medlem bestiller 
 
 ## 3. Åbn PR og følg op
 
-- Commit med medlemmets egen Git-identitet, og push opgavebranchen. Åbn eller opdatér én [PR](.github/pull_request_template.md) til `dev` med `Refs #<nr>`, testresultat og trin til reviewer. Knyt issuet til PR’en under *Development*, hvis koblingen mangler. Sæt issue og kort til `In review`. Kontrollér GitHub Actions på seneste commit. Ved rettelser bruges samme issue, branch og PR. Flyt tilbage til `In progress` under rettelsen og til `In review` ved nyt review.
+- Commit med medlemmets egen Git-identitet. Ved AI-bidrag tilføjes `AI-assisted-by: OpenAI Codex` i commitbeskeden. Push opgavebranchen, og åbn eller opdatér én [PR](.github/pull_request_template.md) til `dev` med `Refs #<nr>`, testresultat og trin til reviewer.
+- Knyt issuet til PR’en under *Development*, hvis koblingen mangler. Sæt issue og kort til `In review`, og kontrollér GitHub Actions på seneste commit. Ved rettelser bruges samme issue, branch og PR. Flyt tilbage til `In progress` under rettelsen og til `In review` ved nyt review.
 - Et andet gruppemedlem godkender seneste ændring på GitHub før en person merger. Angiv menneskelig kontrol som afventende, indtil den er udført. Når du genoptager arbejdet, kontrollér også, om PR’en er blevet merget siden sidst.
 - Efter merge til `dev` noterer du merge-commit i issuet. Det bliver i `In review` frem til release. Efter verificering på `main` lukker du issuet, hvis det stadig er åbent, og sætter kortet til `Done`. Genlæs både issue-status og projektfelt efter hver flytning, og ret en eventuel forskel.
 - Milepælens fremdrift følger dens issues. Hvis en opgave skifter milepæl, så ret tilknytningen på GitHub. Luk først en milepæl, når gruppen har verificeret hele dens tekniske mål.
