@@ -1,5 +1,19 @@
-# Få en ændring med
+# Fra opgave til udgivelse
 
-[AGENTS.md](AGENTS.md) beskriver samme arbejdsgang for gruppens medlemmer og deres agenter. Den, der gennemgår forslaget, følger prøvevejledningen i PR’en på den seneste version og skriver, hvad der skete. Efter godkendelse kan gruppen flette ændringen ind i `dev`.
+[AGENTS.md](AGENTS.md) beskriver, hvordan Codex holder styr på kode, prøver og [Kanban](https://github.com/users/nixhajete09/projects/4/views/7).
 
-Når gruppen vil udgive, åbner et medlem en PR fra `dev` til `main`. Kontrollér vareforløbet og login, før I godkender. GitHub Actions tester appen og kan udgive dens Docker-image. Den fælles installation har egne adgangskoder og bruger to virtuelle maskiner. [Sådan er løsningen bygget](ARCHITECTURE.md)
+## Én ændring ad gangen
+
+1. Codex åbner en PR til `dev` og sætter kortet i **In review**.
+2. Et andet gruppemedlem følger prøvevejledningen på den seneste version, skriver hvad der skete og godkender, når det virker.
+3. Når prøverne er grønne, fletter gruppen PR’en i `dev`. Codex tjekker godkendelse, prøver og fletning, gemmer resultatet på opgaven og lukker den som **Completed**. Kontrollér, at den står i **Done**.
+
+En godkendelse alene betyder, at ændringen stadig venter på at blive flettet. En lukket PR kan også være afvist. Se efter **Merged** og den rigtige gren.
+
+## Én samlet udgivelse
+
+Åbn en PR fra `dev` til `main`. Lad gruppen kontrollere login og hele vareforløbet på den version, der skal udgives. Efter godkendelse og beståede prøver kan gruppen flette. GitHub Actions tester og pakker appen.
+
+Følg [installationen i Azure](ops/azure/README.md) på et selvstændigt kort. Skriv hvilken version der kører, og hvad der blev kontrolleret på de to maskiner. Luk først kortet derefter.
+
+En brugertest har også sit eget kort. Skriv, hvad en førstegangsbruger klarede selv, og hvor der var brug for hjælp. Opret særskilte opgaver til de rettelser, gruppen vil gennemføre.
