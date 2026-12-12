@@ -19,8 +19,13 @@ case "${1:-}" in
         git cat-file -e "$revision^{commit}" || { echo "Hent versionen med git fetch origin." >&2; exit 1; }
         files=(compose.app.yaml ops/monitoring)
         ;;
-    rollback)
-        remote 'bash -s -- rollback' < ops/azure/skift.sh
+    rollback|tjek)
+        remote "bash -s -- $1" < ops/azure/skift.sh
+        exit
+        ;;
+    backup)
+        host=mbfood-db
+        remote 'bash -s -- azure' < ops/database/backup.sh
         exit
         ;;
     database)
@@ -28,7 +33,7 @@ case "${1:-}" in
         revision=$(git rev-parse --verify --end-of-options "${2:-HEAD}^{commit}")
         files=(compose.db.yaml ops/database ops/azure/compose.private-db.yaml)
         ;;
-    *) echo "Vælg app, rollback eller database." >&2; exit 2 ;;
+    *) echo "Vælg app, rollback, tjek, backup eller database." >&2; exit 2 ;;
 esac
 
 # Hver maskine beholder sine egne koder. Kun første installation kræver en lokal adgangsfil.

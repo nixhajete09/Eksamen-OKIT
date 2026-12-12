@@ -38,6 +38,8 @@ jobs:
         run: .venv/bin/bandit -q -r app ops --severity-level medium --confidence-level medium
 
       - name: Start platformen med Docker
+        env:
+          MBFOOD_LOCAL_DEMO: "0"
         run: ./ops/start.sh
 
       - name: Tjek appens pakker for kendte sårbarheder med pip-audit
@@ -53,6 +55,11 @@ jobs:
 
       - name: Følg en handel til betaling og tjek lageret i Grafana
         run: python3 ops/check-demo.py
+
+      - name: Tjek adgangen og gendan en kopi af handlen
+        run: |
+          bash ops/azure/skift.sh tjek-lokalt
+          ./ops/database/backup.sh
 
       - name: Stop Docker og fjern prøvedata
         if: always() && hashFiles('.env.platform') != ''

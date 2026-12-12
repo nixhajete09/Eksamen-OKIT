@@ -81,6 +81,7 @@ Du møder samme adgangskontrol ved direkte links, søgning og handlinger. V stå
 1. **Kode.** Ruff finder fx stavefejl i variabelnavne. Bandit leder efter sikkerhedsproblemer i Python-koden. Et fund stopper prøven, når Bandit vurderer både alvoren og sikkerheden i vurderingen som mindst middel. Så sparer vi tiden til at starte Docker.
 2. **Pakker.** GitHub starter appen i Docker. pip-audit tjekker de installerede Python-pakker for kendte sårbarheder, også de pakker, som andre pakker har hentet.
 3. **En handel.** GitHub afprøver de fem roller og deres adgang. Prøven følger fiskefileten frem til betalingen og tjekker, at Grafana viser den rigtige lagerbeholdning.
+4. **Adgang og sikkerhedskopi.** GitHub tjekker, at Salg kan åbne kunden, mens Lager bliver afvist. Så gendannes en kopi af handlen i en tom testdatabase, og alle ni tabeller sammenlignes.
 
 Er prøven rød, så åbn det første røde trin under **Actions**. Ret fejlen og send ændringen igen. Ved push til `main` eller et versionsmærke som `v1.0` kører [udgivelsen](.github/workflows/udgiv-platformen.yml) den samme prøve én gang, før den gemmer Docker-imaget.
 
@@ -111,12 +112,18 @@ docker compose --env-file .env.platform logs --since 30m web | grep 'fejl=D97A1F
 
 Loggen viser tidspunkt, hvilken slags side der fejlede, status og fejltype. Ved `503` med `OperationalError` tjekker vi databaseforbindelsen. API’et giver også fejlnummeret i `error_id`. Hvis selve appen er stoppet, kan den ikke vise en fejlbesked. Se da først, hvilke tjenester der kører med `docker compose --env-file .env.platform ps`.
 
+## Kan vi få en handel tilbage?
+
+Kør `./ops/database/backup.sh` på din lokale installation, når ingen registrerer nye handler. Du får en privat kopi og svar på, om lager, historik og betalinger stemmer efter gendannelse. Testdatabasen fjernes automatisk. Det fælles lager er uændret.
+
+[Sådan tager vi en kopi på Azure og passer på adgangskoderne](ops/azure/README.md#tag-en-sikkerhedskopi)
+
 ## Hvordan får vi den nye version ud til MB FOOD?
 
 **GitHub tester → GitHub gemmer → vi godkender og installerer → Azure tjekker.**
 
 Når vi fletter i `main`, tester GitHub appen og gemmer den færdige Docker-pakke. En fra gruppen vælger, hvornår vi skifter version på den fælles maskine. Vi kopierer én kommando fra den grønne [CD-kørsel](.github/workflows/udgiv-platformen.yml). Azure tjekker, at pakken er den samme som i prøven, og at appen kan nå databasen.
 
-Hvis den nye app ikke starter korrekt, prøver scriptet at starte den gamle igen. Opdager vi først en fejl bagefter, kan vi selv [gå tilbage med én kommando](ops/azure/README.md#gå-tilbage-til-den-forrige-app). Ordrer og betalinger ligger fortsat på den separate databasemaskine.
+Appen skal også kræve login og give de rigtige roller adgang. Hvis en af kontrollerne fejler, forsøger scriptet at starte den hidtidige app igen. Opdager vi først en fejl bagefter, kan vi selv [gå tilbage med én kommando](ops/azure/README.md#gå-tilbage-til-den-forrige-app). Ordrer og betalinger ligger fortsat på den separate databasemaskine.
 
 [Arkitektur og Azure](ARCHITECTURE.md) · [Kanban](https://github.com/users/nixhajete09/projects/4/views/7) · [GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions) · [Gruppens arbejdsform](AGENTS.md)

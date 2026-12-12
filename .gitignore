@@ -11,6 +11,7 @@
 # Lokal mappe til privat arbejdsmateriale
 /private/
 .platform-secrets/
+*.dump
 
 # Lokale Python- og testfiler
 __pycache__/
