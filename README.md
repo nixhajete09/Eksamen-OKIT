@@ -12,6 +12,20 @@ Du skal bruge Docker med Compose og OpenSSL. Åbn projektmappen og kør:
 
 [Åbn MB FOOD](http://127.0.0.1:8200). Vælg **Indkøber** for at begynde. På egen computer kan du vælge en prøverolle med ét klik. Under **Skift rolle** kan du overtage næste medarbejders opgave. Den fælles installation kræver kontoens adgangskode. Kontonavnene står i tabellen. De fem individuelle koder findes ved `MBFOOD_PASSWORD_…` i den private indstillingsfil til den pågældende installation.
 
+## Prøv én rolle på 1–2 minutter
+
+Vælg **Start demo** på dit overblik, eller gå direkte til [Rolledemo](http://127.0.0.1:8200/Demo). Hver rolle har to trin og en side, der viser resultatet. Åbn **Hvad kan jeg fortælle undervejs?** for at få en kort forklaring til fremlæggelsen.
+
+| Rolle | Det kan du vise |
+| --- | --- |
+| Indkøber | Sammenlign november og december. Forklar, hvorfor vi køber 20 kasser, når vi forventer at sælge 24 og har 4 på lager. |
+| Varemodtager | Sammenlign følgesedlen med indkøbet. Registrér de 20 kasser med mærket `FISK-02`. |
+| Lageransvarlig | Find partiet, flyt det til `Køl A3` og vælg **Klar til salg**. |
+| Salg | Reservér 6 kasser fiskefilet til Havnekøkkenet. Udlevér fra `FISK-02`, så der er 18 tilbage på lageret. |
+| Økonomi | Følg ordren til betalingen og afstem de 1.500 kr. med indbetalingen. |
+
+På egen computer kan du fortsætte direkte som næste rolle. På den fælles installation kræver rolleskift login. Du kan starte hvor som helst, fordi øvelsen genskaber de tidligere trin for dig. **Prøv rollen igen** gentager din del. **Afslut demo** fører tilbage til det almindelige overblik, hvor handlinger gemmes på det fælles lager.
+
 ## Hvad skal vi købe inden december?
 
 Vælg **Indkøber** og skift mellem **november** og **december** i søjlediagrammet. I alle ti år med opdigtede salgstal stiger salget af svinekam og stegeflæsk op til jul. Assistenten lærer det mønster af salgstallene og giver et skøn for hver måned i 2026.
@@ -25,7 +39,7 @@ Vælg **Indkøber** og skift mellem **november** og **december** i søjlediagram
 
 Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 under **Hvordan er forslaget beregnet?** Vælg frit mellem månederne inden bestilling. De bruger samme lager. Et tryk på **Bestil** opretter en indkøbsordre i demoen. Ingen besked går til en virkelig leverandør.
 
-## Prøv én handel
+## Gennemfør en handel på det fælles lager
 
 På en frisk demo er 4 kasser fiskefilet tilbage. Følg numrene på dine egne kort, når du gør følgende.
 

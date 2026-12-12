@@ -182,3 +182,89 @@ def test_receiving_can_leave_a_note_for_purchasing_but_finance_cannot_access_it(
     assert client.get(card, auth=finance).status_code == 403
     assert client.post("/api/handlinger/note", auth=finance, json=payload).status_code == 403
     assert client.get(card, auth=purchasing).json()["history"] == data["history"]
+
+
+def test_each_role_can_repeat_the_exercise_without_changing_shared_data(client, db, monkeypatch):
+    from app.models import metadata
+
+    def shared_data():
+        with db.connect() as conn:
+            return {t.name: conn.execute(t.select().order_by(*t.primary_key.columns)).all()
+                    for t in metadata.sorted_tables}
+
+    steps = {
+        "indkoeb": [("forslag", {}), ("buy", {})],
+        "modtagelse": [("levering", {}), ("receive", {"lot": "FISK-02", "quantity": "20"})],
+        "lager": [("placering", {}), ("place", {"location": "Køl A3", "status": "Klar til salg"})],
+        "salg": [("sell", {"product_id": "V10001", "quantity": "6"}),
+                 ("dispatch", {"lot_id": "P50002", "quantity": "6"})],
+        "oekonomi": [("betaling", {}), ("pay", {})],
+    }
+    for role in steps:
+        monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
+
+    # Det fælles lager har allerede fået alle 20 kasser, når medarbejderen starter øvelsen.
+    login(client, "indkoeb")
+    purchase = act(client, client.get("/?maaned=12"), "buy", product_id="V10001")
+    receipt = login(client, "modtagelse", purchase.url.path)
+    act(client, receipt, "receive", lot="FÆLLES", quantity="20")
+    assert backend.detail(db, "lager", "V10001")["stock"] == 24
+    before = shared_data()
+
+    result = {"indkoeb": "I40002", "modtagelse": "P50002", "lager": "Køl A3",
+              "salg": "O58330", "oekonomi": "Betaling B60002 for ordre O58330 registreret som betalt."}
+    for role, actions in steps.items():
+        home = login(client, role)
+        assert 'href="/Demo"' in home.text and "1–2 min" in home.text
+        for _ in range(2):
+            page = client.get("/Demo")
+            assert page.status_code == 200 and "Opgave løst" not in page.text
+            assert '/Soeg' not in page.text and '/arbejde/' not in page.text
+            for action, values in actions:
+                path = "/Demo/" + action
+                form = Forms(page.text).values[path]
+                assert form["csrf"]
+                page = client.post(path, data=form | values)
+                assert page.status_code == 200, (role, action)
+                assert shared_data() == before, (role, action)
+            assert "Opgave løst" in page.text and 'href="/Demo"' in page.text
+            assert result[role] in page.text
+
+
+def test_exercise_requires_login_role_and_csrf_and_allows_correcting_a_mistake(client, monkeypatch):
+    assert client.get("/Demo").url.path == "/login"
+    monkeypatch.setenv("MBFOOD_PASSWORD_MODTAGELSE", "for-test-only")
+    login(client, "modtagelse")
+    first = Forms(client.get("/Demo").text).values["/Demo/levering"]
+    assert client.post("/Demo/forslag", data=first).status_code == 403
+    no_token = {k: v for k, v in first.items() if k != "csrf"}
+    assert client.post("/Demo/levering", data=no_token).status_code == 403
+    second = client.post("/Demo/levering", data=first)
+    path = "/Demo/receive"
+    form = Forms(second.text).values[path]
+    wrong = client.post(path, data=form | {"lot": "FISK-02", "quantity": "19"})
+    assert wrong.status_code == 422 and "Opgave løst" not in wrong.text
+    retry = Forms(wrong.text).values[path]
+    corrected = client.post(path, data=retry | {"lot": "FISK-02", "quantity": "20"})
+    assert corrected.status_code == 200 and "Opgave løst" in corrected.text
+
+
+def test_handoff_requires_a_new_login_outside_local_demo(client, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
+    start = login(client, "indkoeb", "/Demo")
+    form = Forms(start.text).values["/Demo/forslag"]
+    plan = client.post("/Demo/forslag", data=form)
+    buy = Forms(plan.text).values["/Demo/buy"]
+    result = client.post("/Demo/buy", data=buy)
+    next_login = Forms(result.text).values["/login"]
+    assert next_login["role"] == "modtagelse" and next_login["next_path"] == "/Demo"
+
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "0")
+    shared = client.post("/Demo/buy", data=buy)
+    assert 'href="/login?next=/Demo"' in shared.text and "/login" not in Forms(shared.text).values
+    assert client.post("/login", data=next_login).status_code == 403
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
+    receipt = client.post("/login", data=next_login)
+    assert receipt.url.path == "/Demo" and "I40002" in receipt.text
+    assert client.post("/Demo/buy", data=buy).status_code == 403

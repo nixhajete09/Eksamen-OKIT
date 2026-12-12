@@ -33,6 +33,12 @@ Appen kontrollerer rollen på serveren. Det gælder både et direkte link til ku
 
 De fem konti har individuelle koder. Browserens login udløber efter otte timer. Hver formular har en kontrolkode og et unikt handlingsnummer. En gentaget afsendelse af samme handling kan derfor genfinde resultatet. Databasen behandler konkurrerende lagerændringer i rækkefølge. Beløb gemmes i øre. [Datamodellen](app/models.py) · [Login](app/security.py)
 
+## Hvordan kan alle øve sig på den samme handel?
+
+[Rolledemoen](app/demo.py) genskaber øvehandlen for hvert trin. En medarbejder i økonomi kan derfor begynde med en udleveret ordre, selv om ingen har prøvet de andre roller. Øvelsen accepterer kun den aftalte handel. Den bruger appens salgsprognose, formularer og regler for lager og betaling.
+
+PostgreSQL opretter midlertidige tabeller på den enkelte forbindelse med `search_path` sat til `pg_temp`. Når siden har hentet sit resultat, rulles hele forsøget tilbage. Øvelsen kan gentages uden at ændre fælles ordrer, historik eller lagertal i Grafana. Appkontoen skal have rettigheden `TEMPORARY` i databasen `mbfood`. Startscriptet giver den på ældre lokale installationer.
+
 ## Hvad gemmer vi i historikken?
 
 Kortets nummer, fx `I40002`, afgør både hvor noten står, og hvem der må se og tilføje noter. Rollen kommer fra det aktuelle login, og databasen sætter tidspunktet. De fem logins viser rollen. Flere personer kan bruge samme rolle, så man kan ikke se den enkelte medarbejders navn.

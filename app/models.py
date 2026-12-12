@@ -81,34 +81,39 @@ def initialize(engine):
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('mbfood.platform.setup'))"))
         metadata.create_all(conn)
-        # Tilføj de nye demovarer også på en installation med køb og historik.
-        new_products = insert(products).values([
-            {"id": 10003, "name": "Svinekam", "supplier": "Engdal Kød", "price_ore": 45000},
-            {"id": 10004, "name": "Stegeflæsk", "supplier": "Engdal Kød", "price_ore": 32500},
-        ])
-        if conn.execute(new_products.on_conflict_do_nothing(index_elements=["id"])).rowcount:
-            conn.execute(text("SELECT setval(pg_get_serial_sequence('mb_products', 'id'), max(id)) FROM mb_products"))
-        if conn.scalar(select(products.c.id).where(products.c.id == 10001)):
-            return
-        conn.execute(products.insert(), [
-            {"id": 10001, "name": "Fiskefilet", "supplier": "Nordhavn Fisk", "price_ore": 25000},
-            {"id": 10002, "name": "Grønne ærter", "supplier": "Enggård Grønt", "price_ore": 8500},
-        ])
-        conn.execute(customers.insert().values(id=28475, name="Havnekøkkenet"))
-        conn.execute(purchases.insert(), [
-            {"id": 40000, "product_id": 10002, "ordered": 12},
-            {"id": 40001, "product_id": 10001, "ordered": 6},
-        ])
-        conn.execute(lots.insert().values(
-            id=50000, purchase_id=40000, label="ÆRT-01", location="Frost B2",
-            status="Klar til salg", received=12, quantity=12,
-        ))
-        conn.execute(lots.insert().values(
-            id=50001, purchase_id=40001, label="FISK-01", location="Køl A1",
-            status="Klar til salg", received=6, quantity=4,
-        ))
-        conn.execute(orders.insert().values(
-            id=58329, customer_id=28475, product_id=10001, ordered=2, price_ore=25000,
-        ))
-        conn.execute(shipments.insert().values(id=1, sale_id=58329, lot_id=50001, quantity=2))
-        conn.execute(payments.insert().values(id=60001, order_id=58329, amount_ore=50000, paid_at=func.now()))
+        seed(conn)
+
+
+def seed(conn):
+    """Samme udgangspunkt for en ny installation og de korte rolleøvelser."""
+    # Tilføj de nye demovarer også på en installation med køb og historik.
+    new_products = insert(products).values([
+        {"id": 10003, "name": "Svinekam", "supplier": "Engdal Kød", "price_ore": 45000},
+        {"id": 10004, "name": "Stegeflæsk", "supplier": "Engdal Kød", "price_ore": 32500},
+    ])
+    if conn.execute(new_products.on_conflict_do_nothing(index_elements=["id"])).rowcount:
+        conn.execute(text("SELECT setval(pg_get_serial_sequence('mb_products', 'id'), max(id)) FROM mb_products"))
+    if conn.scalar(select(products.c.id).where(products.c.id == 10001)):
+        return
+    conn.execute(products.insert(), [
+        {"id": 10001, "name": "Fiskefilet", "supplier": "Nordhavn Fisk", "price_ore": 25000},
+        {"id": 10002, "name": "Grønne ærter", "supplier": "Enggård Grønt", "price_ore": 8500},
+    ])
+    conn.execute(customers.insert().values(id=28475, name="Havnekøkkenet"))
+    conn.execute(purchases.insert(), [
+        {"id": 40000, "product_id": 10002, "ordered": 12},
+        {"id": 40001, "product_id": 10001, "ordered": 6},
+    ])
+    conn.execute(lots.insert().values(
+        id=50000, purchase_id=40000, label="ÆRT-01", location="Frost B2",
+        status="Klar til salg", received=12, quantity=12,
+    ))
+    conn.execute(lots.insert().values(
+        id=50001, purchase_id=40001, label="FISK-01", location="Køl A1",
+        status="Klar til salg", received=6, quantity=4,
+    ))
+    conn.execute(orders.insert().values(
+        id=58329, customer_id=28475, product_id=10001, ordered=2, price_ore=25000,
+    ))
+    conn.execute(shipments.insert().values(id=1, sale_id=58329, lot_id=50001, quantity=2))
+    conn.execute(payments.insert().values(id=60001, order_id=58329, amount_ore=50000, paid_at=func.now()))

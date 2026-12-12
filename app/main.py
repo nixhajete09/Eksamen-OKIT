@@ -16,10 +16,11 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import URL, create_engine, text
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import backend, purchasing, security
+from app import backend, demo, purchasing, security
 from app.api_inputs import ACTION_EXAMPLES, ActionBody, ActionName
 
 ROOT = Path(__file__).parent
@@ -138,6 +139,8 @@ def create_app(engine=None):
         return os.getenv("MBFOOD_LOCAL_DEMO") == "1" and request.url.hostname in ("localhost", "127.0.0.1", "testserver")
 
     def next_card(value, role=None):
+        if value == "/Demo":
+            return value
         match = re.fullmatch(r"/(Varer|Indkoeb|Partier|Kunder|Ordre|Betalinger)/([VIKPOB][0-9]{1,10})", value or "")
         if match:
             kind = next((k for k, (path, _, _, prefix) in KINDS.items()
@@ -252,6 +255,25 @@ def create_app(engine=None):
         return page(request, "home.html", data=data, plan_month=data["plan"]["month"] if data["plan"] else None,
                     months=purchasing.MONTHS, years=purchasing.YEARS, active="start")
 
+    @app.get("/Demo", include_in_schema=False)
+    def start_exercise(request: Request):
+        identity = session(request)
+        if not identity or identity[0] == "guest":
+            return redirect("/login?next=/Demo")
+        return page(request, "demo.html", **demo.exercise(app.state.db, identity[0]))
+
+    @app.post("/Demo/{action}", include_in_schema=False)
+    async def try_action(request: Request, action: str):
+        identity = session(request)
+        if not identity or identity[0] == "guest":
+            return redirect("/login?next=/Demo")
+        form = dict(await request.form(max_fields=8, max_files=0))
+        verify_form(request, form.pop("csrf", ""))
+        form.pop("request_id", None)
+        result = await run_in_threadpool(demo.exercise, app.state.db, identity[0], action, form)
+        return page(request, "demo.html", 422 if result["error"] else 200,
+                    quick_login=local_demo(request), **result)
+
     @app.get("/Soeg", include_in_schema=False)
     def search(request: Request, q: str = ""):
         identity = session(request)
@@ -262,7 +284,6 @@ def create_app(engine=None):
 
     @app.post("/arbejde/{action}", include_in_schema=False)
     async def perform(request: Request, action: str):
-        from starlette.concurrency import run_in_threadpool
         identity = session(request)
         if not identity or identity[0] == "guest":
             return redirect("/login")

@@ -5,8 +5,6 @@
 {% set total = plan.totals[plan.month - 1] %}
 {% set change = total - plan['items']|sum(attribute='previous') %}
 {% set peak = plan.totals|max or 1 %}
-<p class="eyebrow">Arbejdsplads · Indkøber</p>
-<h1>Indkøb til {{ month }}</h1>
 <section class="forecast" aria-label="Forventet salg i {{ plan.year }}">
   <div class="sectionhead">
     <strong>{{ icon('spark') }} AI-indkøbsassistent</strong>
