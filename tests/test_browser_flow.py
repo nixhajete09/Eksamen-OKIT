@@ -1,6 +1,9 @@
 """Afprøv medarbejdernes formularer og følg de rigtige links mellem kortene."""
+import re
 from html.parser import HTMLParser
 from uuid import uuid4
+
+from sqlalchemy.exc import OperationalError
 
 from app import backend
 
@@ -75,6 +78,54 @@ def test_five_logins_share_a_purchase_lot_sale_and_payment(client, db, monkeypat
     assert backend.detail(db, "oekonomi", order["payment_id"])["amount_ore"] == 150000
     assert backend.detail(db, "lager", "V10001")["stock"] == 18
     assert backend.detail(db, "lager", lot.url.path.split("/")[-1])["quantity"] == 14
+
+
+def test_database_outage_has_a_safe_error_number_and_recovers(client, db, monkeypatch, caplog):
+    def offline():
+        raise OperationalError("SELECT privat", {"kode": "hemmelig"}, Exception("intern fejltekst"))
+
+    monkeypatch.setenv("MBFOOD_PASSWORD_SALG", "for-test-only")
+    monkeypatch.setenv("MBFOOD_METRICS_TOKEN", "test-token")
+    headers = {"Authorization": "Bearer test-token"}
+    customer = login(client, "salg", "/Kunder/K28475")
+    note = Forms(customer.text).values["/arbejde/note"]
+    with monkeypatch.context() as outage:
+        outage.setattr(db, "connect", offline)
+        card = client.get("/Kunder/K28475")
+        assert card.status_code == 503 and "kontakt til databasen" in card.text
+        assert card.headers["cache-control"] == "no-store"
+        code = re.search(r"Fejlnummer <strong>([A-F0-9]{10})</strong>", card.text)[1]
+        assert f"fejl={code} GET /{{group}}/{{nummer}} status=503" in caplog.text
+        search = client.get("/api/soeg?q=hemmelig-soegning", auth=("salg", "for-test-only"))
+        assert search.status_code == 503 and "kontakt til databasen" in search.json()["detail"]
+        second = search.json()["error_id"]
+        assert second != code and f"fejl={second} GET /api/soeg status=503" in caplog.text
+        post = client.post("/arbejde/note", data=note | {"text": "privat besked"})
+        assert post.status_code == 503 and "Tjek historikken" in post.text
+        exercise = client.post("/Demo/sell", data={"csrf": note["csrf"], "product_id": "V10001", "quantity": "6"})
+        assert exercise.status_code == 503 and "Tjek historikken" not in exercise.text
+        assert client.get("/health").status_code == 503
+        assert client.get("/metrics").status_code == 403
+        assert client.get("/metrics", headers=headers).status_code == 503
+        for value in ("K28475", "hemmelig", "privat", "intern fejltekst", "test-token", "for-test-only", note["csrf"]):
+            assert value not in caplog.text + card.text + search.text + post.text
+
+    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/Kunder/K28475").status_code == 200
+    # Kortet, søgningen, noten og øvelsen tæller. Driftsmålingerne må ikke tælle sig selv med.
+    assert "mbfood_http_errors_total 4\n" in client.get("/metrics", headers=headers).text
+
+
+def test_unexpected_error_is_not_reported_as_database_outage(client, monkeypatch, caplog):
+    def fail(*args):
+        raise RuntimeError("fortrolige oplysninger")
+
+    monkeypatch.setenv("MBFOOD_PASSWORD_SALG", "for-test-only")
+    monkeypatch.setattr(backend, "search", fail)
+    result = client.get("/api/soeg", auth=("salg", "for-test-only"))
+    assert result.status_code == 500 and "databasen" not in result.json()["detail"]
+    assert result.json()["error_id"] in caplog.text and "RuntimeError" in caplog.text
+    assert "fortrolige oplysninger" not in caplog.text + result.text
 
 
 def test_purchase_plan_requires_purchasing_role_and_valid_month(client, monkeypatch):

@@ -557,6 +557,21 @@ dd {
   background: #ffeddb;
 }
 
+.outage {
+  max-width: 36rem;
+  margin: 10vh auto;
+  padding: clamp(24px, 5vw, 48px);
+}
+
+.outage .brand {
+  margin-bottom: 2rem;
+}
+
+.outage .notice strong {
+  font-family: monospace;
+  letter-spacing: .06em;
+}
+
 .login-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);

@@ -18,7 +18,7 @@
       "id": 5,
       "type": "stat",
       "title": "Kan lagerplatformen svare?",
-      "description": "1 betyder, at Prometheus kan hente appens og databasens fælles tal. 0 betyder, at den seneste måling mislykkedes.",
+      "description": "Prometheus henter tal fra appen og databasen hvert 10. sekund. Hvis mindst to målinger er mislykkedes og ingen er lykkedes de sidste 30 sekunder, skal I tjekke driften.",
       "datasource": {
         "type": "prometheus",
         "uid": "mbfood-prom"
@@ -26,7 +26,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"mbfood\"}",
+          "expr": "min(up{job=\"mbfood\"} + 2 * (max_over_time(up{job=\"mbfood\"}[30s]) == bool 0) * (count_over_time(up{job=\"mbfood\"}[30s]) >= bool 2)) or vector(-1)",
           "instant": true,
           "range": false
         }
@@ -37,10 +37,25 @@
         "w": 12,
         "h": 5
       },
+      "options": {
+        "colorMode": "background_solid",
+        "textMode": "value",
+        "graphMode": "none"
+      },
       "fieldConfig": {
         "defaults": {
-          "decimals": 0,
-          "unit": "short"
+          "noValue": "Ingen data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": { "text": "Ingen data", "color": "#808080" },
+                "0": { "text": "Intet svar", "color": "red" },
+                "1": { "text": "Svar", "color": "green" },
+                "2": { "text": "Intet svar · tjek driften", "color": "red" }
+              }
+            }
+          ]
         },
         "overrides": []
       }
@@ -49,7 +64,7 @@
       "id": 6,
       "type": "stat",
       "title": "Serverfejl de sidste 15 minutter",
-      "description": "Antal serversvar med HTTP 500–599 i perioden, beregnet af Prometheus.",
+      "description": "Prometheus anslår antallet af serverfejl (HTTP 500–599) ud fra mindst to målinger. Ved manglende kontakt vises Ingen data. Genstarter appen før næste måling, kan der mangle fejl i tallet.",
       "datasource": {
         "type": "prometheus",
         "uid": "mbfood-prom"
@@ -57,7 +72,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(mbfood_http_errors_total[15m]))",
+          "expr": "sum(increase(mbfood_http_errors_total{job=\"mbfood\"}[15m]) and (up{job=\"mbfood\"} == 1) and (time() - timestamp(mbfood_http_errors_total{job=\"mbfood\"}) < 30)) or vector(-1)",
           "instant": true,
           "range": false
         }
@@ -68,10 +83,32 @@
         "w": 12,
         "h": 5
       },
+      "options": {
+        "colorMode": "background_solid",
+        "textMode": "value",
+        "graphMode": "none"
+      },
       "fieldConfig": {
         "defaults": {
           "decimals": 0,
-          "unit": "short"
+          "noValue": "Ingen data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": { "text": "Ingen data", "color": "#808080" }
+              }
+            }
+          ],
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "value": null, "color": "#808080" },
+              { "value": 0, "color": "green" },
+              { "value": 1, "color": "red" }
+            ]
+          }
         },
         "overrides": []
       }

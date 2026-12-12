@@ -12,7 +12,11 @@ Vi fandt en ny vej, som passede bedre. Codex byggede de fem roller og det sammen
 
 ## Udgivelse og rollback
 
-Codex ændrede [udgivelsen](https://github.com/nixhajete09/Eksamen-OKIT/issues/47), så Azure henter den pakke, GitHub har afprøvet. [Prøveversionen](https://github.com/nixhajete09/Eksamen-OKIT/actions/runs/49025416978) bestod 23 tests. Codex installerede `fa09370` på Azure, prøvede alle fem roller og skiftede tilbage til `f1d4b10`. Grafana og databasen viste 16 kasser begge gange. De eksisterende handler havde samme kontrolsum før og efter. Historiktabellen, to nye demovarer og den godkendte rettighed til midlertidige tabeller blev i databasen. [Den samlede udgivelse](https://github.com/nixhajete09/Eksamen-OKIT/issues/42) følger efter gruppens godkendelse.
+Codex ændrede [udgivelsen](https://github.com/nixhajete09/Eksamen-OKIT/issues/47), så Azure henter den pakke, GitHub har afprøvet. [Prøveversionen](https://github.com/nixhajete09/Eksamen-OKIT/actions/runs/49025416978) bestod 23 tests. Codex installerede `fa09370` på Azure, prøvede alle fem roller og skiftede tilbage til `f1d4b10`. Grafana og databasen viste 16 kasser begge gange. De eksisterende handler havde samme kontrolsum før og efter. Historiktabellen, to nye demovarer og den godkendte rettighed til midlertidige tabeller blev i databasen. Efter gruppens godkendelse installerede Codex [den samlede udgivelse](https://github.com/nixhajete09/Eksamen-OKIT/issues/42) og kontrollerede, at lageret og historikken var bevaret efter genstart.
+
+## Se og finde driftsfejl
+
+Codex ændrede [Grafana og appens fejlbeskeder](https://github.com/nixhajete09/Eksamen-OKIT/issues/50) og tilføjede to prøver. I en separat lokal kopi stoppede Codex databasen efter handlen. Grafana viste **Intet svar** og **Ingen data**. Salg fik et fejlnummer, der kunne findes i loggen uden kundenummer eller søgetekst. Efter genstart var alle 30 kasser der stadig, betalingen var registreret, og Lager blev fortsat afvist på kundekortet.
 
 ## Historik og noter
 
