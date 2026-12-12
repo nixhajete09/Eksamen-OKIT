@@ -1,0 +1,139 @@
+{% set plan = data.plan %}
+{% set month = months[plan.month - 1] %}
+{% set previous = months[plan.month - 2] %}
+{% set previous_label = 'Solgt i dec. 2025' if plan.month == 1 else 'Skøn i ' ~ previous %}
+{% set total = plan.totals[plan.month - 1] %}
+{% set change = total - plan['items']|sum(attribute='previous') %}
+{% set peak = plan.totals|max or 1 %}
+<section class="forecast" aria-label="Forventet salg i {{ plan.year }}">
+  <div class="sectionhead">
+    <strong>{{ icon('spark') }} AI-indkøbsassistent</strong>
+    <span>10 års simuleret salg · {{ years[0] }}–{{ years[-1] }}</span>
+  </div>
+  <div class="forecast-body">
+    <div>
+      <h2>{{ total }} kasser</h2>
+      <p>Forventet salg i {{ month }} {{ plan.year }}</p>
+      <p class="comparison">
+        {% if change %}{{ change|abs }} {{ 'flere' if change > 0 else 'færre' }} end i{% else %}Samme antal som i{% endif %}
+        {{ previous }}{% if plan.month == 1 %} {{ years[-1] }}{% endif %}
+      </p>
+    </div>
+    <div>
+      <div class="season-chart" role="group" aria-label="Vælg måned">
+        {% for count in plan.totals %}
+          <a href="/?maaned={{ loop.index }}" {% if loop.index == plan.month %}aria-current="true"{% endif %}
+             aria-label="{{ months[loop.index0]|capitalize }} · {{ count }} kasser">
+            <span>{{ count }}</span>
+            <i style="height: {{ (count * 78 / peak)|round|int }}px"></i>
+            <b>{{ months[loop.index0][:3]|capitalize }}</b>
+          </a>
+        {% endfor %}
+      </div>
+      <p>Vælg en måned for at se, hvad der bør bestilles på forhånd.</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel tablepanel recommendations" aria-labelledby="suggestions">
+  <div class="sectionhead">
+    <h2 id="suggestions">Indkøbsforslag</h2>
+    <span class="muted">Alle tal er i kasser</span>
+  </div>
+  {% set rises = plan.seasonal_rises %}
+  {% if rises %}
+    <p class="season-tip">I alle ti demoår steg salget af
+      <strong>{% if rises|length > 1 %}{{ rises[:-1]|join(', ') }} og {% endif %}{{ rises[-1] }}</strong>
+      fra {{ previous }} til {{ month }}.</p>
+  {% endif %}
+  <table>
+    <thead>
+      <tr>
+        <th>Vare og leverandør</th>
+        <th>{{ previous_label }}</th>
+        <th>Skøn i {{ month }}</th>
+        <th>På lager</th>
+        <th>På vej</th>
+        <th>Foreslået køb</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in plan['items'] %}
+        <tr>
+          <td>
+            <a class="record" href="/Varer/{{ item.product_id }}">{{ item.product }}</a>
+            <small>{{ item.supplier }}</small>
+          </td>
+          <td data-label="{{ previous_label }}">{{ item.previous }}</td>
+          <td data-label="Skøn i {{ month }}"><strong>{{ item.target }}</strong></td>
+          <td data-label="På lager">
+            {{ item.stock }}
+            {% if item.reserved %}<small>{{ item.reserved }} lovet væk</small>{% endif %}
+            {% if item.held %}<small>{{ item.held }} til kontrol</small>{% endif %}
+          </td>
+          <td data-label="På vej">{{ item.incoming }}</td>
+          <td>
+            {% if item.quantity %}
+              <form action="/arbejde/buy" method="post">
+                {{ inputs(csrf) }}
+                <input type="hidden" name="product_id" value="{{ item.product_id }}">
+                <input type="hidden" name="month" value="{{ plan.month }}">
+                <input type="hidden" name="quantity" value="{{ item.quantity }}">
+                <button class="primary">
+                  Bestil {{ item.quantity }} {{ 'kasse' if item.quantity == 1 else 'kasser' }}
+                  <span class="sr">{{ item.product|lower }} hos {{ item.supplier }}</span>
+                </button>
+              </form>
+            {% else %}
+              <span class="tag">{{ icon('check') }} Behov dækket</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="plan-help">
+    <p>Alle måneder bruger samme lager. Et køb står som ”På vej”, indtil kasserne er modtaget.</p>
+    <details>
+      <summary>Hvordan er forslaget beregnet?</summary>
+      <p>Vi bruger ti års opdigtede salgstal. Modellen lærer, hvordan salget udvikler sig fra år til år,
+        og hvilke måneder der plejer at skille sig ud for hver vare.</p>
+      <p>Vi lægger det forventede nye salg sammen med det, der er lovet væk. Vi trækker lageret og åbne indkøb fra.
+        Varer til kontrol tæller ikke med. Vi regner med, at åbne indkøb når frem i tide.</p>
+      <div class="table-wrap">
+        <table>
+          <caption>Solgte kasser i {{ month }} gennem ti år</caption>
+          <thead>
+            <tr><th>Vare</th>{% for year in years %}<th>{{ year }}</th>{% endfor %}<th>{{ plan.year }} (skøn)</th></tr>
+          </thead>
+          <tbody>
+            {% for item in plan['items'] %}
+              <tr>
+                <td>{{ item.product }}</td>
+                {% for count in item.history %}<td>{{ count }}</td>{% endfor %}
+                <td><strong>{{ item.target }}</strong></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <h3>Hvor tæt ramte prognosen?</h3>
+      <p>Vi brugte kun 2016–2024 til at forudsige 2025. Tabellen viser, hvor mange kasser vi i gennemsnit
+        ramte ved siden af pr. måned. Lavere er bedre. Resultatet gælder kun de simulerede salgstal.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Vare</th><th>Modellens fejl</th><th>Fejl ved at gentage 2024</th></tr></thead>
+          <tbody>
+            {% for item in plan['items'] %}
+              <tr>
+                <td>{{ item.product }}</td>
+                <td>{{ "%.2f"|format(item.test.model)|replace('.', ',') }}</td>
+                <td>{{ "%.2f"|format(item.test.last_year)|replace('.', ',') }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+</section>

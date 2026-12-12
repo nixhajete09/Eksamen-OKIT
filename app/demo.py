@@ -1,0 +1,70 @@
+"""En fast øvehandel. Hvert trin kan vises igen, også midt i forløbet."""
+from sqlalchemy import text
+
+from . import backend, models
+
+# Hver rolle har to handlinger og ser derefter resultatet på det tredje kort.
+STEPS = {
+    "indkoeb": ("forslag", "buy"),
+    "modtagelse": ("levering", "receive"),
+    "lager": ("placering", "place"),
+    "salg": ("sell", "dispatch"),
+    "oekonomi": ("betaling", "pay"),
+}
+CARDS = {
+    "indkoeb": (None, "V10001", "I40002"),
+    "modtagelse": ("I40002", "I40002", "P50002"),
+    "lager": ("P50002", "P50002", "P50002"),
+    "salg": ("K28475", "O58330", "O58330"),
+    "oekonomi": ("O58330", "B60002", "B60002"),
+}
+TRADE = {
+    "buy": dict(product_id="V10001", month="12", quantity="20"),
+    "receive": dict(purchase_id="I40002", lot="FISK-02", quantity="20"),
+    "place": dict(lot_id="P50002", location="Køl A3", status="Klar til salg"),
+    "sell": dict(customer_id="K28475", product_id="V10001", quantity="6"),
+    "dispatch": dict(order_id="O58330", lot_id="P50002", quantity="6"),
+    "pay": dict(order_id="O58330"),
+}
+
+
+def exercise(engine, role, action=None, fields=None):
+    steps = STEPS[role]
+    if action is not None and action not in steps:
+        raise backend.Problem(403, "Vælg en opgave til din egen rolle.")
+    step = 0
+    error = False
+    if action:
+        step = steps.index(action)
+        expected = TRADE.get(action, {})
+        error = fields.keys() != expected.keys() or any(
+            not isinstance(fields[k], str) or fields[k].strip().casefold() != v.casefold()
+            for k, v in expected.items()
+        )
+        if not error:
+            step += 1
+
+    with engine.connect() as conn:
+        # Kun forbindelsens egne, midlertidige tabeller er synlige. Ved lukning
+        # rulles hele forsøget tilbage, også hvis en handling giver en fejl.
+        conn.execute(text("SET LOCAL search_path TO pg_temp"))
+        models.metadata.create_all(conn, checkfirst=False)
+        models.seed(conn)
+        for person, tasks in STEPS.items():
+            # Genskab kun de aftalte trin. Ingen frie felter eller roller fra browseren.
+            for task in (tasks[:step] if person == role else tasks):
+                if task in TRADE:
+                    backend.HANDLERS[task](conn, person, TRADE[task])
+            if person == role:
+                break
+
+        data = backend.dashboard(conn, role, month=12)
+        card = CARDS[role][step]
+        item = backend.detail(conn, role, card) if card else None
+    roles = list(STEPS)
+    index = roles.index(role)
+    return {
+        "data": data, "item": item, "step": step, "error": error, "exercise": True, "position": index + 1,
+        "action": steps[step] if step < 2 else None,
+        "next_role": roles[index + 1] if index + 1 < len(roles) else None,
+    }

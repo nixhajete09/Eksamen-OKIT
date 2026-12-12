@@ -1,15 +1,19 @@
-# Væsentlige AI-bidrag
+# Hvad har Codex lavet?
 
-Loggen er grundlag for gruppens AI-deklaration. Notér kun det, der faktisk skete. Henvis til reviewet for den menneskelige kontrol. Et åbent kontrolpunkt beskrives som afventende, indtil der er belæg.
+Gruppen bruger Codex til kode, prøver, vejledning og Kanban. Gruppemedlemmerne står for beslutninger, egen afprøvning og godkendelser.
 
-## 7. december 2026 · Arbejdsgang og dokumentation
+## Den samlede lagerplatform
 
-- **Opgave og ansvarlig** · [#11](https://github.com/nixhajete09/Eksamen-OKIT/issues/11), johanniemann. Relateret til [#5](https://github.com/nixhajete09/Eksamen-OKIT/issues/5).
-- **Værktøj og formål** · OpenAI Codex med læsende underagenter til kildegennemgang. Formålet var at bruge eksamenskrav, feedback og gruppens GitHub-aftaler i den tekniske arbejdsgang.
-- **Bidrag** · Udkast til README, AGENTS, arbejdsform, planer, arkitekturvejledning, beslutningsnotat, GitHub-skabeloner og agentfiler på `feature/11-agentopsaetning`.
-- **Grundlag og kontrol** · Agenten sammenholdt de eksisterende branches, issue #5, tavlens kolonner og M1–M5 med arbejdsformen. En læsende agent opdagede, at en diff mellem commits kunne overse nye lokale filer. Kontrollen omfatter derfor også nye filer og lokale ændringer før commit. En anden i gruppen skal afprøve forløbet og tage stilling til status efter integration i dev.
-- **Menneskelig vurdering** · Afventer [review i #12](https://github.com/nixhajete09/Eksamen-OKIT/pull/12). Gruppens bestilling fastlagde GitFlow, Kanban og MBFOOD samt tidspunktet for CI/CD.
+Vi fandt en ny vej, som passede bedre. Codex byggede de fem roller og det sammenhængende forløb fra indkøb til betaling. I hoveddemoen køber MB FOOD 20 kasser, modtager alle 20 og sælger 6 til kunden. I en separat PostgreSQL-prøve købte indkøb 20 kasser, modtog 18 og solgte 8 fra samme parti. Økonomi registrerede 2.000 kr., og der var 10 kasser tilbage i partiet. Prøverne dækkede også afviste roller, genindsendelse og samtidige køb. [Produktets forløb](https://github.com/nixhajete09/Eksamen-OKIT/issues/30) · [Gruppens afprøvning](https://github.com/nixhajete09/Eksamen-OKIT/issues/32)
 
-## Ved næste bidrag
+## Historik og noter
 
-Tilføj dato, issue og ansvarlig, værktøj og kendt model/version, formål, berørte filer, genereret resultat, agentens kontroller, personens egne rettelser eller fravalg, resterende begrænsning og link til PR eller commit. Udelad rå samtaler og interne bilag.
+Codex tilføjede [historik på seks slags kort](https://github.com/nixhajete09/Eksamen-OKIT/issues/35) samt prøver i Docker og GitHub Actions. I en særskilt browserprøve modtog varemodtagelsen 18 af 20 kasser og skrev, at de sidste to kom næste dag. Indkøberen kunne læse noten og se, at der stadig manglede to kasser. Økonomi blev afvist på samme link.
+
+## Indkøb før en travl måned
+
+Codex lavede de simulerede salgstal, [sæsonprognosen](https://github.com/nixhajete09/Eksamen-OKIT/issues/37), indkøbssiden og prøverne. I en særskilt demo bestilte indkøberen 44 kasser svinekam. Da 40 var modtaget og 4 på vej, foreslog appen at købe yderligere 36 til et forventet salg på 80. Modellen blev også prøvet med et år holdt ude af træningen og med en salgstop flyttet til en anden måned.
+
+## Prøv en medarbejders opgave
+
+Codex byggede [øvelser til alle fem roller](https://github.com/nixhajete09/Eksamen-OKIT/issues/39) og fulgte fiskefileten i browseren fra indkøb til betaling. Browserprøven viste, at appkontoen manglede adgang til midlertidige tabeller. Det er rettet og indgår i GitHubs prøve. Docker-prøverne sammenligner de fælles data efter hvert trin og gentager øvelsen for alle fem roller.

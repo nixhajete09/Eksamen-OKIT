@@ -1,0 +1,270 @@
+"""Afprøv medarbejdernes formularer og følg de rigtige links mellem kortene."""
+from html.parser import HTMLParser
+from uuid import uuid4
+
+from app import backend
+
+
+class Forms(HTMLParser):
+    def __init__(self, html):
+        super().__init__()
+        self.values = {}
+        self.purchases = {}
+        self.action = None
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form":
+            self.action = attrs.get("action")
+            self.values[self.action] = {}
+        if tag == "input" and self.action and attrs.get("type") == "hidden":
+            self.values[self.action][attrs["name"]] = attrs.get("value", "")
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            if self.action == "/arbejde/buy":
+                fields = self.values[self.action]
+                self.purchases[fields["product_id"]] = fields
+            self.action = None
+
+
+def login(client, role, page="/"):
+    form = Forms(client.get("/login", params={"next": page}).text).values["/login"]
+    result = client.post("/login", data=form | {"role": role, "password": "for-test-only"})
+    assert result.status_code == 200 and result.url.path == page
+    return result
+
+
+def act(client, page, action, **values):
+    path = "/arbejde/" + action
+    forms = Forms(page.text)
+    form = forms.purchases[values.pop("product_id")] if action == "buy" else forms.values[path]
+    result = client.post(path, data=form | values)
+    assert result.status_code == 200
+    return result
+
+
+def test_five_logins_share_a_purchase_lot_sale_and_payment(client, db, monkeypatch):
+    for role in backend.ROLES:
+        monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
+
+    login(client, "indkoeb")
+    home = client.get("/?maaned=12")
+    assert "AI-indkøbsassistent" in home.text
+    fish = Forms(home.text).purchases["V10001"]
+    assert (fish["month"], fish["quantity"]) == ("12", "20")
+    bought = act(client, home, "buy", product_id="V10001")
+    receipt = login(client, "modtagelse", bought.url.path)
+    lot = act(client, receipt, "receive", quantity="20", lot="FISK-DEMO")
+    stock = login(client, "lager", lot.url.path)
+    act(client, stock, "place", location="Køl A3", status="Klar til salg")
+    assert client.get("/Kunder/K28475").status_code == 403
+    customer = login(client, "salg", "/Kunder/K28475")
+    assert '/Ordre/O58329' in customer.text
+    sale = act(client, customer, "sell", product_id="V10001", quantity="6")
+    dispatched = act(client, sale, "dispatch", lot_id=lot.url.path.split("/")[-1], quantity="6")
+    assert "Udleveret" in dispatched.text
+    order = backend.detail(db, "salg", sale.url.path.split("/")[-1])
+    pay_url = "/Betalinger/" + order["payment_id"]
+    assert pay_url in dispatched.text
+    assert sale.url.path in client.get("/Soeg?q=" + order["id"]).text
+    pay = login(client, "oekonomi", pay_url)
+    paid = act(client, pay, "pay")
+    assert "Betalt" in paid.text and sale.url.path in paid.text
+    assert backend.detail(db, "oekonomi", order["payment_id"])["amount_ore"] == 150000
+    assert backend.detail(db, "lager", "V10001")["stock"] == 18
+    assert backend.detail(db, "lager", lot.url.path.split("/")[-1])["quantity"] == 14
+
+
+def test_purchase_plan_requires_purchasing_role_and_valid_month(client, monkeypatch):
+    for role in ("indkoeb", "lager"):
+        monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
+    api = "/api/indkoebsforslag"
+    auth = ("indkoeb", "for-test-only")
+    assert client.get(api + "?maaned=12").status_code == 401
+    assert client.get(api + "?maaned=12", auth=("lager", "for-test-only")).status_code == 403
+    assert not Forms(login(client, "lager").text).purchases
+    for month in (0, 13):
+        assert client.get(api, params={"maaned": month}, auth=auth).status_code == 422
+    for fields in ({"month": 12}, {"quantity": 20}):
+        body = {"request_id": str(uuid4()), "fields": {"product_id": "V10001", **fields}}
+        assert client.post("/api/handlinger/buy", json=body, auth=auth).status_code == 422
+
+
+def test_purchaser_can_approve_the_selected_months_proposal_for_one_product(client, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    auth = ("indkoeb", "for-test-only")
+    login(client, "indkoeb")
+
+    def proposals(month):
+        response = client.get("/api/indkoebsforslag", params={"maaned": month}, auth=auth)
+        assert response.status_code == 200
+        plan = response.json()
+        assert (plan["year"], plan["month"]) == (2026, month)
+        if month == 12:
+            assert plan["seasonal_rises"] == ["stegeflæsk", "svinekam"]
+        items = {item["product_id"]: item for item in plan["items"]}
+        forms = Forms(client.get("/", params={"maaned": month}).text).purchases
+        for product in ("V10003", "V10004"):
+            assert forms[product]["month"] == str(month)
+            assert forms[product]["quantity"] == str(items[product]["quantity"])
+        return items, forms
+
+    november, _ = proposals(11)
+    december, forms = proposals(12)
+    for product in ("V10003", "V10004"):
+        assert december[product]["target"] > november[product]["target"]
+
+    # Et ændret antal i de skjulte felter må ikke oprette et køb.
+    pork = forms["V10003"]
+    changed = pork | {"quantity": str(int(pork["quantity"]) + 1)}
+    assert client.post("/arbejde/buy", data=changed).status_code == 409
+    bought = client.post("/arbejde/buy", data=pork)
+    assert bought.status_code == 200
+    assert 'href="/?maaned=12"' in bought.text
+    order_id = bought.url.path.split("/")[-1]
+    order = client.get("/api/kort/" + order_id, auth=auth).json()
+    assert (order["product_id"], order["ordered"]) == ("V10003", december["V10003"]["quantity"])
+    assert [(e["kind"], e["role"]) for e in order["history"]] == [("event", "indkoeb")]
+    assert "december 2026" in order["history"][0]["text"]
+
+
+def test_demo_switch_direct_links_swagger_and_form_protection(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_SALG", "for-test-only")
+    direct = client.get("/Kunder/K28475")
+    assert 'name="next_path" value="/Kunder/K28475"' in direct.text
+    form = Forms(direct.text).values["/login"] | {"role": "salg", "demo": "1"}
+    assert client.post("/login", data=form).status_code == 403
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
+    assert client.post("/login", data=form).url.path == "/Kunder/K28475"
+    sale_path = "/arbejde/sell"
+    fields = Forms(client.get("/Kunder/K28475").text).values[sale_path]
+    fields.update(customer_id="K28475", product_id="V10001", quantity="1")
+    assert client.post(sale_path, data=fields | {"csrf": "forkert"}).status_code == 403
+    assert client.post(sale_path, data=fields, headers={"Origin": "https://andre.example"}).status_code == 403
+    assert client.get("/docs").status_code == 200
+    assert "/api/kort/{nummer}" in client.get("/openapi.json").json()["paths"]
+    assert client.get("/api/kort/K28475").status_code == 401
+    assert client.get("/api/kort/K28475", auth=("salg", "for-test-only")).status_code == 200
+    assert client.post("/api/handlinger/pay", auth=("salg", "for-test-only"),
+                       json={"request_id": str(uuid4()), "fields": {"order_id": "O58329"}}).status_code == 403
+    assert client.get("/metrics").status_code == 403
+
+
+def test_receiving_can_leave_a_note_for_purchasing_but_finance_cannot_access_it(client, monkeypatch):
+    for role in ("indkoeb", "modtagelse", "oekonomi"):
+        monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
+    login(client, "indkoeb")
+    purchase = act(client, client.get("/?maaned=12"), "buy", product_id="V10001")
+    receipt = login(client, "modtagelse", purchase.url.path)
+    act(client, receipt, "receive", quantity="18", lot="FISK-02")
+    form = Forms(client.get(purchase.url.path).text).values["/arbejde/note"]
+    fields = form | {"text": "De sidste 2 kommer <i morgen>."}
+    assert client.post("/arbejde/note", data=fields | {"csrf": "forkert"}).status_code == 403
+    assert client.post("/arbejde/note", data=fields | {"role": "salg"}).status_code == 422
+    for _ in range(2):
+        saved = client.post("/arbejde/note", data=fields)
+        assert saved.status_code == 200 and saved.url.path == purchase.url.path
+    page = login(client, "indkoeb", purchase.url.path)
+    assert "De sidste 2 kommer &lt;i morgen&gt;." in page.text
+    assert "<i morgen>" not in page.text
+
+    card = "/api/kort/" + form["card_id"]
+    purchasing = ("indkoeb", "for-test-only")
+    data = client.get(card, auth=purchasing).json()
+    assert data["remaining"] == 2
+    assert [entry["kind"] for entry in data["history"]] == ["note", "event", "event"]
+    assert data["history"][0]["role"] == "modtagelse"
+
+    finance = ("oekonomi", "for-test-only")
+    payload = {"request_id": str(uuid4()), "fields": {"card_id": form["card_id"], "text": "Forsøg"}}
+    assert client.get(card, auth=finance).status_code == 403
+    assert client.post("/api/handlinger/note", auth=finance, json=payload).status_code == 403
+    assert client.get(card, auth=purchasing).json()["history"] == data["history"]
+
+
+def test_each_role_can_repeat_the_exercise_without_changing_shared_data(client, db, monkeypatch):
+    from app.models import metadata
+
+    def shared_data():
+        with db.connect() as conn:
+            return {t.name: conn.execute(t.select().order_by(*t.primary_key.columns)).all()
+                    for t in metadata.sorted_tables}
+
+    steps = {
+        "indkoeb": [("forslag", {}), ("buy", {})],
+        "modtagelse": [("levering", {}), ("receive", {"lot": "FISK-02", "quantity": "20"})],
+        "lager": [("placering", {}), ("place", {"location": "Køl A3", "status": "Klar til salg"})],
+        "salg": [("sell", {"product_id": "V10001", "quantity": "6"}),
+                 ("dispatch", {"lot_id": "P50002", "quantity": "6"})],
+        "oekonomi": [("betaling", {}), ("pay", {})],
+    }
+    for role in steps:
+        monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
+
+    # Det fælles lager har allerede fået alle 20 kasser, når medarbejderen starter øvelsen.
+    login(client, "indkoeb")
+    purchase = act(client, client.get("/?maaned=12"), "buy", product_id="V10001")
+    receipt = login(client, "modtagelse", purchase.url.path)
+    act(client, receipt, "receive", lot="FÆLLES", quantity="20")
+    assert backend.detail(db, "lager", "V10001")["stock"] == 24
+    before = shared_data()
+
+    result = {"indkoeb": "I40002", "modtagelse": "P50002", "lager": "Køl A3",
+              "salg": "O58330", "oekonomi": "Betaling B60002 for ordre O58330 registreret som betalt."}
+    for role, actions in steps.items():
+        home = login(client, role)
+        assert 'href="/Demo"' in home.text and "1–2 min" in home.text
+        for _ in range(2):
+            page = client.get("/Demo")
+            assert page.status_code == 200 and "Opgave løst" not in page.text
+            assert '/Soeg' not in page.text and '/arbejde/' not in page.text
+            for action, values in actions:
+                path = "/Demo/" + action
+                form = Forms(page.text).values[path]
+                assert form["csrf"]
+                page = client.post(path, data=form | values)
+                assert page.status_code == 200, (role, action)
+                assert shared_data() == before, (role, action)
+            assert "Opgave løst" in page.text and 'href="/Demo"' in page.text
+            assert result[role] in page.text
+
+
+def test_exercise_requires_login_role_and_csrf_and_allows_correcting_a_mistake(client, monkeypatch):
+    assert client.get("/Demo").url.path == "/login"
+    monkeypatch.setenv("MBFOOD_PASSWORD_MODTAGELSE", "for-test-only")
+    login(client, "modtagelse")
+    first = Forms(client.get("/Demo").text).values["/Demo/levering"]
+    assert client.post("/Demo/forslag", data=first).status_code == 403
+    no_token = {k: v for k, v in first.items() if k != "csrf"}
+    assert client.post("/Demo/levering", data=no_token).status_code == 403
+    second = client.post("/Demo/levering", data=first)
+    path = "/Demo/receive"
+    form = Forms(second.text).values[path]
+    wrong = client.post(path, data=form | {"lot": "FISK-02", "quantity": "19"})
+    assert wrong.status_code == 422 and "Opgave løst" not in wrong.text
+    retry = Forms(wrong.text).values[path]
+    corrected = client.post(path, data=retry | {"lot": "FISK-02", "quantity": "20"})
+    assert corrected.status_code == 200 and "Opgave løst" in corrected.text
+
+
+def test_handoff_requires_a_new_login_outside_local_demo(client, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
+    start = login(client, "indkoeb", "/Demo")
+    form = Forms(start.text).values["/Demo/forslag"]
+    plan = client.post("/Demo/forslag", data=form)
+    buy = Forms(plan.text).values["/Demo/buy"]
+    result = client.post("/Demo/buy", data=buy)
+    next_login = Forms(result.text).values["/login"]
+    assert next_login["role"] == "modtagelse" and next_login["next_path"] == "/Demo"
+
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "0")
+    shared = client.post("/Demo/buy", data=buy)
+    assert 'href="/login?next=/Demo"' in shared.text and "/login" not in Forms(shared.text).values
+    assert client.post("/login", data=next_login).status_code == 403
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
+    receipt = client.post("/login", data=next_login)
+    assert receipt.url.path == "/Demo" and "I40002" in receipt.text
+    assert client.post("/Demo/buy", data=buy).status_code == 403

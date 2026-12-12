@@ -1,0 +1,150 @@
+{
+  "uid": "mbfood-lager",
+  "title": "Lager og handel",
+  "description": "Kasser på lager og handler, der mangler modtagelse, udlevering eller betaling.",
+  "tags": [
+    "MB FOOD"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 40,
+  "version": 2,
+  "refresh": "10s",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Kasser på lager",
+      "description": "Alle modtagne kasser, som stadig er på lageret.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mbfood-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(mbfood_lagerkasser)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Åbne indkøbsordrer",
+      "description": "Indkøb, hvor der endnu mangler kasser fra leverandøren.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mbfood-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(mbfood_aabne_koeb)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Åbne salgsordrer",
+      "description": "Kundeordrer med kasser, der mangler at blive udleveret.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mbfood-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(mbfood_aabne_salg)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Ubetalte ordrer",
+      "description": "Ordrebetalinger, som økonomi endnu ikke har registreret.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mbfood-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(mbfood_ubetalte_ordrer)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "Platformens drift",
+      "url": "/d/mbfood-drift/platformens-drift",
+      "icon": "dashboard"
+    }
+  ]
+}

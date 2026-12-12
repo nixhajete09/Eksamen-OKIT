@@ -1,0 +1,49 @@
+{% macro icon(name) -%}
+  <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"
+       stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <use href="/static/icons.svg#{{ name }}"></use>
+  </svg>
+{%- endmacro %}
+
+{% macro brand() -%}
+  <span class="brand">
+    <span class="mark">{{ icon('box') }}</span>
+    <span>MB<span class="brandlight"> FOOD</span></span>
+  </span>
+{%- endmacro %}
+
+{% macro inputs(csrf) -%}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="request_id" value="{{ uuid4() }}">
+{%- endmacro %}
+
+{% macro rows(items) -%}
+  {% if items %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nummer</th>
+            <th>Navn eller vare</th>
+            <th>Status</th>
+            <th><span class="sr">Åbn</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for i in items %}
+            <tr>
+              <td><a class="record" href="{{ i.path }}">{{ icon(kinds[i.kind][2]) }}{{ i.id }}</a></td>
+              <td>{{ i.title }}</td>
+              <td><span class="tag">{{ i.status }}</span></td>
+              <td>
+                <a class="arrow" href="{{ i.path }}" aria-label="Åbn {{ i.id }}">{{ icon('arrow') }}</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty">Der er ingen poster at vise her endnu.</p>
+  {% endif %}
+{%- endmacro %}

@@ -1,0 +1,36 @@
+name: Kan fem medarbejdere følge samme vare?
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  vareforloeb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Hent den foreslåede version
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Start en ny lokal platform og dens driftsoversigt
+        run: ./ops/start.sh
+      - name: Afprøv sæsonprognosen, de fem rolledemoer og lagerregnskabet
+        run: docker compose --env-file .env.platform run --build --rm tests
+      - name: Tjek at appens egen konto kan køre øvelsen med særskilte prøvedata
+        run: |
+          docker compose --env-file .env.platform exec -T web python -c '
+          from sqlalchemy import create_engine
+          from app import demo, main
+          result = demo.exercise(create_engine(main.database_url()), "oekonomi")
+          assert result["item"]["shipped"] == 6'
+      - name: Læs noten fra modtagelsen, følg betalingen og find lageret i Grafana
+        run: python3 ops/check-demo.py
+      - name: Luk prøven og fjern runnerens prøvedata
+        if: always() && hashFiles('.env.platform') != ''
+        run: docker compose --env-file .env.platform --profile test down --volumes

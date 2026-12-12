@@ -1,28 +1,84 @@
-# Eksamen-OKIT · MBFOOD
+# MB FOOD · Fra indkøb til levering
 
-Vi skal udvikle en afgrænset prototype, som hjælper en medarbejder hos MBFOOD med at træffe en konkret beslutning. Før vi vælger løsning, skal vi kunne svare på tre spørgsmål. Hvem træffer beslutningen? Hvilke oplysninger har personen på det tidspunkt? Hvordan kan vi se, om resultatet bliver bedre?
+MB FOOD køber fiskefilet hos Nordhavn Fisk og sælger kasserne videre til Havnekøkkenet. I lagerplatformen kan fem medarbejdere følge samme vare. Et indkøb får et nummer, hver modtagelse bliver et lagerparti, og en udlevering knytter partiet til kundens ordre. Betalingen kan åbnes direkte fra ordren.
 
-**Status ved projektstart** · Vi har valgt case og arbejdsform. Brugerforløb, succeskriterium, arkitektur og teknologier er åbne. Repoet indeholder indtil videre projektets arbejdsgrundlag. Start- og testkommandoer bliver tilføjet med den første kørbare version.
+## Åbn platformen lokalt
 
-## Start her
+Du skal bruge Docker med Compose og OpenSSL. Åbn projektmappen og kør:
 
-1. Find det tekniske issue på [Kanban-OKIT-eksamen](https://github.com/users/nixhajete09/projects/4). Se [milepælene](PLANS.md) og [det vi ved om casen](CONTEXT.md).
-2. Aftal acceptkriterier og ansvarlig. Følg [GitFlow og Kanban](CONTRIBUTING.md) fra opgavebranch til review i `dev` og senere release på `main`.
-3. Arbejder du med en kodeagent, så start med [AGENTS.md](AGENTS.md). Brug [eksemplerne på opgaver](.agents/prompts/opgaver.md) til at afgrænse mandatet.
+```sh
+./ops/start.sh
+```
 
-## Hvad skal kunne demonstreres?
+[Åbn MB FOOD](http://127.0.0.1:8200). Vælg **Indkøber** for at begynde. På egen computer kan du vælge en prøverolle med ét klik. Under **Skift rolle** kan du overtage næste medarbejders opgave. Den fælles installation kræver kontoens adgangskode. Kontonavnene står i tabellen. De fem individuelle koder findes ved `MBFOOD_PASSWORD_…` i den private indstillingsfil til den pågældende installation.
 
-| Spørgsmål | Hvad vi skal kunne vise |
+## Prøv én rolle på 1–2 minutter
+
+Vælg **Start demo** på dit overblik, eller gå direkte til [Rolledemo](http://127.0.0.1:8200/Demo). Hver rolle har to trin og en side, der viser resultatet. Åbn **Hvad kan jeg fortælle undervejs?** for at få en kort forklaring til fremlæggelsen.
+
+| Rolle | Det kan du vise |
 | --- | --- |
-| Hjælper løsningen? | Ét brugerforløb, en begrundet regel, et målbart resultat og en relevant fejlsituation. |
-| Hvordan virker den? | En fungerende integration eller teknisk komponent på en cloud- eller containertjeneste. Følg en regel fra domænemodel gennem kode til gemte data. |
-| Hvad bidrager data med? | En evalueret prædiktiv model eller ML-model som domæneservice og selvstændige BI-dashboards med et defineret beslutningsformål. |
-| Kan andre afprøve den? | Reproducerbar opsætning, build, test, deployment, adgangskontrol, driftsobservationer og gendannelse på en identificerbar version. |
+| Indkøber | Sammenlign november og december. Forklar, hvorfor vi køber 20 kasser, når vi forventer at sælge 24 og har 4 på lager. |
+| Varemodtager | Sammenlign følgesedlen med indkøbet. Registrér de 20 kasser med mærket `FISK-02`. |
+| Lageransvarlig | Find partiet, flyt det til `Køl A3` og vælg **Klar til salg**. |
+| Salg | Reservér 6 kasser fiskefilet til Havnekøkkenet. Udlevér fra `FISK-02`, så der er 18 tilbage på lageret. |
+| Økonomi | Følg ordren til betalingen og afstem de 1.500 kr. med indbetalingen. |
 
-[Arkitektur og efterprøvning](ARCHITECTURE.md) viser, hvad vi skal dokumentere under udviklingen. Ved aflevering skal rapport, repo og en demo på 5–10 minutter med vores egne stemmer bygge på den samme version.
+På egen computer kan du fortsætte direkte som næste rolle. På den fælles installation kræver rolleskift login. Du kan starte hvor som helst, fordi øvelsen genskaber de tidligere trin for dig. **Prøv rollen igen** gentager din del. **Afslut demo** fører tilbage til det almindelige overblik, hvor handlinger gemmes på det fælles lager.
 
-## AI i udviklingen
+## Hvad skal vi købe inden december?
 
-Vi bruger OpenAI Codex som kodeagent. Ved opstart har Codex udarbejdet arbejdsregler, skabeloner og dokumentation samt kontrolleret deres sammenhæng. Produktkoden kommer i en senere fase. Når agenten bidrager til kode, beskriver vi her de berørte dele, hvordan vi brugte agenten, og hvilke kontroller og rettelser gruppen foretog.
+Vælg **Indkøber** og skift mellem **november** og **december** i søjlediagrammet. I alle ti år med opdigtede salgstal stiger salget af svinekam og stegeflæsk op til jul. Assistenten lærer det mønster af salgstallene og giver et skøn for hver måned i 2026.
 
-Se [agentopsætning og ansvar](AGENTIC_SETUP.md) og [log over AI-bidrag](.agents/memory/ai-bidrag.md). En anden i gruppen gennemgår ændringerne inden merge.
+| Vare | Forventet salg i november | Forventet salg i december | Købsforslag til december på en frisk demo |
+| --- | ---: | ---: | ---: |
+| Svinekam | 44 | 80 | 80 |
+| Stegeflæsk | 33 | 59 | 59 |
+| Fiskefilet | 22 | 24 | 20 |
+| Grønne ærter | 9 | 10 | 0 |
+
+Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 under **Hvordan er forslaget beregnet?** Vælg frit mellem månederne inden bestilling. De bruger samme lager. Et tryk på **Bestil** opretter en indkøbsordre i demoen. Ingen besked går til en virkelig leverandør.
+
+## Gennemfør en handel på det fælles lager
+
+På en frisk demo er 4 kasser fiskefilet tilbage. Følg numrene på dine egne kort, når du gør følgende.
+
+| Log ind som | Det gør du | Det kan den næste se |
+| --- | --- | --- |
+| Indkøber · `indkoeb` | Vælg december. Find Fiskefilet hos Nordhavn Fisk og vælg **Bestil 20 kasser**. | En indkøbsordre med I-nummer. Bestillingen giver først lagerbeholdning, når kasserne bliver modtaget. |
+| Varemodtager · `modtagelse` | Åbn indkøbsordren, skriv partimærket `FISK-02` og modtag alle 20 kasser. | Et nyt P-nummer med 20 kasser. Der er nu 24 kasser fiskefilet på lageret, når de 4 fra før tælles med. |
+| Lageransvarlig · `lager` | Åbn det nye parti, angiv `Køl A3` og vælg **Klar til salg**. | De 20 kasser kan nu sælges. Rollen kan ændre partiets lagerplads og status. |
+| Salg · `salg` | Åbn kunden K28475, sælg 6 kasser fiskefilet og udlevér dem fra `FISK-02` på den nye salgsordre. | Den nye O-ordre er udleveret. Der er 14 kasser tilbage i partiet og 18 kasser fiskefilet på hele lageret. Ordren har et link til betalingen. |
+| Økonomi · `oekonomi` | Find samme O-nummer, åbn betalingen og markér den som betalt, når pengene er modtaget. | Betalingen på 1.500 kr. kan genfindes fra både kundeprofilen og ordren. |
+
+Hvis 18 af de 20 kasser kommer i dag, har vi 22 på lager og 2 på vej. Tilsammen dækker de de forventede 24. Efter en genstart fortsætter demoen med de gemte handler. [Sådan virker prognosen](ARCHITECTURE.md#hvordan-ved-vi-hvad-vi-skal-købe)
+
+## Giv en besked videre
+
+På et kunde-, vare-, indkøbs-, parti-, ordre- eller betalingskort kan du vælge **Historik og noter**. Her vises nye handlinger automatisk. En note bliver på det valgte kort og kan læses af alle med adgang til det. Du kan se rollen og tidspunktet på hver opdatering.
+
+Prøv en dellevering i stedet for den fulde levering i trin 2 ovenfor.
+
+1. Modtag 18 af de 20 kasser som **Varemodtager**. Følg linket fra partiet tilbage til indkøbsordren.
+2. Skriv “De sidste to kasser kommer i morgen” under **Historik og noter** og vælg **Gem note**.
+3. Åbn indkøbet som **Indkøber**. Du kan se både modtagelsen og beskeden. Der mangler stadig 2 kasser.
+4. Prøv det samme link som **Økonomi**. Den rolle har ikke adgang til indkøbet.
+
+Du kan også sætte en note på [kunde K28475](http://127.0.0.1:8200/Kunder/K28475#historik) som **Salg**. Brug kun opdigtede oplysninger. Skriv en ny note, hvis en aftale ændrer sig. Historikken viser opdateringer fra det tidspunkt, hvor funktionen blev taget i brug.
+
+## Find tilbage til et kort
+
+Skriv fx `Havnekøkkenet`, `Fiskefilet` eller et nummer i søgefeltet. Du kan også åbne adresserne direkte. Med **Salg** eller **Økonomi** kan du prøve en handel, der allerede er afsluttet:
+
+[Kunde K28475](http://127.0.0.1:8200/Kunder/K28475) → [Ordre O58329](http://127.0.0.1:8200/Ordre/O58329) → [Betaling B60001](http://127.0.0.1:8200/Betalinger/B60001).
+
+Du møder samme adgangskontrol ved direkte links, søgning og handlinger. V står for vare, I for indkøbsordre og P for lagerparti.
+
+## Swagger, Grafana og Docker
+
+- [Swagger](http://127.0.0.1:8200/docs) viser appens indgange til andre programmer. Under **Authorize** bruger du fx salgskontoen til `GET /api/kort/K28475`. Skrivehandlinger bruger et unikt `request_id`. Genbrug det, hvis det samme forsøg skal gentages.
+- Grafana har to oversigter. **Lager og handel** viser kasser, åbne køb, åbne salg og ubetalte ordrer. **Platformens drift** viser om appen svarer, og om der har været serverfejl. Begge kræver login med `admin` og koden ved `MBFOOD_GRAFANA_PASSWORD` i `.env.platform`. [Lager og handel](http://127.0.0.1:3200/d/mbfood-lager/lager-og-handel) · [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift)
+- Stop den lokale installation med `docker compose --env-file .env.platform stop`. Data ligger i Docker.
+- Kør prøverne efter opsætning med `docker compose --env-file .env.platform run --build --rm tests`. Prøverne bruger deres egen database.
+
+[Arkitektur og Azure](ARCHITECTURE.md) · [Kanban](https://github.com/users/nixhajete09/projects/4/views/7) · [GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions) · [Gruppens arbejdsform](AGENTS.md)
