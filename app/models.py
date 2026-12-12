@@ -1,6 +1,6 @@
 """Tabeller og opdigtede startdata til den samlede platform."""
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Column, DateTime, ForeignKey, Identity, Integer,
+    BigInteger, CheckConstraint, Column, DateTime, ForeignKey, Identity, Index, Integer,
     JSON, MetaData, String, Table, func, select, text,
 )
 
@@ -62,6 +62,16 @@ requests = Table(
     Column("request_id", String(36), primary_key=True),
     Column("fingerprint", String(64), nullable=False),
     Column("result", JSON, nullable=False),
+)
+history = Table(
+    "mb_history", metadata, primary(1),
+    # Bogstavet er en del af nøglen. K28475 og O28475 er to forskellige kort.
+    Column("card_id", String(11), nullable=False),
+    Column("role", String(20), nullable=False),
+    Column("kind", String(10), CheckConstraint("kind IN ('note', 'event')"), nullable=False),
+    Column("text", String(1000), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.statement_timestamp()),
+    Index("mb_history_card_id", "card_id", "id"),
 )
 
 

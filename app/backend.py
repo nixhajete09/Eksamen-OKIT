@@ -215,7 +215,8 @@ FIELD_LABELS = {
 }
 
 
-def detail(engine, role, id):
+def _card_key(role, id):
+    """Et kort har samme adgangskrav ved opslag og ved nye noter."""
     kinds = _access(role)
     value = str(id).strip().upper()
     kind = next((name for name, pair in KINDS.items() if value.startswith(pair[0])), None)
@@ -223,9 +224,26 @@ def detail(engine, role, id):
         raise Problem(404, "Nummeret passer ikke til en side.")
     if kind not in kinds:
         raise Problem(403, "Din rolle har ikke adgang til denne side.")
-    number = _number(kind, value)
+    return kind, _number(kind, value)
+
+
+def _history(conn, card_id, before):
+    page_size = 20
+    query = select(db.history).where(db.history.c.card_id == card_id)
+    if before is not None:
+        query = query.where(db.history.c.id < before)
+    rows = conn.execute(query.order_by(db.history.c.id.desc()).limit(page_size + 1)).mappings().all()
+    entries = [dict(row) for row in rows[:page_size]]
+    older = entries[-1]["id"] if len(rows) > page_size else None
+    return entries, older
+
+
+def detail(engine, role, id, *, before=None):
+    kind, number = _card_key(role, id)
+    kinds = READ[role]
     with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
         row = _visible(role, _one(conn, kind, number))
+        row["history"], row["older"] = _history(conn, row["id"], before)
         links = []
 
         def related(target, condition, **params):
@@ -280,7 +298,31 @@ def _result(kind, number, message):
     return {"id": id, "path": f"/{KINDS[kind][1]}/{id}", "message": message}
 
 
-def _buy(conn, fields):
+def _record(conn, role, message, *cards, kind="event"):
+    """Gem opdateringen sammen med den ændring, den beskriver."""
+    conn.execute(db.history.insert(), [
+        {"card_id": card, "role": role, "kind": kind, "text": message} for card in cards
+    ])
+
+
+def _note(conn, role, fields):
+    kind, number = _card_key(role, fields["card_id"])
+    card = _one(conn, kind, number)
+    value = fields["text"]
+    if not isinstance(value, str):
+        raise Problem(422, "Skriv en note som tekst.")
+    value = value.replace("\r\n", "\n").strip()
+    if not 1 <= len(value) <= 1000 or any(ord(c) < 32 and c != "\n" for c in value):
+        raise Problem(422, "Skriv en note på 1 til 1.000 tegn.")
+    _record(conn, role, value, card["id"], kind="note")
+    return _result(kind, number, "Noten er gemt.")
+
+
+def _boxes(count):
+    return "1 kasse" if count == 1 else f"{count} kasser"
+
+
+def _buy(conn, role, fields):
     proposal = _suggestion(conn)
     if fields.get("product_id") != proposal["product_id"]:
         raise Problem(422, "Vælg varen fra assistentens prøveforslag.")
@@ -289,10 +331,12 @@ def _buy(conn, fields):
     number = conn.scalar(db.purchases.insert().values(
         product_id=10001, ordered=proposal["quantity"],
     ).returning(db.purchases.c.id))
-    return _result("indkoeb", number, "Der er bestilt 20 kasser fiskefilet hos Nordhavn Fisk.")
+    message = f'Der er bestilt {_boxes(proposal["quantity"])} fiskefilet hos Nordhavn Fisk.'
+    _record(conn, role, message, _id("indkoeb", number), proposal["product_id"])
+    return _result("indkoeb", number, message)
 
 
-def _receive(conn, fields):
+def _receive(conn, role, fields):
     number = _number("indkoeb", fields.get("purchase_id"))
     order = _one(conn, "indkoeb", number)
     boxes = _quantity(fields.get("quantity"))
@@ -303,10 +347,14 @@ def _receive(conn, fields):
         purchase_id=number, label=label, location="Varemodtagelse",
         status="Modtaget", received=boxes, quantity=boxes,
     ).returning(db.lots.c.id))
-    return _result("parti", lot, f"{boxes} kasser er modtaget. Partiet kan nu placeres på lageret.")
+    remaining = order["remaining"] - boxes
+    progress = f"Der mangler {_boxes(remaining)}." if remaining else "Hele indkøbet er modtaget."
+    _record(conn, role, f"Modtog {_boxes(boxes)} i parti P{lot} ({label}). {progress}",
+            order["id"], _id("parti", lot), order["product_id"])
+    return _result("parti", lot, f"{_boxes(boxes)} er modtaget. Partiet kan nu placeres på lageret.")
 
 
-def _place(conn, fields):
+def _place(conn, role, fields):
     number = _number("parti", fields.get("lot_id"))
     lot = _one(conn, "parti", number)
     if not lot["quantity"]:
@@ -315,17 +363,25 @@ def _place(conn, fields):
     status = fields.get("status")
     if status not in LOT_STATUSES:
         raise Problem(422, "Vælg en af de viste lagerstatusser.")
-    conn.execute(db.lots.update().where(db.lots.c.id == number).values(location=location, status=status))
+    changes = []
+    if lot["location"] != location:
+        changes.append(f'Flyttet fra {lot["location"]} til {location}.')
+    if lot["status"] != status:
+        changes.append(f'Status ændret fra »{lot["status"]}« til »{status}«.')
+    if changes:
+        conn.execute(db.lots.update().where(db.lots.c.id == number).values(location=location, status=status))
+        _record(conn, role, f'Parti {lot["id"]} · ' + " ".join(changes), lot["id"], lot["product_id"])
     return _result("parti", number, "Partiets lagerplads og status er gemt.")
 
 
-def _customer(conn, fields):
+def _customer(conn, role, fields):
     name = _label(fields.get("name"), 100, "kundens navn")
     number = conn.scalar(db.customers.insert().values(name=name).returning(db.customers.c.id))
+    _record(conn, role, "Kunden blev oprettet.", _id("kunde", number))
     return _result("kunde", number, "Kunden er oprettet.")
 
 
-def _sell(conn, fields):
+def _sell(conn, role, fields):
     customer = _number("kunde", fields.get("customer_id"))
     _one(conn, "kunde", customer)
     number = _number("vare", fields.get("product_id"))
@@ -336,11 +392,17 @@ def _sell(conn, fields):
     order = conn.scalar(db.orders.insert().values(
         customer_id=customer, product_id=number, ordered=boxes, price_ore=product["price_ore"],
     ).returning(db.orders.c.id))
-    conn.execute(db.payments.insert().values(order_id=order, amount_ore=product["price_ore"] * boxes))
-    return _result("ordre", order, f"Salgsordren er oprettet. {boxes} kasser er lovet til kunden.")
+    payment = conn.scalar(db.payments.insert().values(
+        order_id=order, amount_ore=product["price_ore"] * boxes,
+    ).returning(db.payments.c.id))
+    _record(conn, role, f'Ordre O{order} oprettet med {_boxes(boxes)} {product["title"].lower()}.',
+            _id("ordre", order), _id("kunde", customer))
+    _record(conn, role, f"Betaling oprettet for ordre O{order}.", _id("betaling", payment))
+    _record(conn, role, f"{_boxes(boxes)} reserveret til salg.", product["id"])
+    return _result("ordre", order, f"Salgsordren er oprettet. {_boxes(boxes)} er lovet til kunden.")
 
 
-def _dispatch(conn, fields):
+def _dispatch(conn, role, fields):
     number = _number("ordre", fields.get("order_id"))
     order = _one(conn, "ordre", number)
     lot_id = _number("parti", fields.get("lot_id"))
@@ -352,10 +414,15 @@ def _dispatch(conn, fields):
         raise Problem(409, "Antallet overstiger de kasser, der mangler på ordren eller er tilbage i partiet.")
     conn.execute(db.shipments.insert().values(sale_id=number, lot_id=lot_id, quantity=boxes))
     conn.execute(db.lots.update().where(db.lots.c.id == lot_id).values(quantity=db.lots.c.quantity - boxes))
-    return _result("ordre", number, f"{boxes} kasser er udleveret til kunden og trukket fra lageret.")
+    # Lagerkort deles med flere roller. Kunden og ordren hører kun til på salgssiden.
+    _record(conn, role, f'Udleverede {_boxes(boxes)} fra parti {lot["id"]}.',
+            lot["id"], lot["product_id"])
+    _record(conn, role, f'Udleverede {_boxes(boxes)} på ordre {order["id"]}.',
+            order["id"], order["customer_id"])
+    return _result("ordre", number, f"{_boxes(boxes)} er udleveret til kunden og trukket fra lageret.")
 
 
-def _pay(conn, fields):
+def _pay(conn, role, fields):
     number = _number("ordre", fields.get("order_id"))
     order = _one(conn, "ordre", number)
     if order["remaining"]:
@@ -364,11 +431,13 @@ def _pay(conn, fields):
     if _one(conn, "betaling", payment)["paid_at"] is not None:
         return _result("betaling", payment, "Betalingen er allerede registreret.")
     conn.execute(db.payments.update().where(db.payments.c.id == payment).values(paid_at=func.now()))
+    _record(conn, role, f'Betaling B{payment} for ordre {order["id"]} registreret som betalt.',
+            order["payment_id"], order["id"], order["customer_id"])
     return _result("betaling", payment, "Betalingen er registreret.")
 
 
 HANDLERS = {"buy": _buy, "receive": _receive, "place": _place, "customer": _customer,
-            "sell": _sell, "dispatch": _dispatch, "pay": _pay}
+            "sell": _sell, "dispatch": _dispatch, "pay": _pay, "note": _note}
 
 
 ACTION_FIELDS = {
@@ -376,12 +445,13 @@ ACTION_FIELDS = {
     "place": {"lot_id", "location", "status"}, "customer": {"name"},
     "sell": {"customer_id", "product_id", "quantity"},
     "dispatch": {"order_id", "lot_id", "quantity"}, "pay": {"order_id"},
+    "note": {"card_id", "text"},
 }
 
 
 def act(engine, role, action, /, *, request_id=None, **fields):
     _access(role)
-    if action not in HANDLERS or WRITE[action] != role:
+    if action not in HANDLERS or (action != "note" and WRITE[action] != role):
         raise Problem(403, "Din rolle har ikke adgang til denne handling.")
     if fields.keys() != ACTION_FIELDS[action]:
         raise Problem(422, "Brug de viste felter til denne handling.")
@@ -399,6 +469,6 @@ def act(engine, role, action, /, *, request_id=None, **fields):
             if previous["fingerprint"] != fingerprint:
                 raise Problem(409, "Handlingsnummeret er brugt til andre oplysninger. Åbn formularen igen.")
             return previous["result"]
-        result = HANDLERS[action](conn, fields)
+        result = HANDLERS[action](conn, role, fields)
         conn.execute(db.requests.insert().values(request_id=key, fingerprint=fingerprint, result=result))
         return result

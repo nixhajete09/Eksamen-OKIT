@@ -24,9 +24,20 @@ På en frisk demo er 4 kasser fiskefilet tilbage. Følg numrene på dine egne ko
 | Salg · `salg` | Åbn kunden K28475, sælg 6 kasser fiskefilet og udlevér dem fra `FISK-02` på den nye salgsordre. | Den nye O-ordre er udleveret. Der er 14 kasser tilbage i partiet og 18 kasser fiskefilet på hele lageret. Ordren har et link til betalingen. |
 | Økonomi · `oekonomi` | Find samme O-nummer, åbn betalingen og markér den som betalt, når pengene er modtaget. | Betalingen på 1.500 kr. kan genfindes fra både kundeprofilen og ordren. |
 
-En anden prøve er at modtage 18 af de 20. Så viser indkøbsordren, at der mangler 2.
-
 Indkøbsassistenten er en **mock**. Den viser et fast forslag, når der er højst fire kasser fiskefilet og ingen åbne køb af varen. Eksemplet viser, hvad en fremtidig assistent kan hjælpe med. Forslaget bliver til en ordre, når indkøberen vælger at bestille. Efter en genstart fortsætter demoen med de allerede gemte handler.
+
+## Giv en besked videre
+
+På et kunde-, vare-, indkøbs-, parti-, ordre- eller betalingskort kan du vælge **Historik og noter**. Her vises nye handlinger automatisk. En note bliver på det valgte kort og kan læses af alle med adgang til det. Du kan se rollen og tidspunktet på hver opdatering.
+
+Prøv en dellevering i stedet for den fulde levering i trin 2 ovenfor.
+
+1. Modtag 18 af de 20 kasser som **Varemodtager**. Følg linket fra partiet tilbage til indkøbsordren.
+2. Skriv “De sidste to kasser kommer i morgen” under **Historik og noter** og vælg **Gem note**.
+3. Åbn indkøbet som **Indkøber**. Du kan se både modtagelsen og beskeden. Der mangler stadig 2 kasser.
+4. Prøv det samme link som **Økonomi**. Den rolle har ikke adgang til indkøbet.
+
+Du kan også sætte en note på [kunde K28475](http://127.0.0.1:8200/Kunder/K28475#historik) som **Salg**. Brug kun opdigtede oplysninger. Skriv en ny note, hvis en aftale ændrer sig. Historikken viser opdateringer fra det tidspunkt, hvor funktionen blev taget i brug.
 
 ## Find tilbage til et kort
 

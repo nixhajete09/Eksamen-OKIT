@@ -89,3 +89,34 @@ def test_demo_switch_direct_links_swagger_and_form_protection(client, db, monkey
     assert client.post("/api/handlinger/pay", auth=("salg", "for-test-only"),
                        json={"request_id": str(uuid4()), "fields": {"order_id": "O58329"}}).status_code == 403
     assert client.get("/metrics").status_code == 403
+
+
+def test_receiving_can_leave_a_note_for_purchasing_but_finance_cannot_access_it(client, monkeypatch):
+    for role in ("indkoeb", "modtagelse", "oekonomi"):
+        monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
+    purchase = act(client, login(client, "indkoeb"), "buy", product_id="V10001")
+    receipt = login(client, "modtagelse", purchase.url.path)
+    act(client, receipt, "receive", quantity="18", lot="FISK-02")
+    form = Forms(client.get(purchase.url.path).text).values["/arbejde/note"]
+    fields = form | {"text": "De sidste 2 kommer <i morgen>."}
+    assert client.post("/arbejde/note", data=fields | {"csrf": "forkert"}).status_code == 403
+    assert client.post("/arbejde/note", data=fields | {"role": "salg"}).status_code == 422
+    for _ in range(2):
+        saved = client.post("/arbejde/note", data=fields)
+        assert saved.status_code == 200 and saved.url.path == purchase.url.path
+    page = login(client, "indkoeb", purchase.url.path)
+    assert "De sidste 2 kommer &lt;i morgen&gt;." in page.text
+    assert "<i morgen>" not in page.text
+
+    card = "/api/kort/" + form["card_id"]
+    purchasing = ("indkoeb", "for-test-only")
+    data = client.get(card, auth=purchasing).json()
+    assert data["remaining"] == 2
+    assert [entry["kind"] for entry in data["history"]] == ["note", "event", "event"]
+    assert data["history"][0]["role"] == "modtagelse"
+
+    finance = ("oekonomi", "for-test-only")
+    payload = {"request_id": str(uuid4()), "fields": {"card_id": form["card_id"], "text": "Forsøg"}}
+    assert client.get(card, auth=finance).status_code == 403
+    assert client.post("/api/handlinger/note", auth=finance, json=payload).status_code == 403
+    assert client.get(card, auth=purchasing).json()["history"] == data["history"]

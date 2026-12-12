@@ -4,7 +4,10 @@
 {% block title %}{{ item.id }} · {{ item.title }}{% endblock %}
 
 {% block body %}
-  <a href="/{{ kinds[k][0] }}" class="crumb">‹ {{ plural[k] }}</a>
+  <div class="sectionhead crumb">
+    <a href="/{{ kinds[k][0] }}">‹ {{ plural[k] }}</a>
+    <a href="#historik">{{ icon('history') }} Historik og noter</a>
+  </div>
   <div class="recordhead">
     <span class="bigicon">{{ icon(kinds[k][2]) }}</span>
     <div>
@@ -157,4 +160,55 @@
       {{ rows(item.links) }}
     </section>
   {% endif %}
+
+  <section class="panel history" id="historik" aria-labelledby="history-title">
+    <div class="sectionhead">
+      <h2 id="history-title">{{ icon('history') }} Historik</h2>
+      {% if earlier %}
+        <a href="{{ item.path }}#historik">Vis nyeste</a>
+      {% elif note_saved %}
+        <span class="tag" role="status">{{ icon('check') }} Noten er gemt</span>
+      {% endif %}
+    </div>
+    <div class="history-body">
+      <div>
+        {% if item.history %}
+          <ol class="timeline" aria-label="Opdateringer med de nyeste først">
+            {% for entry in item.history %}
+              {% set when = entry.created_at.astimezone(danish_time) %}
+              <li>
+                <div class="entry-head">
+                  {% if entry.kind == 'note' %}
+                    <span class="tag">{{ icon('note') }} Note</span>
+                  {% else %}
+                    <span class="automatic">Automatisk</span>
+                  {% endif %}
+                  <strong>{{ roles[entry.role] }}</strong>
+                  <time datetime="{{ when.isoformat() }}">{{ when.strftime('%d.%m.%Y kl. %H.%M') }}</time>
+                </div>
+                <p>{{ entry.text }}</p>
+              </li>
+            {% endfor %}
+          </ol>
+          {% if item.older %}
+            <a class="next" href="{{ item.path }}?before={{ item.older }}#historik">Vis ældre opdateringer</a>
+          {% endif %}
+        {% else %}
+          <p class="muted">Der er ingen opdateringer her endnu.</p>
+          <p class="muted">Nye handlinger bliver vist automatisk. Tilføj en note, hvis du vil give en besked videre.</p>
+        {% endif %}
+      </div>
+      <form class="stack" action="/arbejde/note" method="post">
+        {{ inputs(csrf) }}
+        <input type="hidden" name="card_id" value="{{ item.id }}">
+        <label>Skriv en note på {{ item.id }}
+          <textarea name="text" rows="3" maxlength="1000" required aria-describedby="note-help"
+                    placeholder="Hvad skal den næste vide?"></textarea>
+        </label>
+        <small id="note-help">Alle med adgang til kortet kan læse noten. Højst 1.000 tegn.</small>
+        <button class="primary">{{ icon('note') }} Gem note</button>
+      </form>
+    </div>
+  </section>
+
 {% endblock %}
