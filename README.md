@@ -91,4 +91,12 @@ Er prøven rød, så åbn det første røde trin under **Actions**. Ret fejlen o
 - Stop den lokale installation med `docker compose --env-file .env.platform stop`. Data ligger i Docker.
 - Kør prøverne efter opsætning med `docker compose --env-file .env.platform run --build --rm tests`. Prøverne bruger deres egen database.
 
+## Hvordan får vi den nye version ud til MB FOOD?
+
+**GitHub tester → GitHub gemmer → vi godkender og installerer → Azure tjekker.**
+
+Når vi fletter i `main`, tester GitHub appen og gemmer den færdige Docker-pakke. En fra gruppen vælger, hvornår vi skifter version på den fælles maskine. Vi kopierer én kommando fra den grønne [CD-kørsel](.github/workflows/udgiv-platformen.yml). Azure tjekker, at pakken er den samme som i prøven, og at appen kan nå databasen.
+
+Hvis den nye app ikke starter korrekt, prøver scriptet at starte den gamle igen. Opdager vi først en fejl bagefter, kan vi selv [gå tilbage med én kommando](ops/azure/README.md#gå-tilbage-til-den-forrige-app). Ordrer og betalinger ligger fortsat på den separate databasemaskine.
+
 [Arkitektur og Azure](ARCHITECTURE.md) · [Kanban](https://github.com/users/nixhajete09/projects/4/views/7) · [GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions) · [Gruppens arbejdsform](AGENTS.md)

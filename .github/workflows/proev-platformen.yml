@@ -8,6 +8,10 @@ on:
   pull_request:
     branches: [dev, main]
   workflow_call:
+    inputs:
+      gem_app:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,3 +57,23 @@ jobs:
       - name: Stop Docker og fjern prøvedata
         if: always() && hashFiles('.env.platform') != ''
         run: docker compose --env-file .env.platform --profile test down --volumes
+
+      # Docker har stadig det testede image, når prøvecontainerne er fjernet.
+      - name: Gem den testede app med versionsnummer
+        if: inputs.gem_app
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$GITHUB_SHA"
+          docker tag "${MBFOOD_WEB_IMAGE:-mbfood-platform-web:local}" "$image"
+          docker image inspect --platform linux/amd64 "$image" --format '{{.Id}}' | tee "$RUNNER_TEMP/image-id"
+          docker save --platform linux/amd64 -o "$RUNNER_TEMP/app.tar" "$image"
+
+      - name: Send appen videre til udgivelse
+        if: inputs.gem_app
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: mbfood-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/app.tar
+            ${{ runner.temp }}/image-id
+          retention-days: 3
+          if-no-files-found: error
