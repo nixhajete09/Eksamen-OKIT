@@ -5,3 +5,7 @@ Gruppen bruger Codex til kode, prøver, vejledning og Kanban. Gruppemedlemmerne 
 ## Den samlede lagerplatform
 
 Vi fandt en ny vej, som passede bedre. Codex byggede de fem roller og det sammenhængende forløb fra indkøb til betaling. I hoveddemoen køber MB FOOD 20 kasser, modtager alle 20 og sælger 6 til kunden. I en separat PostgreSQL-prøve købte indkøb 20 kasser, modtog 18 og solgte 8 fra samme parti. Økonomi registrerede 2.000 kr., og der var 10 kasser tilbage i partiet. Prøverne dækkede også afviste roller, genindsendelse og samtidige køb. [Produktets forløb](https://github.com/nixhajete09/Eksamen-OKIT/issues/30) · [Gruppens afprøvning](https://github.com/nixhajete09/Eksamen-OKIT/issues/32)
+
+## Historik og noter
+
+Codex tilføjede [historik på seks slags kort](https://github.com/nixhajete09/Eksamen-OKIT/issues/35) samt prøver i Docker og GitHub Actions. I en særskilt browserprøve modtog varemodtagelsen 18 af 20 kasser og skrev, at de sidste to kom næste dag. Indkøberen kunne læse noten og se, at der stadig manglede to kasser. Økonomi blev afvist på samme link.

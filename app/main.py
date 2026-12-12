@@ -7,8 +7,9 @@ from pathlib import Path
 from threading import Lock
 from time import monotonic
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
-from fastapi import Body, Depends, FastAPI, Form, HTTPException, Request
+from fastapi import Body, Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -23,6 +24,7 @@ from app.api_inputs import ACTION_EXAMPLES, ActionBody, ActionName
 
 ROOT = Path(__file__).parent
 pages = Jinja2Templates(directory=ROOT / "templates")
+pages.env.globals["danish_time"] = ZoneInfo("Europe/Copenhagen")
 KINDS = {
     "vare": ("Varer", "Vare", "box", "V"),
     "indkoeb": ("Indkoeb", "Indkøbsordre", "truck", "I"),
@@ -195,14 +197,17 @@ def create_app(engine=None):
     def api_search(q: str = "", role: str = Depends(api_role)):
         return backend.search(app.state.db, role, q)
 
-    @app.get("/api/kort/{nummer}", tags=["Kartotek"], summary="Åbn et kort med dets forbindelser")
-    def api_card(nummer: str, role: str = Depends(api_role)):
-        return backend.detail(app.state.db, role, nummer)
+    @app.get("/api/kort/{nummer}", tags=["Kartotek"], summary="Åbn et kort med historik og tilknyttede kort")
+    def api_card(nummer: str, role: str = Depends(api_role),
+                 before: int | None = Query(None, ge=1, le=2147483647,
+                                            description="Brug værdien fra older til at hente de næste 20 opdateringer.")):
+        return backend.detail(app.state.db, role, nummer, before=before)
 
     @app.post("/api/handlinger/{handling}", tags=["Arbejde"], summary="Udfør en handling med din rolle",
               description="Vælg en handling og eksemplet med samme navn. I en frisk demo kan du følge buy, "
                           "receive, place, sell, dispatch og pay. Brug de numre, din platform viser. "
-                          "Skift konto under Authorize til den medarbejder, som udfører næste trin.")
+                          "Skift konto under Authorize til den medarbejder, som udfører næste trin. "
+                          "Med note kan du skrive på et kort, som din rolle har adgang til.")
     def api_act(handling: ActionName, body: ActionBody = Body(openapi_examples=ACTION_EXAMPLES),
                 role: str = Depends(api_role)):
         fields = body.fields.model_dump()
@@ -255,21 +260,25 @@ def create_app(engine=None):
         form = dict(await request.form(max_fields=12))
         verify_form(request, form.pop("csrf", ""))
         result = await run_in_threadpool(backend.act, app.state.db, identity[0], action, **form)
+        if action == "note":
+            return redirect(result["path"] + "?gemt=note#historik")
         return redirect(result["path"] + "?gemt=1")
 
     def kind_for(group):
         return next((k for k, (path, *_) in KINDS.items() if path == group), None)
 
     @app.get("/{group}/{nummer}", include_in_schema=False)
-    def card(request: Request, group: str, nummer: str, gemt: str = ""):
+    def card(request: Request, group: str, nummer: str, gemt: str = "",
+             before: int | None = Query(None, ge=1, le=2147483647)):
         identity = session(request)
         if not identity or identity[0] == "guest":
             return redirect("/login?next=" + next_card(request.url.path))
         kind = kind_for(group)
         if not kind or not nummer.startswith(KINDS[kind][3]):
             raise HTTPException(404, "Adressen findes ikke.")
-        item = backend.detail(app.state.db, identity[0], nummer)
+        item = backend.detail(app.state.db, identity[0], nummer, before=before)
         return page(request, "detail.html", item=item, active=kind, saved=gemt == "1",
+                    note_saved=gemt == "note", earlier=before is not None,
                     data=backend.dashboard(app.state.db, identity[0]))
 
     @app.get("/{group}", include_in_schema=False)

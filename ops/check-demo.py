@@ -98,6 +98,12 @@ def main():
     denied(lambda: act("lager", "buy", product_id="V10001"), 403)
     order = act("indkoeb", "buy", product_id="V10001")
     batch = act("modtagelse", "receive", purchase_id=order, quantity=20, lot="PRØVE-FISK")
+    note = "Alle 20 kasser er talt ved rampen."
+    act("modtagelse", "note", card_id=order, text=note)
+    history = api("indkoeb", "/api/kort/" + order)["history"]
+    assert history[0]["text"] == note and history[0]["role"] == "modtagelse"
+    assert history[1]["kind"] == "event"
+    denied(lambda: api("oekonomi", "/api/kort/" + order), 403)
     act("lager", "place", lot_id=batch, location="Køl C1", status="Klar til salg")
     sale = act("salg", "sell", customer_id="K28475", product_id="V10001", quantity=6)
     act("salg", "dispatch", order_id=sale, lot_id=batch, quantity=6)

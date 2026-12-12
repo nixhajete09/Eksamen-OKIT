@@ -22,7 +22,7 @@ jobs:
         run: ./ops/start.sh
       - name: Afprøv roller, lagerregnskab og genindsendelse
         run: docker compose --env-file .env.platform run --build --rm tests
-      - name: Følg en bestilling til kundens betaling og find lageret i Grafana
+      - name: Læs noten fra modtagelsen, følg betalingen og find lageret i Grafana
         run: python3 ops/check-demo.py
       - name: Luk prøven og fjern runnerens prøvedata
         if: always() && hashFiles('.env.platform') != ''

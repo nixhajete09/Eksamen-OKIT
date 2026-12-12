@@ -21,6 +21,7 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     assert backend.detail(db, "salg", "V10001")["available"] == 4
     apply(db, "lager", "place", lot_id=a, location="Køl C1", status="Klar til salg")
     sale = apply(db, "salg", "sell", customer_id="K28475", product_id="V10001", quantity=8)["id"]
+    assert backend.detail(db, "salg", sale)["history"][0]["role"] == "salg"
     assert backend.detail(db, "salg", "V10001")["available"] == 14
     assert backend.detail(db, "lager", "V10001")["stock"] == 22
     with pytest.raises(backend.Problem, match="hele ordren"):
@@ -36,6 +37,13 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     assert payment["path"].startswith("/Betalinger/B")
     paid = backend.detail(db, "oekonomi", payment["id"])
     assert (paid["amount_ore"], paid["status"]) == (200000, "Betalt")
+    assert paid["history"][0]["role"] == "oekonomi"
+    apply(db, "oekonomi", "pay", order_id=sale)
+    assert backend.detail(db, "oekonomi", payment["id"])["history"] == paid["history"]
+    # Kun de to faktiske udleveringer og placeringen følger modtagelsen på partiet.
+    events = backend.detail(db, "lager", a)["history"]
+    assert [event["role"] for event in events] == ["salg", "salg", "lager", "modtagelse"]
+    assert all(sale not in event["text"] and "K28475" not in event["text"] for event in events)
     assert sale in {s["id"] for s in backend.detail(db, "salg", "K28475")["links"]}
     assert {s["id"] for s in backend.detail(db, "salg", sale)["links"]} >= {a, payment["id"], "K28475"}
     assert order in {s["id"] for s in backend.detail(db, "lager", a)["links"]}
@@ -47,6 +55,7 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
 def test_new_customer_direct_addresses_and_visible_search_results(db):
     new = apply(db, "salg", "customer", name="  Testkøkkenet  ")
     assert new["id"] == "K28476" and new["path"] == "/Kunder/K28476"
+    assert backend.detail(db, "salg", new["id"])["history"][0]["kind"] == "event"
     assert backend.search(db, "salg", "testkøkk")[0]["title"] == "Testkøkkenet"
     assert backend.search(db, "salg", "/Kunder/K28475")[0]["id"] == "K28475"
     assert {item["id"] for item in backend.detail(db, "salg", "K28475")["links"]} == {"O58329"}
@@ -99,6 +108,10 @@ def test_receipt_replay_and_new_dellevering_of_same_supplier_lot(db):
         backend.act(db, "modtagelse", "receive", request_id=key, **(fields | {"quantity": 2}))
     with pytest.raises(backend.Problem, match="kun 2"):
         apply(db, "modtagelse", "receive", **(fields | {"quantity": 3}))
+    events = backend.detail(db, "indkoeb", buy)["history"]
+    assert [event["role"] for event in events] == ["modtagelse", "indkoeb"]
+    assert all(event["kind"] == "event" for event in events)
+    assert backend.detail(db, "lager", "V10001")["history"][0]["role"] == "modtagelse"
     apply(db, "lager", "place", lot_id=first["id"], location="Køl A3", status="Til kontrol")
     second = apply(db, "modtagelse", "receive", **(fields | {"quantity": 2}))
     assert second["id"] != first["id"]
@@ -122,18 +135,59 @@ def test_session_and_csrf_are_bound_to_the_login(monkeypatch):
     assert security.read_session(first) is None
 
 
-def test_swagger_describes_and_accepts_all_seven_examples(client, monkeypatch):
+def test_notes_stay_on_each_card_after_restart(db):
+    cards = {"I40001": "indkoeb", "V10001": "modtagelse", "P50001": "lager",
+             "K28475": "salg", "O58329": "salg", "B60001": "oekonomi"}
+    before = backend.metrics(db)
+    for card, role in cards.items():
+        apply(db, role, "note", card_id=card, text=f"  Besked om {card}\nFølg op i morgen.  ")
+    backend.initialize(db)
+    for card, role in cards.items():
+        history = backend.detail(db, role, card)["history"]
+        note, = [entry for entry in history if entry["kind"] == "note"]
+        assert note["text"] == f"Besked om {card}\nFølg op i morgen."
+        assert note["role"] == role and note["created_at"].utcoffset() is not None
+    assert backend.metrics(db) == before
+
+
+def test_note_requires_a_real_card_and_valid_text(db):
+    apply(db, "salg", "note", card_id="K28475", text="a" * 1000)
+    for card, message, status in [
+        ("K28475", "  \n ", 422), ("K28475", "a" * 1001, 422),
+        ("K28475", "før\x00efter", 422), ("K99999", "Ukendt kunde", 404),
+    ]:
+        with pytest.raises(backend.Problem) as rejected:
+            apply(db, "salg", "note", card_id=card, text=message)
+        assert rejected.value.status == status
+    notes = backend.detail(db, "oekonomi", "K28475")["history"]
+    assert [entry["text"] for entry in notes if entry["kind"] == "note"] == ["a" * 1000]
+
+
+def test_older_notes_are_reachable_even_if_another_role_writes_between_pages(db):
+    for number in range(21):
+        apply(db, "salg", "note", card_id="K28475", text=f"Besked {number}")
+    first = backend.detail(db, "oekonomi", "K28475")
+    assert len(first["history"]) == 20
+    assert first["history"][0]["text"] == "Besked 20"
+    apply(db, "oekonomi", "note", card_id="K28475", text="Ny besked")
+    last = backend.detail(db, "oekonomi", "K28475", before=first["older"])
+    assert [entry["text"] for entry in last["history"]] == ["Besked 0"]
+    assert last["older"] is None
+
+
+def test_swagger_describes_and_accepts_all_examples(client, monkeypatch):
     from app.api_inputs import ACTION_EXAMPLES
 
     schema = client.get("/openapi.json").json()
     endpoint = schema["paths"]["/api/handlinger/{handling}"]["post"]
     assert endpoint["security"] == [{"HTTPBasic": []}]
-    assert set(endpoint["parameters"][0]["schema"]["enum"]) == set(backend.WRITE)
+    assert set(endpoint["parameters"][0]["schema"]["enum"]) == set(ACTION_EXAMPLES)
+    assert set(ACTION_EXAMPLES) == set(backend.WRITE) | {"note"}
     body = endpoint["requestBody"]["content"]["application/json"]
     assert body["examples"] == ACTION_EXAMPLES
     assert schema["components"]["schemas"]["ActionBody"]["properties"]["request_id"]["format"] == "uuid"
     for action, example in ACTION_EXAMPLES.items():
-        role = backend.WRITE[action]
+        role = "salg" if action == "note" else backend.WRITE[action]
         password = uuid4().hex
         monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), password)
         response = client.post("/api/handlinger/" + action, auth=(role, password), json=example["value"])
