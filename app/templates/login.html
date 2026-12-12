@@ -23,8 +23,14 @@
     <section class="loginpanel">
       <p class="eyebrow">Medarbejderlogin</p>
       <h2>{{ 'Vælg din rolle' if demo else 'Log ind' }}</h2>
-      <p class="muted">{{ 'Start som indkøber for at følge en ny handel. Du kan skifte rolle undervejs.'
-                          if demo else 'Vælg din medarbejderkonto og indtast dens adgangskode.' }}</p>
+      {% if next_path == '/Demo' %}
+        <p class="muted">Du er på vej til rolledemoen. Vælg den rolle, du vil prøve i 1–2 minutter.</p>
+      {% elif demo %}
+        <p class="muted">Start som indkøber for at følge hele handlen, eller prøv én rolle ad gangen.
+          Vælg <strong>Start demo</strong> efter login.</p>
+      {% else %}
+        <p class="muted">Vælg din medarbejderkonto og indtast dens adgangskode.</p>
+      {% endif %}
       {% if error %}
         <p class="notice" role="alert">{{ error }}</p>
       {% endif %}

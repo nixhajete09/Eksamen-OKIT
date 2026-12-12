@@ -1,5 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <defs>
+    <symbol id="play" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M10 8l6 4-6 4z"/>
+    </symbol>
     <symbol id="history" viewBox="0 0 24 24">
       <path d="M3 4v5h5M3 9a9 9 0 1 1 1 8M12 7v5l3 2"/>
     </symbol>

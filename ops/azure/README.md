@@ -45,6 +45,8 @@ Host mbfood-db
   StrictHostKeyChecking yes
 ```
 
+Ved den første opdatering til rolledemoen køres databaseinstallationen før appinstallationen. Den giver MB FOODs appkonto lov til at bruge midlertidige tabeller i sin egen database. Eksisterende handler bevares.
+
 En helt ny database skal bruge adgangsfiler, som passer sammen på de to maskiner. `./ops/azure/settings.sh DB_PRIVAT_IP` opretter dette sæt lokalt. Ved normal opdatering bruges de eksisterende filer.
 
 ```sh

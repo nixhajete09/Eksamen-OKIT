@@ -13,3 +13,7 @@ Codex tilføjede [historik på seks slags kort](https://github.com/nixhajete09/E
 ## Indkøb før en travl måned
 
 Codex lavede de simulerede salgstal, [sæsonprognosen](https://github.com/nixhajete09/Eksamen-OKIT/issues/37), indkøbssiden og prøverne. I en særskilt demo bestilte indkøberen 44 kasser svinekam. Da 40 var modtaget og 4 på vej, foreslog appen at købe yderligere 36 til et forventet salg på 80. Modellen blev også prøvet med et år holdt ude af træningen og med en salgstop flyttet til en anden måned.
+
+## Prøv en medarbejders opgave
+
+Codex byggede [øvelser til alle fem roller](https://github.com/nixhajete09/Eksamen-OKIT/issues/39) og fulgte fiskefileten i browseren fra indkøb til betaling. Browserprøven viste, at appkontoen manglede adgang til midlertidige tabeller. Det er rettet og indgår i GitHubs prøve. Docker-prøverne sammenligner de fælles data efter hvert trin og gentager øvelsen for alle fem roller.

@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+{% from 'ui.html' import inputs, icon %}
+{% block title %}Rolledemo · {{ roles[role] }}{% endblock %}
+{% block styles %}<link href="/static/demo.css" rel="stylesheet">{% endblock %}
+{% block body %}
+  {% set titles = {
+    'indkoeb': ['Sammenlign salget', 'Vurdér indkøbet', 'Bestilt hos Nordhavn Fisk'],
+    'modtagelse': ['Tjek indkøbet', 'Tæl kasserne', 'Leveringen er på lager'],
+    'lager': ['Find det nye parti', 'Vælg plads og status', 'Partiet er klar til salg'],
+    'salg': ['Opret kundens ordre', 'Udlevér kasserne', 'Kunden har fået varerne'],
+    'oekonomi': ['Kontrollér ordren', 'Afstem beløbet', 'Handlen er afsluttet']
+  }[role] %}
+  <div class="sectionhead crumb">
+    <strong>{{ icon(role_info[role][0]) }} {{ roles[role] }} · Rolle {{ position }} af 5</strong>
+    <span class="tag">Øvedata · 1–2 min</span>
+  </div>
+  <ol class="demo-steps" aria-label="Din opgave">
+    {% for title in [titles[0], titles[1], 'Resultat'] %}
+      <li {% if loop.index0 == step %}aria-current="step"{% endif %}>
+        <b>{{ icon('check') if loop.index0 < step else loop.index }}</b>{{ title }}
+      </li>
+    {% endfor %}
+  </ol>
+  <p class="eyebrow">{{ 'Opgave løst' if step == 2 else 'Trin ' ~ (step + 1) ~ ' af 3' }} · Fiskefilet · December 2026</p>
+  <h1>{{ titles[step] }}</h1>
+  <p class="demo-task">
+    {% if role == 'indkoeb' %}
+      {% if step == 0 %}
+        Det er snart jul. Se, hvordan salget af svinekam og stegeflæsk ventes at stige.
+        Hvor mange kasser <strong>fiskefilet</strong> regner vi med at sælge i december?
+      {% elif step == 1 %}
+        Vi forventer at sælge 24 kasser fiskefilet. Vi har 4 ledige og ingen på vej.
+        Tjek regnestykket, før du godkender købet hos Nordhavn Fisk.
+      {% else %}
+        Varemodtageren kan nu se indkøb <strong>{{ item.id }}</strong>.
+        Vi har stadig fire kasser på lager. De nye er på vej.
+      {% endif %}
+    {% elif role == 'modtagelse' %}
+      {% if step == 0 %}
+        Nordhavn Fisk er ankommet med fiskefilet. Sammenlign indkøbet med følgesedlen,
+        så du ved, hvad du skal tælle ved rampen.
+      {% elif step == 1 %}
+        Du har talt <strong>20 kasser</strong>. Skriv mærket <strong>FISK-02</strong> fra kasserne,
+        og gem det antal, der er kommet.
+      {% else %}
+        De 20 kasser har fået nummer <strong>{{ item.id }}</strong>. De fire fra før giver i alt 24 på lager.
+        Lageransvarlig kan nu finde de nye kasser i varemodtagelsen.
+      {% endif %}
+    {% elif role == 'lager' %}
+      {% if step == 0 %}
+        Varemodtageren har talt 20 kasser fiskefilet. Tjek, at mærket <strong>FISK-02</strong> på kasserne
+        passer til partiet, og se, hvor de står.
+      {% elif step == 1 %}
+        Partiet er kontrolleret. Flyt det til <strong>Køl A3</strong> og vælg <strong>Klar til salg</strong>,
+        så sælgeren kan love kasserne til en kunde.
+      {% else %}
+        Salg kan nu se, at de 20 kasser står på <strong>{{ item.location }}</strong> og må sælges.
+        Flytningen har ikke ændret antallet på lageret.
+      {% endif %}
+    {% elif role == 'salg' %}
+      {% if step == 0 %}
+        Havnekøkkenet vil købe <strong>6 kasser fiskefilet</strong>. Vælg varen på kundens kort
+        og opret ordren. Kasserne skal først udleveres bagefter.
+      {% elif step == 1 %}
+        Seks kasser er reserveret på <strong>{{ item.id }}</strong>. Kunden er kommet.
+        Vælg <strong>FISK-02</strong> på Køl A3 og udlevér <strong>alle 6</strong>.
+      {% else %}
+        Kunden har fået seks kasser. Der er 14 tilbage i FISK-02 og fire i det andet parti.
+        Økonomi kan følge betalingen fra ordre <strong>{{ item.id }}</strong>.
+      {% endif %}
+    {% else %}
+      {% if step == 0 %}
+        Du har modtaget en indbetaling fra Havnekøkkenet. Tjek på salgsordren,
+        at alle seks kasser fiskefilet er udleveret, og find ordrebeløbet.
+      {% elif step == 1 %}
+        Der er gået <strong>1.500 kr.</strong> ind fra Havnekøkkenet med teksten <strong>O58330</strong>.
+        Sammenlign ordrenummer og beløb med betalingen, før du markerer den som betalt.
+      {% else %}
+        Betaling <strong>{{ item.id }}</strong> hører til ordre <strong>{{ item.order_id }}</strong>.
+        På kundens profil kan du følge ordren og se, at betalingen er registreret.
+      {% endif %}
+    {% endif %}
+  </p>
+  {% if error %}
+    <p class="notice" role="alert">{{ {
+      'receive': 'I denne levering er der 20 kasser med mærket FISK-02. Tjek mærket og antallet.',
+      'place': 'Skriv Køl A3 i feltet Lagerplads og vælg Klar til salg.',
+      'sell': 'Kunden har bedt om seks kasser fiskefilet. Tjek varen og skriv 6 i feltet Antal kasser.',
+      'dispatch': 'Vælg partiet FISK-02 på Køl A3 og udlevér alle 6 kasser.'
+    }.get(action, 'Tjek oplysningerne i øvelsen og prøv igen.') }}</p>
+  {% endif %}
+
+  <div class="split demo-work">
+    <section class="panel">
+      {% if action == 'forslag' %}
+        <h2>{{ icon('spark') }} AI-indkøbsassistent</h2>
+        <p class="muted">Skøn i kasser ud fra ti års simuleret salg.</p>
+        <table>
+          <thead><tr><th>Vare</th><th>Nov.</th><th>Dec.</th></tr></thead>
+          <tbody>
+            {% for p in data.plan['items'] %}
+              <tr class="{{ 'fish' if p.product_id == 'V10001' }}">
+                <td>{{ p.product }}</td><td>{{ p.previous }}</td><td>{{ p.target }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        {% set k = item.kind %}
+        <p class="eyebrow">{{ kinds[k][1] }} · {{ item.id }}</p>
+        <div class="sectionhead">
+          <h2>{{ item.title }}</h2>
+          {% if k != 'kunde' %}<span class="tag">{{ item.status }}</span>{% endif %}
+        </div>
+        <dl class="facts">
+          {% if k == 'kunde' %}
+            <div><dt>Vare</dt><dd>Fiskefilet</dd></div>
+            <div><dt>Ledige kasser</dt><dd>{{ (data.lists.vare|selectattr('id','eq','V10001')|first).available }}</dd></div>
+            <div><dt>Pris pr. kasse</dt><dd>250 kr.</dd></div>
+          {% else %}
+            {% for key, value in item.fields %}
+              {% if key not in ('Status', 'Betalingsstatus') %}
+                <div><dt>{{ key }}</dt><dd>{{ value }}</dd></div>
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+        </dl>
+        {% if step == 2 and item.history %}
+          <p class="demo-history">{{ icon('history') }} {{ item.history[0].text }}</p>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    {% if step == 2 %}
+      <section class="panel demo-done">
+        <h2>{{ icon('check') }} {{ 'Giv videre til ' ~ roles[next_role] if next_role else 'Fra indkøb til betaling' }}</h2>
+        <p>{{ {
+          'indkoeb': 'Ved rampen skal medarbejderen sammenligne leveringen med det bestilte antal.',
+          'modtagelse': 'Nu skal partiet have en plads i kølerummet og godkendes til salg.',
+          'lager': 'Havnekøkkenet vil købe seks kasser. Sælgeren skal reservere dem og vælge det rigtige parti.',
+          'salg': 'Der er nu 18 kasser på lager. Økonomi skal afstemme de 1.500 kr. med ordren.',
+          'oekonomi': 'MB FOOD har købt 20 kasser, modtaget dem, sat dem på plads, udleveret seks og registreret kundens betaling.'
+        }[role] }}</p>
+        {% if next_role and quick_login %}
+          <form method="post" action="/login">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="role" value="{{ next_role }}">
+            <input type="hidden" name="demo" value="1">
+            <input type="hidden" name="next_path" value="/Demo">
+            <button class="primary">Fortsæt som {{ roles[next_role] }} {{ icon('arrow') }}</button>
+          </form>
+        {% elif next_role %}
+          <a class="primary" href="/login?next=/Demo">Log ind som {{ roles[next_role] }} {{ icon('arrow') }}</a>
+        {% else %}
+          <a class="primary" href="/">Til mit overblik {{ icon('arrow') }}</a>
+        {% endif %}
+        <a href="/Demo" class="next">Prøv rollen igen</a>
+      </section>
+    {% elif action in ['forslag', 'levering', 'placering', 'betaling', 'buy'] %}
+      <section class="panel action">
+        {% if action == 'forslag' %}
+          <h2>Hvorfor ændrer salget sig?</h2>
+          <p>Modellen lærer både af udviklingen fra år til år og af sæsonen.
+            I alle ti demoår blev der solgt mere svinekam og stegeflæsk i december end i november.</p>
+          <p>Vi følger fiskefileten gennem alle fem roller.</p>
+        {% elif action == 'buy' %}
+          {% set fish = data.plan['items']|selectattr('product_id','eq','V10001')|first %}
+          <h2>Indkøbsforslag</h2>
+          <p class="demo-sum">{{ fish.target }} − {{ fish.stock }} = {{ fish.quantity }} kasser</p>
+          <p>Assistenten foreslår et antal. Du afgør, om vi skal bestille.</p>
+        {% elif action == 'levering' %}
+          <h2>Følgeseddel fra Nordhavn Fisk</h2>
+          <p>Indkøb I40002 · Fiskefilet<br>20 kasser med mærket FISK-02</p>
+          <p>De fire kasser, der allerede er på lager, hører til en tidligere levering.</p>
+        {% elif action == 'placering' %}
+          <h2>Fra rampen til kølerummet</h2>
+          <p>På pladsen Køl A3 er der plads til alle 20 kasser.
+            Hvis du er i tvivl om varerne, kan du sætte partiet til kontrol.</p>
+        {% else %}
+          <h2>Fra ordre til betaling</h2>
+          <p>Seks kasser til 250 kr. stykket giver et samlet beløb på 1.500 kr.
+            Betaling {{ item.payment_id }} hører til denne ordre.</p>
+        {% endif %}
+        <form action="/Demo/{{ action }}" method="post">
+          {{ inputs(csrf) }}
+          {% if action == 'buy' %}
+            <input type="hidden" name="product_id" value="{{ fish.product_id }}">
+            <input type="hidden" name="month" value="{{ data.plan.month }}">
+            <input type="hidden" name="quantity" value="{{ fish.quantity }}">
+          {% endif %}
+          <button class="primary">{{ {
+            'forslag': 'Se forslag til fiskefilet', 'levering': 'Tjek leveringen',
+            'placering': 'Placér FISK-02', 'betaling': 'Åbn betalingen', 'buy': 'Bestil 20 kasser'
+          }[action] }} {{ icon('arrow') }}</button>
+        </form>
+      </section>
+    {% else %}
+      {% set action_path = '/Demo' %}
+      {% include 'actions.html' %}
+    {% endif %}
+  </div>
+  <div class="demo-foot">
+    <details>
+      <summary>Hvad kan jeg fortælle undervejs?</summary>
+      <p>{{ {
+        'indkoeb': 'Jeg kan planlægge før julesalget. Prognosen viser, hvad vi forventer at sælge. Forslaget viser, hvad vi mangler, når lager og åbne ordrer er talt med.',
+        'modtagelse': 'Jeg tæller selv kasserne. Kommer der kun 18 af 20, registrerer jeg 18. Så er der 22 på lager med de fire fra før, og indkøberen kan se, at to mangler.',
+        'lager': 'Jeg kan flytte et parti og ændre status. Hvis kasserne skal undersøges, bliver de stående på lageret, men Salg kan ikke love dem væk.',
+        'salg': 'Når jeg opretter ordren, har vi stadig 24 kasser på lager og 18 ledige. Når kunden får sine seks kasser, har vi 18 tilbage på lageret.',
+        'oekonomi': 'Jeg kan gå fra kunden til ordren og betalingen. Først når alt er udleveret, og jeg har set beløbet gå ind, markerer jeg betalingen som betalt.'
+      }[role] }}</p>
+    </details>
+    <small>Øvelsen bruger egne prøvedata. Ingen ændringer gemmes på det fælles lager.</small>
+  </div>
+{% endblock %}

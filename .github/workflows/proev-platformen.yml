@@ -20,8 +20,15 @@ jobs:
           persist-credentials: false
       - name: Start en ny lokal platform og dens driftsoversigt
         run: ./ops/start.sh
-      - name: Afprøv sæsonprognosen, roller og lagerregnskab
+      - name: Afprøv sæsonprognosen, de fem rolledemoer og lagerregnskabet
         run: docker compose --env-file .env.platform run --build --rm tests
+      - name: Tjek at appens egen konto kan køre øvelsen med særskilte prøvedata
+        run: |
+          docker compose --env-file .env.platform exec -T web python -c '
+          from sqlalchemy import create_engine
+          from app import demo, main
+          result = demo.exercise(create_engine(main.database_url()), "oekonomi")
+          assert result["item"]["shipped"] == 6'
       - name: Læs noten fra modtagelsen, følg betalingen og find lageret i Grafana
         run: python3 ops/check-demo.py
       - name: Luk prøven og fjern runnerens prøvedata

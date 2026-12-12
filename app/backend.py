@@ -2,9 +2,10 @@
 import hashlib
 import json
 import re
+from contextlib import nullcontext
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import Connection, func, select, text
 
 from . import models as db, purchasing
 from .models import initialize
@@ -176,9 +177,16 @@ def _visible(role, row):
     return row
 
 
+def _read(source):
+    """Øvelsen har allerede en åben forbindelse til sine egne tabeller."""
+    if isinstance(source, Connection):
+        return nullcontext(source)
+    return source.connect().execution_options(isolation_level="REPEATABLE READ")
+
+
 def dashboard(engine, role, month=None):
     kinds = _access(role)
-    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
+    with _read(engine) as conn:
         lists = {kind: [_visible(role, row) for row in _rows(conn, kind, limit=100)] for kind in kinds}
         counts = {kind: conn.scalar(text("SELECT count(*) FROM (" + QUERIES[kind] + ") a")) for kind in kinds}
         plan = _purchase_plan(conn, role, month) if role == "indkoeb" and month is not None else None
@@ -244,7 +252,7 @@ def _history(conn, card_id, before):
 def detail(engine, role, id, *, before=None):
     kind, number = _card_key(role, id)
     kinds = READ[role]
-    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
+    with _read(engine) as conn:
         row = _visible(role, _one(conn, kind, number))
         row["history"], row["older"] = _history(conn, row["id"], before)
         links = []

@@ -2,16 +2,35 @@
 {% from 'ui.html' import rows, inputs, icon %}
 {% block title %}Mit overblik{% endblock %}
 {% block styles %}
+  <link href="/static/demo.css" rel="stylesheet">
   {% if role == 'indkoeb' %}<link href="/static/purchasing.css" rel="stylesheet">{% endif %}
 {% endblock %}
 
 {% block body %}
+  <p class="eyebrow">Arbejdsplads · {{ roles[role] }}</p>
+  <h1>{{ {
+    'indkoeb': 'Indkøb til ' ~ months[plan_month - 1] if plan_month else 'Indkøb',
+    'modtagelse': 'Tag imod varer',
+    'lager': 'Placér varer på lageret',
+    'salg': 'Fra kundeordre til udlevering',
+    'oekonomi': 'Følg kundernes betalinger'
+  }[role] }}</h1>
+  <section class="demo-intro">
+    <div>
+      <p class="eyebrow">{{ icon(role_info[role][0]) }} Prøv din rolle · 1–2 min</p>
+      <strong>{{ {
+        'indkoeb': 'Brug salgsprognosen til at afgøre, hvor meget fiskefilet vi skal købe til december.',
+        'modtagelse': 'Tjek de 20 kasser fra Nordhavn Fisk og registrér partimærket.',
+        'lager': 'Find plads til FISK-02 i kølerummet og gør partiet klar til salg.',
+        'salg': 'Reservér seks kasser til Havnekøkkenet og udlevér dem fra det rigtige parti.',
+        'oekonomi': 'Tjek at kunden har fået sine varer, og registrér de 1.500 kr., der er gået ind.'
+      }[role] }}</strong>
+      <small>Vælg Start demo for at øve dig uden at ændre det fælles lager.</small>
+    </div>
+    <a class="primary" href="/Demo">{{ icon('play') }} Start demo</a>
+  </section>
   {% if role == 'indkoeb' %}
     {% include 'purchasing.html' %}
-  {% else %}
-    <p class="eyebrow">Arbejdsplads · {{ roles[role] }}</p>
-    <h1>Mit overblik</h1>
-    <p class="muted">{{ role_info[role][1] }}</p>
   {% endif %}
 
   <div class="stats">

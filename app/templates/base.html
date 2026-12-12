@@ -11,7 +11,13 @@
 </head>
 <body>
   <a class="skip" href="#main">Spring til indhold</a>
-  {% if role in roles and not login_screen %}
+  {% if exercise %}
+    <header class="demo-header">
+      {{ brand() }}
+      <a href="/login?next=/Demo">{{ icon('user') }} Skift rolle</a>
+      <a href="/">Afslut demo {{ icon('out') }}</a>
+    </header>
+  {% elif role in roles and not login_screen %}
     <div class="shell">
       <aside>
         <a class="brandlink" href="/">{{ brand() }}</a>
@@ -19,6 +25,7 @@
         <nav aria-label="Hovedmenu">
           <a href="/{% if plan_month and role == 'indkoeb' %}?maaned={{ plan_month }}{% endif %}"
              class="{{ 'on' if active == 'start' }}">{{ icon('home') }}Overblik</a>
+          <a href="/Demo">{{ icon('play') }}Rolledemo</a>
           {% for k in access[role] %}
             <a href="/{{ kinds[k][0] }}" class="{{ 'on' if active == k }}">{{ icon(kinds[k][2]) }}{{ plural[k] }}</a>
           {% endfor %}
@@ -48,7 +55,7 @@
     {% block body %}{% endblock %}
   </main>
 
-  {% if role in roles and not login_screen %}
+  {% if role in roles and not login_screen and not exercise %}
       </div>
     </div>
   {% endif %}
