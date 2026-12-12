@@ -7,9 +7,12 @@ from uuid import UUID
 
 from sqlalchemy import Connection, func, select, text
 
-from . import models as db, purchasing
-from .models import initialize
+from . import models as db
+from . import purchasing
 from .security import ROLES
+
+# Appen og prøverne starter databasen med backend.initialize.
+initialize = db.initialize
 
 KINDS = {
     "vare": ("V", "Varer"), "indkoeb": ("I", "Indkoeb"), "parti": ("P", "Partier"),

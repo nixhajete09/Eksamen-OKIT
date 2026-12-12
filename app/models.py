@@ -1,7 +1,20 @@
 """Tabeller og opdigtede startdata til den samlede platform."""
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Column, DateTime, ForeignKey, Identity, Index, Integer,
-    JSON, MetaData, String, Table, func, select, text,
+    JSON,
+    BigInteger,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    func,
+    select,
+    text,
 )
 from sqlalchemy.dialects.postgresql import insert
 

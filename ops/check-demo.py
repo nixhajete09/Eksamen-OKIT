@@ -66,7 +66,7 @@ def check_monitor(expected_stock):
     queries = []
     for uid, (title, other_dashboard, expected) in dashboards.items():
         path = "/api/dashboards/uid/" + uid
-        denied(lambda: request(grafana + path), 401)
+        denied(lambda path=path: request(grafana + path), 401)
         dashboard = grafana_api(path)["dashboard"]
         assert dashboard["title"] == title and len(dashboard["panels"]) == len(expected)
         assert any(link["url"] == other_dashboard for link in dashboard["links"])
