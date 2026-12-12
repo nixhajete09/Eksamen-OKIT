@@ -5,6 +5,9 @@ services:
     build:
       context: .
       target: web
+      labels:
+        org.opencontainers.image.source: https://github.com/nixhajete09/Eksamen-OKIT
+        org.opencontainers.image.revision: ${GITHUB_SHA:-local}
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     ports: ["127.0.0.1:${MBFOOD_PORT:-8200}:8000"]

@@ -1,43 +1,58 @@
-#!/bin/sh
-# Installér kun MB FOOD. Første argument er en af de to SSH-værter.
-set -eu
+#!/usr/bin/env bash
+# Kør på gruppens computer. GitHub viser den færdige app-kommando.
+set -euo pipefail
 cd "$(dirname "$0")/../.."
-server=${1:?Brug app eller database}
 secrets=.platform-secrets/azure
-ssh_settings=${MBFOOD_SSH_CONFIG:-$secrets/ssh_config}
-case "$server" in
+host=mbfood-app
+remote() {
+    ssh -F "${MBFOOD_SSH_CONFIG:-$secrets/ssh_config}" -o BatchMode=yes -o StrictHostKeyChecking=yes "$host" "$@"
+}
+
+case "${1:-}" in
+    app)
+        revision=${2:-}
+        id=${3:-}
+        if [[ ! $revision =~ ^[0-9a-f]{40}$ || ! $id =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Kopiér hele kommandoen fra den grønne CD-kørsel i GitHub." >&2
+            exit 2
+        fi
+        git cat-file -e "$revision^{commit}" || { echo "Hent versionen med git fetch origin." >&2; exit 1; }
+        files=(compose.app.yaml ops/monitoring)
+        ;;
+    rollback)
+        remote 'bash -s -- rollback' < ops/azure/skift.sh
+        exit
+        ;;
     database)
         host=mbfood-db
-        files="compose.db.yaml ops/database ops/azure/compose.private-db.yaml"
+        revision=$(git rev-parse HEAD)
+        files=(compose.db.yaml ops/database ops/azure/compose.private-db.yaml)
         ;;
-    app)
-        host=mbfood-app
-        files="app Dockerfile requirements.txt requirements-test.txt .dockerignore compose.app.yaml ops/monitoring"
-        ;;
-    *) printf 'Vælg app eller database.\n' >&2; exit 2 ;;
+    *) echo "Vælg app, rollback eller database." >&2; exit 2 ;;
 esac
-test -s "$secrets/$server.env"
-remote() { ssh -F "$ssh_settings" -o BatchMode=yes "$host" "$@"; }
-# Byg en separat kopi, så den aktive version er tilgængelig under overførslen.
-release=$(remote 'umask 077; mkdir -p "$HOME/mbfood-platform/releases" "$HOME/mbfood-platform/private"; mktemp -d "$HOME/mbfood-platform/releases/version.XXXXXXXX"')
-case "$release" in /home/*/mbfood-platform/releases/version.*) ;; *) exit 2 ;; esac
-bundle=$(mktemp)
-trap 'rm -f "$bundle"' EXIT HUP INT TERM
-# De faste filnavne ovenfor er hele leverancen. Lokale koder sendes separat.
-COPYFILE_DISABLE=1 tar --format ustar --exclude=__pycache__ --exclude=.DS_Store -cf "$bundle" $files
-remote "tar -xf - -C '$release'" < "$bundle"
-revision=$(git rev-parse --verify HEAD)
-if ! git diff --quiet HEAD -- $files || [ -n "$(git ls-files --others --exclude-standard -- $files)" ]; then
-    revision="$revision med lokale ændringer"
+
+# Hver maskine beholder sine egne koder. Kun første installation kræver en lokal adgangsfil.
+release=$(remote 'umask 077; cd "$HOME" && mkdir -p mbfood-platform/{releases,private} && mktemp -d "$HOME/mbfood-platform/releases/version.XXXXXXXX"')
+[[ $release =~ ^/home/[a-zA-Z0-9._-]+/mbfood-platform/releases/version\.[a-zA-Z0-9]+$ ]]
+if ! remote 'test -s mbfood-platform/private/settings.env'; then
+    test -s "$secrets/$1.env"
+    remote 'umask 077; cd mbfood-platform/private && file=$(mktemp) && cat > "$file" && mv -n "$file" settings.env' < "$secrets/$1.env"
 fi
-checksum=$(openssl dgst -sha256 -r "$bundle" | cut -d ' ' -f 1)
-printf 'Git: %s\nLeverancens SHA-256: %s\n' "$revision" "$checksum" | remote "cat > '$release/version.txt'"
-remote 'umask 077; file=$(mktemp "$HOME/mbfood-platform/private/settings.XXXXXX"); cat > "$file" && mv "$file" "$HOME/mbfood-platform/private/settings.env"' < "$secrets/$server.env"
-if [ "$server" = database ]; then
-    compose="sudo -n docker compose -p mbfood-platform-azure --env-file ../../private/settings.env -f compose.db.yaml -f ops/azure/compose.private-db.yaml"
-    remote "cd '$release' && $compose up -d --wait db && $compose exec -T db psql -X -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood < ops/database/demo.sql"
+
+# Kun opsætningen fra den valgte Git-version overføres. Appen er allerede bygget.
+git archive "$revision" "${files[@]}" | remote "tar -xf - -C '$release'"
+if [[ $1 == app ]]; then
+    remote "bash -s -- app '$release' '$revision' '$id'" < ops/azure/skift.sh
 else
-    remote "cd '$release' && mkdir -m 700 .platform-secrets && sed -n 's/^MBFOOD_METRICS_TOKEN=//p' ../../private/settings.env | tr -d '\n' > .platform-secrets/metrics-token && chmod 444 .platform-secrets/metrics-token && sudo -n docker compose -p mbfood-platform-azure --env-file ../../private/settings.env -f compose.app.yaml up -d --build --wait"
+    remote "cd '$release' && bash -se -- '$revision'" <<'DATABASE'
+compose() {
+    sudo -n docker compose -p mbfood-platform-azure --env-file ../../private/settings.env \
+        -f compose.db.yaml -f ops/azure/compose.private-db.yaml "$@"
+}
+compose up -d --wait db
+compose exec -T db psql -X -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood < ops/database/demo.sql
+echo "Git: $1" > version.txt
+ln -sfn "$PWD" ../../aktiv
+echo "Databasen er klar."
+DATABASE
 fi
-remote "ln -sfn '$release' \"\$HOME/mbfood-platform/aktiv\""
-printf 'Den aktive MB FOOD-version på %s er %s.\n' "$host" "$release"
