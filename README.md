@@ -74,11 +74,29 @@ Skriv fx `Havnekøkkenet`, `Fiskefilet` eller et nummer i søgefeltet. Du kan og
 
 Du møder samme adgangskontrol ved direkte links, søgning og handlinger. V står for vare, I for indkøbsordre og P for lagerparti.
 
+## Hvad tjekker GitHub, når vi sender kode ind?
+
+[GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions/workflows/proev-platformen.yml) kører automatisk ved hvert push. Når vi foreslår en ændring til `dev` eller `main` i en pull request, prøver GitHub også, om koden virker sammen med det, der allerede ligger på grenen.
+
+1. **Kode.** Ruff finder fx stavefejl i variabelnavne. Bandit leder efter sikkerhedsproblemer i Python-koden. Et fund stopper prøven, når Bandit vurderer både alvoren og sikkerheden i vurderingen som mindst middel. Så sparer vi tiden til at starte Docker.
+2. **Pakker.** GitHub starter appen i Docker. pip-audit tjekker de installerede Python-pakker for kendte sårbarheder, også de pakker, som andre pakker har hentet.
+3. **En handel.** GitHub afprøver de fem roller og deres adgang. Prøven følger fiskefileten frem til betalingen og tjekker, at Grafana viser den rigtige lagerbeholdning.
+
+Er prøven rød, så åbn det første røde trin under **Actions**. Ret fejlen og send ændringen igen. Ved push til `main` eller et versionsmærke som `v1.0` kører [udgivelsen](.github/workflows/udgiv-platformen.yml) den samme prøve én gang, før den gemmer Docker-imaget.
+
 ## Swagger, Grafana og Docker
 
 - [Swagger](http://127.0.0.1:8200/docs) viser appens indgange til andre programmer. Under **Authorize** bruger du fx salgskontoen til `GET /api/kort/K28475`. Skrivehandlinger bruger et unikt `request_id`. Genbrug det, hvis det samme forsøg skal gentages.
 - Grafana har to oversigter. **Lager og handel** viser kasser, åbne køb, åbne salg og ubetalte ordrer. **Platformens drift** viser om appen svarer, og om der har været serverfejl. Begge kræver login med `admin` og koden ved `MBFOOD_GRAFANA_PASSWORD` i `.env.platform`. [Lager og handel](http://127.0.0.1:3200/d/mbfood-lager/lager-og-handel) · [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift)
 - Stop den lokale installation med `docker compose --env-file .env.platform stop`. Data ligger i Docker.
 - Kør prøverne efter opsætning med `docker compose --env-file .env.platform run --build --rm tests`. Prøverne bruger deres egen database.
+
+## Hvordan får vi den nye version ud til MB FOOD?
+
+**GitHub tester → GitHub gemmer → vi godkender og installerer → Azure tjekker.**
+
+Når vi fletter i `main`, tester GitHub appen og gemmer den færdige Docker-pakke. En fra gruppen vælger, hvornår vi skifter version på den fælles maskine. Vi kopierer én kommando fra den grønne [CD-kørsel](.github/workflows/udgiv-platformen.yml). Azure tjekker, at pakken er den samme som i prøven, og at appen kan nå databasen.
+
+Hvis den nye app ikke starter korrekt, prøver scriptet at starte den gamle igen. Opdager vi først en fejl bagefter, kan vi selv [gå tilbage med én kommando](ops/azure/README.md#gå-tilbage-til-den-forrige-app). Ordrer og betalinger ligger fortsat på den separate databasemaskine.
 
 [Arkitektur og Azure](ARCHITECTURE.md) · [Kanban](https://github.com/users/nixhajete09/projects/4/views/7) · [GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions) · [Gruppens arbejdsform](AGENTS.md)
