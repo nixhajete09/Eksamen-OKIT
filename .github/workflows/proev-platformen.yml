@@ -45,8 +45,8 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$GITHUB_SHA"
           docker tag "${MBFOOD_WEB_IMAGE:-mbfood-platform-web:local}" "$image"
-          docker image inspect "$image" --format '{{.Id}}' | tee "$RUNNER_TEMP/image-id"
-          docker save -o "$RUNNER_TEMP/app.tar" "$image"
+          docker image inspect --platform linux/amd64 "$image" --format '{{.Id}}' | tee "$RUNNER_TEMP/image-id"
+          docker save --platform linux/amd64 -o "$RUNNER_TEMP/app.tar" "$image"
 
       - name: Send appen videre til udgivelse
         if: inputs.gem_app

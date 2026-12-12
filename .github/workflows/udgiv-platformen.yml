@@ -35,8 +35,8 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$GITHUB_SHA"
           docker load -i app.tar
           id=$(cat image-id)
-          test "$(docker image inspect "$image" --format '{{.Id}}')" = "$id"
+          test "$(docker image inspect --platform linux/amd64 "$image" --format '{{.Id}}')" = "$id"
           echo "Samme image som i prøven: $id"
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$image"
+          docker push --platform linux/amd64 "$image"
           echo "Installér i Azure efter godkendelse med \`./ops/azure/installer.sh app $GITHUB_SHA $id\`" >> "$GITHUB_STEP_SUMMARY"

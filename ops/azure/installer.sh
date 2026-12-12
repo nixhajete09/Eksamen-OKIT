@@ -25,14 +25,14 @@ case "${1:-}" in
         ;;
     database)
         host=mbfood-db
-        revision=$(git rev-parse HEAD)
+        revision=$(git rev-parse --verify --end-of-options "${2:-HEAD}^{commit}")
         files=(compose.db.yaml ops/database ops/azure/compose.private-db.yaml)
         ;;
     *) echo "Vælg app, rollback eller database." >&2; exit 2 ;;
 esac
 
 # Hver maskine beholder sine egne koder. Kun første installation kræver en lokal adgangsfil.
-release=$(remote 'umask 077; cd "$HOME" && mkdir -p mbfood-platform/{releases,private} && mktemp -d "$HOME/mbfood-platform/releases/version.XXXXXXXX"')
+release=$(remote 'umask 077; mkdir -p mbfood-platform/releases mbfood-platform/private && mktemp -d "$HOME/mbfood-platform/releases/version.XXXXXXXX"')
 [[ $release =~ ^/home/[a-zA-Z0-9._-]+/mbfood-platform/releases/version\.[a-zA-Z0-9]+$ ]]
 if ! remote 'test -s mbfood-platform/private/settings.env'; then
     test -s "$secrets/$1.env"
