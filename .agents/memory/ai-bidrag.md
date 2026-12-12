@@ -1,25 +1,7 @@
-# Væsentlige AI-bidrag
+# Hvad har Codex lavet?
 
-Loggen viser, hvor AI har bidraget til produktet og arbejdsgangen. Notér kun det, der faktisk skete. Henvis til reviewet for den menneskelige kontrol. Et åbent kontrolpunkt beskrives som afventende, indtil der er belæg.
+Gruppen bruger Codex til kode, prøver, vejledning og Kanban. Gruppemedlemmerne står for beslutninger, egen afprøvning og godkendelser.
 
-## 7. december 2026 · Arbejdsgang og dokumentation
+## Den samlede lagerplatform
 
-- **Opgave og ansvarlig** · [#11](https://github.com/nixhajete09/Eksamen-OKIT/issues/11), johanniemann. Relateret til [#5](https://github.com/nixhajete09/Eksamen-OKIT/issues/5).
-- **Værktøj og formål** · OpenAI Codex med læsende underagenter til kildegennemgang. Formålet var at bruge eksamenskrav, feedback og gruppens GitHub-aftaler i den tekniske arbejdsgang.
-- **Bidrag** · Udkast til README, AGENTS, arbejdsform, planer, arkitekturvejledning, beslutningsnotat, GitHub-skabeloner og agentfiler på `feature/11-agentopsaetning`.
-- **Grundlag og kontrol** · Agenten sammenholdt de eksisterende branches, issue #5, tavlens kolonner og M1–M5 med arbejdsformen. En læsende agent opdagede, at en diff mellem commits kunne overse nye lokale filer. Kontrollen omfatter derfor også nye filer og lokale ændringer før commit. En anden i gruppen skal afprøve forløbet og tage stilling til status efter integration i dev.
-- **Menneskelig vurdering** · [#13](https://github.com/nixhajete09/Eksamen-OKIT/pull/13) erstattede [#12](https://github.com/nixhajete09/Eksamen-OKIT/pull/12) og blev godkendt før merge til `dev`. Gruppens bestilling fastlagde GitFlow, Kanban og MBFOOD samt tidspunktet for CI/CD.
-
-## 7. december 2026 · Selvstændig produktdokumentation
-
-- **Opgave og ansvarlig** · [#11](https://github.com/nixhajete09/Eksamen-OKIT/issues/11), johanniemann. Produktet skal kunne forstås og afprøves ud fra repoet alene.
-- **Bidrag** · OpenAI Codex tilpassede README, planer, kontekst, arkitektur, agentvejledning, PR-skabelon og denne log på `feature/11-selvstaendigt-produkt`. En læsende agent gennemgik dokumenternes afhængigheder.
-- **Kontrol** · Codex gennemgik de sporede filer, lokale links og skabeloner. En anden udvikler skal efterprøve vejledningen ved review. Første kørbare version er endnu ikke tilgængelig.
-
-## 11. december 2026 · Lokal varemodtagelse
-
-OpenAI Codex har bidraget til domæneregel, PostgreSQL-transaktion, FastAPI, tabletformular, Compose, GitHub Actions, test og udviklervejledning i [#17](https://github.com/nixhajete09/Eksamen-OKIT/issues/17). Gruppen ønskede en afgrænset første levering med samme issue på Kanban og M3. Codex har kørt 16 automatiske test mod PostgreSQL. De omfatter bl.a. samtidige indsendelser, ændret kvittering og direkte aflæsning af gemte data. Ved kontrol af formularen tilføjede Codex en vej til en ny kvittering ved konflikt. Gruppens egen afprøvning og godkendelse af PR'en afventer review.
-
-## Ved næste bidrag
-
-Tilføj dato, issue og ansvarlig, værktøj og kendt model/version, formål, berørte filer, genereret resultat, agentens kontroller, personens egne rettelser eller fravalg, resterende begrænsning og link til PR eller commit. Udelad rå samtaler og interne bilag.
+Vi fandt en ny vej, som passede bedre. Codex byggede de fem roller og det sammenhængende forløb fra indkøb til betaling. I hoveddemoen køber MB FOOD 20 kasser, modtager alle 20 og sælger 6 til kunden. I en separat PostgreSQL-prøve købte indkøb 20 kasser, modtog 18 og solgte 8 fra samme parti. Økonomi registrerede 2.000 kr., og der var 10 kasser tilbage i partiet. Prøverne dækkede også afviste roller, genindsendelse og samtidige køb. [Produktets forløb](https://github.com/nixhajete09/Eksamen-OKIT/issues/30) · [Gruppens afprøvning](https://github.com/nixhajete09/Eksamen-OKIT/issues/32)

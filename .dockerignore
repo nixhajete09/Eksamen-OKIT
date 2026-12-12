@@ -5,3 +5,4 @@
 !tests/**
 !requirements*.txt
 **/__pycache__/
+.platform-secrets/

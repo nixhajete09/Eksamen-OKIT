@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% from 'ui.html' import rows, inputs, icon %}
+{% block title %}Mit overblik{% endblock %}
+
+{% block body %}
+  <p class="eyebrow">Arbejdsplads · {{ roles[role] }}</p>
+  <h1>Mit overblik</h1>
+  <p class="muted">{{ role_info[role][1] }}</p>
+
+  {% if role == 'indkoeb' %}
+    {% set s = data.suggestion %}
+    <section class="feature">
+      <div class="featuretop">
+        <span class="featurelabel">{{ icon('spark') }} AI-indkøbsassistent</span>
+        <span class="demotag">Simuleret forslag</span>
+      </div>
+      <h2>{{ 'Bestil ' ~ s.quantity ~ ' kasser fiskefilet' if s.quantity else ('Afvent fiskefileten' if s.incoming else 'Intet nyt forslag') }}</h2>
+      <p>{{ s.reason }}</p>
+      {% if s.quantity %}
+        <form action="/arbejde/buy" method="post">
+          {{ inputs(csrf) }}
+          <input type="hidden" name="product_id" value="{{ s.product_id }}">
+          <button class="light">Bestil hos {{ s.supplier }} {{ icon('arrow') }}</button>
+        </form>
+      {% else %}
+        <a class="light" href="/Indkoeb">Åbn indkøbsordrer {{ icon('arrow') }}</a>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <div class="stats">
+    {% for k in access[role][:3] %}
+      <a href="/{{ kinds[k][0] }}" class="stat">
+        <span>{{ icon(kinds[k][2]) }}{{ plural[k] }}</span>
+        <strong>{{ data.counts[k] }}</strong>
+      </a>
+    {% endfor %}
+  </div>
+
+  {% set queue = {
+    'indkoeb': 'indkoeb', 'modtagelse': 'indkoeb', 'lager': 'parti',
+    'salg': 'ordre', 'oekonomi': 'betaling'
+  }[role] %}
+  <section class="panel tablepanel">
+    <div class="sectionhead">
+      <h2>{{ plural[queue] }}</h2>
+      <a href="/{{ kinds[queue][0] }}">Se alle {{ icon('arrow') }}</a>
+    </div>
+    {{ rows(data.lists[queue][:8]) }}
+  </section>
+
+  {% if role == 'salg' %}
+    <a class="next" href="/Kunder/K28475">{{ icon('users') }} Åbn Havnekøkkenet og opret en ordre {{ icon('arrow') }}</a>
+  {% endif %}
+{% endblock %}

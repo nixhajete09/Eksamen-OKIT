@@ -1,137 +1,289 @@
+"""Den fælles arbejdsplads for MB FOODs fem medarbejderroller."""
 import os
+import re
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Literal
-from uuid import UUID, uuid4
+from threading import Lock
+from time import monotonic
+from uuid import uuid4
 
-from fastapi import FastAPI, Form, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi import Body, Depends, FastAPI, Form, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import URL, create_engine, text
-from sqlalchemy.engine import Engine
-from sqlalchemy.exc import OperationalError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import domain, storage
+from app import backend, security
+from app.api_inputs import ACTION_EXAMPLES, ActionBody, ActionName
 
 ROOT = Path(__file__).parent
-templates = Jinja2Templates(directory=ROOT / "templates")
+pages = Jinja2Templates(directory=ROOT / "templates")
+KINDS = {
+    "vare": ("Varer", "Vare", "box", "V"),
+    "indkoeb": ("Indkoeb", "Indkøbsordre", "truck", "I"),
+    "parti": ("Partier", "Lagerparti", "layers", "P"),
+    "kunde": ("Kunder", "Kunde", "users", "K"),
+    "ordre": ("Ordre", "Salgsordre", "receipt", "O"),
+    "betaling": ("Betalinger", "Betaling", "card", "B"),
+}
+PLURAL = {"vare": "Varer", "indkoeb": "Indkøbsordrer", "parti": "Lagerpartier",
+          "kunde": "Kunder", "ordre": "Salgsordrer", "betaling": "Betalinger"}
+ROLE_INFO = {
+    "indkoeb": ("spark", "Se indkøbsforslaget og bestil hos leverandøren."),
+    "modtagelse": ("truck", "Tæl leveringen og registrér partiet."),
+    "lager": ("layers", "Placér et parti og gør det klar til salg."),
+    "salg": ("users", "Find kunden, opret ordren og udlevér varerne."),
+    "oekonomi": ("card", "Find kundens ordre og registrér betalingen."),
+}
+pages.env.globals.update(kinds=KINDS, plural=PLURAL, roles=security.ROLES, role_info=ROLE_INFO, uuid4=uuid4, access=backend.READ)
+COOKIE = "mbfood_platform"
+basic = HTTPBasic(auto_error=False)
 
 
-class ReceiptInput(BaseModel):
-    receipt_id: UUID
-    lot: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-    quantity: Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
+def database_url():
+    return URL.create("postgresql+psycopg", username=os.environ["POSTGRES_USER"],
+                      password=os.environ["POSTGRES_PASSWORD"], host=os.getenv("POSTGRES_HOST", "db"),
+                      database=os.environ["POSTGRES_DB"])
 
 
-class OrderView(BaseModel):
-    order_id: str
-    product: str
-    ordered: int
-    received: int
-    remaining: int
-    receipts: list[ReceiptInput]
-
-
-def database_url() -> URL:
-    return URL.create(
-        "postgresql+psycopg",
-        username=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        host=os.environ.get("POSTGRES_HOST", "db"),
-        database=os.environ["POSTGRES_DB"],
-    )
-
-
-def create_app(engine: Engine | None = None) -> FastAPI:
+def create_app(engine=None):
     @asynccontextmanager
-    async def lifespan(app: FastAPI):
+    async def lifespan(app):
         db = engine if engine is not None else create_engine(database_url(), pool_pre_ping=True)
         try:
-            storage.initialize(db)
+            backend.initialize(db)
             app.state.db = db
             yield
         finally:
             if engine is None:
                 db.dispose()
 
-    app = FastAPI(title="MB FOOD · Varemodtagelse", lifespan=lifespan)
-    # Første version køres lokalt. En ny værtsadresse kræver en bevidst pilotopsætning.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+    app = FastAPI(title="MB FOOD · Lagerplatform", version="1.0", lifespan=lifespan,
+                  description="Log ind med en af de fem medarbejderkonti under Authorize. "
+                              "Adgangen til opslag og handlinger følger rollen.", redoc_url=None)
+    hosts = ["127.0.0.1", "localhost", "testserver", "web"] + os.getenv("MBFOOD_HOSTS", "").split(",")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[h.strip() for h in hosts if h.strip()])
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+    counters = {"requests": 0, "errors": 0}
+    attempts = {}
+    lock = Lock()
 
-    @app.exception_handler(domain.OrderNotFound)
-    async def missing_order(request: Request, exc: domain.OrderNotFound):
-        return JSONResponse({"detail": str(exc)}, status_code=404)
-
-    @app.get("/health")
-    def health():
+    @app.middleware("http")
+    async def observe(request, call_next):
+        code = 500
         try:
-            with app.state.db.connect() as conn:
-                conn.execute(text("SELECT 1"))
-        except OperationalError:
-            raise HTTPException(503, "Databasen er utilgængelig.") from None
+            response = await call_next(request)
+            code = response.status_code
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "same-origin"
+            response.headers["X-Frame-Options"] = "DENY"
+            if not request.url.path.startswith("/static/"):
+                response.headers["Cache-Control"] = "no-store"
+            return response
+        finally:
+            if request.url.path not in ("/metrics", "/health"):
+                with lock:
+                    counters["requests"] += 1
+                    counters["errors"] += int(code >= 500)
+
+    def verify_login(request, role, password):
+        address = request.client.host if request.client else "local"
+        now = monotonic()
+        with lock:
+            for key, (start, _) in list(attempts.items()):
+                if now - start > 60:
+                    del attempts[key]
+            start, failed = attempts.get(address, (now, 0))
+            if failed >= 12:
+                raise HTTPException(429, "For mange loginforsøg. Prøv igen om et minut.")
+            if security.authenticate(role, password):
+                attempts.pop(address, None)
+                return True
+            attempts[address] = (start, failed + 1)
+            return False
+
+    def api_role(request: Request, credentials: HTTPBasicCredentials | None = Depends(basic)):
+        if not credentials or not verify_login(request, credentials.username, credentials.password):
+            raise HTTPException(401, "Vælg en konto under Authorize.", headers={"WWW-Authenticate": "Basic"})
+        return credentials.username
+
+    def session(request):
+        return security.read_session(request.cookies.get(COOKIE))
+
+    def verify_form(request, csrf):
+        origin = request.headers.get("origin")
+        if origin and origin != str(request.base_url).rstrip("/"):
+            raise HTTPException(403, "Åbn formularen fra lagerplatformen.")
+        if not security.valid_csrf(session(request), csrf):
+            raise HTTPException(403, "Formularen er udløbet. Genåbn siden.")
+
+    def page(request, template, status=200, **values):
+        identity = session(request)
+        return pages.TemplateResponse(request=request, name=template, status_code=status,
+                                      context={"role": identity[0] if identity else None,
+                                               "csrf": identity[1] if identity else "", **values})
+
+    def set_cookie(response, value):
+        response.set_cookie(COOKIE, value, max_age=security.SESSION_SECONDS, httponly=True, samesite="strict",
+                            secure=os.getenv("MBFOOD_HTTPS") == "1")
+
+    def local_demo(request):
+        return os.getenv("MBFOOD_LOCAL_DEMO") == "1" and request.url.hostname in ("localhost", "127.0.0.1", "testserver")
+
+    def next_card(value, role=None):
+        match = re.fullmatch(r"/(Varer|Indkoeb|Partier|Kunder|Ordre|Betalinger)/([VIKPOB][0-9]{1,10})", value or "")
+        if match:
+            kind = next((k for k, (path, _, _, prefix) in KINDS.items()
+                         if path == match[1] and match[2].startswith(prefix)), None)
+            if kind and (role is None or kind in backend.READ[role]):
+                return value
+        return "/"
+
+    def login_page(request, error=None, next_path=""):
+        identity = session(request)
+        cookie = None
+        if not identity:
+            cookie = security.new_session("guest")
+            identity = security.read_session(cookie)
+        response = page(request, "login.html", 403 if error else 200, csrf=identity[1],
+                        demo=local_demo(request), error=error, next_path=next_card(next_path))
+        if cookie:
+            set_cookie(response, cookie)
+        return response
+
+    def redirect(path):
+        return RedirectResponse(path, status_code=303)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def show_http_error(request, exc):
+        if request.url.path.startswith(("/api/", "/metrics", "/health")):
+            return await http_exception_handler(request, exc)
+        message = "Siden findes ikke." if exc.detail == "Not Found" else str(exc.detail)
+        return page(request, "error.html", exc.status_code, message=message)
+
+    @app.exception_handler(backend.Problem)
+    async def domain_error(request, exc):
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+        return page(request, "error.html", exc.status, message=str(exc))
+
+    @app.get("/health", tags=["Drift"])
+    def health():
+        with app.state.db.connect() as conn:
+            conn.execute(text("SELECT 1"))
         return {"status": "ok"}
 
-    @app.get("/api/orders/{order_id}", response_model=OrderView)
-    def read_order(order_id: str):
-        return storage.get_order(app.state.db, order_id)
+    @app.get("/metrics", include_in_schema=False, response_class=PlainTextResponse)
+    def metrics(request: Request):
+        token = os.environ.get("MBFOOD_METRICS_TOKEN", "")
+        if not token or not secrets.compare_digest(request.headers.get("authorization", "").encode(),
+                                                  ("Bearer " + token).encode()):
+            raise HTTPException(403, "Målingerne er forbeholdt driftskontoen.")
+        totals = backend.metrics(app.state.db)
+        with lock:
+            counts = dict(counters)
+        lines = [f"mbfood_http_{k}_total {v}" for k, v in counts.items()]
+        lines.extend(f"mbfood_{k} {int(v)}" for k, v in totals.items())
+        return PlainTextResponse("\n".join(lines) + "\n")
 
-    @app.post("/api/orders/{order_id}/receipts", status_code=201, response_model=OrderView,
-              responses={200: {"description": "Kvitteringen var allerede gemt"}})
-    def receive_api(order_id: str, receipt: ReceiptInput, response: Response):
-        try:
-            created = storage.receive(app.state.db, order_id, **receipt.model_dump())
-        except domain.InvalidReceipt as exc:
-            raise HTTPException(422, str(exc)) from exc
-        except domain.ReceiptConflict as exc:
-            raise HTTPException(409, str(exc)) from exc
-        response.status_code = 201 if created else 200
-        return storage.get_order(app.state.db, order_id)
+    @app.get("/api/soeg", tags=["Kartotek"], summary="Find en kunde, vare eller handel")
+    def api_search(q: str = "", role: str = Depends(api_role)):
+        return backend.search(app.state.db, role, q)
 
-    def order_page(request: Request, order_id: str, *, receipt_id: str, lot: str = "",
-                   quantity: str = "", error: str | None = None, success: str | None = None,
-                   status: int = 200):
-        order = storage.get_order(app.state.db, order_id)
-        return templates.TemplateResponse(
-            request=request, name="order.html", status_code=status,
-            headers={"Cache-Control": "no-store"},
-            context={"order": order, "receipt_id": receipt_id, "lot": lot, "quantity": quantity,
-                     "error": error, "success": success},
-        )
+    @app.get("/api/kort/{nummer}", tags=["Kartotek"], summary="Åbn et kort med dets forbindelser")
+    def api_card(nummer: str, role: str = Depends(api_role)):
+        return backend.detail(app.state.db, role, nummer)
+
+    @app.post("/api/handlinger/{handling}", tags=["Arbejde"], summary="Udfør en handling med din rolle",
+              description="Vælg en handling og eksemplet med samme navn. I en frisk demo kan du følge buy, "
+                          "receive, place, sell, dispatch og pay. Brug de numre, din platform viser. "
+                          "Skift konto under Authorize til den medarbejder, som udfører næste trin.")
+    def api_act(handling: ActionName, body: ActionBody = Body(openapi_examples=ACTION_EXAMPLES),
+                role: str = Depends(api_role)):
+        fields = body.fields.model_dump()
+        fields["request_id"] = body.request_id
+        return backend.act(app.state.db, role, handling, **fields)
+
+    @app.get("/login", include_in_schema=False)
+    def login(request: Request):
+        return login_page(request, next_path=request.query_params.get("next", ""))
+
+    @app.post("/login", include_in_schema=False)
+    def sign_in(request: Request, role: str = Form(), csrf: str = Form(), password: str = Form(""),
+                demo: str = Form(""), next_path: str = Form("")):
+        verify_form(request, csrf)
+        if not (demo == "1" and local_demo(request) and role in security.ROLES):
+            if not verify_login(request, role, password):
+                return login_page(request, "Konto og adgangskode passer ikke sammen.", next_path)
+        response = redirect(next_card(next_path, role))
+        set_cookie(response, security.new_session(role))
+        return response
+
+    @app.post("/logud", include_in_schema=False)
+    def logout(request: Request, csrf: str = Form()):
+        verify_form(request, csrf)
+        response = redirect("/login")
+        response.delete_cookie(COOKIE)
+        return response
 
     @app.get("/", include_in_schema=False)
-    def home():
-        return RedirectResponse("/orders/PO-1001", status_code=303)
+    def home(request: Request):
+        identity = session(request)
+        if not identity or identity[0] == "guest":
+            return redirect("/login")
+        return page(request, "home.html", data=backend.dashboard(app.state.db, identity[0]), active="start")
 
-    @app.get("/orders/{order_id}", response_class=HTMLResponse, include_in_schema=False)
-    def show_order(request: Request, order_id: str, saved: Literal["new", "repeat"] | None = None):
-        messages = {"new": "Modtagelsen er gemt.", "repeat": "Denne kvittering var allerede gemt."}
-        return order_page(request, order_id, receipt_id=str(uuid4()), success=messages.get(saved))
+    @app.get("/Soeg", include_in_schema=False)
+    def search(request: Request, q: str = ""):
+        identity = session(request)
+        if not identity or identity[0] == "guest":
+            return redirect("/login")
+        return page(request, "list.html", rows_list=backend.search(app.state.db, identity[0], q[:120]),
+                    q=q[:120], active="search", kind=None)
 
-    @app.post("/orders/{order_id}/receipts", include_in_schema=False)
-    def submit(request: Request, order_id: str, receipt_id: Annotated[str, Form()] = "",
-               lot: Annotated[str, Form()] = "", quantity: Annotated[str, Form()] = ""):
-        origin = request.headers.get("origin")
-        if origin is not None and origin != str(request.base_url).rstrip("/"):
-            raise HTTPException(403, "Formularen skal sendes fra appen.")
-        try:
-            receipt = ReceiptInput(receipt_id=receipt_id, lot=lot, quantity=int(quantity))
-            created = storage.receive(app.state.db, order_id, **receipt.model_dump())
-        except domain.ReceiptConflict as exc:
-            error, status = str(exc), 409
-        except domain.InvalidReceipt as exc:
-            error, status = str(exc), 422
-        except ValueError:
-            error = "Angiv et parti på højst 80 tegn og et positivt helt antal kasser. Genåbn ordren, hvis kvitteringsnummeret mangler."
-            status = 422
-        else:
-            result = "new" if created else "repeat"
-            return RedirectResponse(f"/orders/{order_id}?saved={result}", status_code=303)
-        return order_page(request, order_id, receipt_id=receipt_id, lot=lot, quantity=quantity,
-                          error=error, status=status)
+    @app.post("/arbejde/{action}", include_in_schema=False)
+    async def perform(request: Request, action: str):
+        from starlette.concurrency import run_in_threadpool
+        identity = session(request)
+        if not identity or identity[0] == "guest":
+            return redirect("/login")
+        form = dict(await request.form(max_fields=12))
+        verify_form(request, form.pop("csrf", ""))
+        result = await run_in_threadpool(backend.act, app.state.db, identity[0], action, **form)
+        return redirect(result["path"] + "?gemt=1")
+
+    def kind_for(group):
+        return next((k for k, (path, *_) in KINDS.items() if path == group), None)
+
+    @app.get("/{group}/{nummer}", include_in_schema=False)
+    def card(request: Request, group: str, nummer: str, gemt: str = ""):
+        identity = session(request)
+        if not identity or identity[0] == "guest":
+            return redirect("/login?next=" + next_card(request.url.path))
+        kind = kind_for(group)
+        if not kind or not nummer.startswith(KINDS[kind][3]):
+            raise HTTPException(404, "Adressen findes ikke.")
+        item = backend.detail(app.state.db, identity[0], nummer)
+        return page(request, "detail.html", item=item, active=kind, saved=gemt == "1",
+                    data=backend.dashboard(app.state.db, identity[0]))
+
+    @app.get("/{group}", include_in_schema=False)
+    def collection(request: Request, group: str):
+        identity = session(request)
+        if not identity or identity[0] == "guest":
+            return redirect("/login")
+        data = backend.dashboard(app.state.db, identity[0])
+        kind = kind_for(group)
+        if not kind:
+            raise HTTPException(404, "Adressen findes ikke.")
+        if kind not in data["lists"]:
+            raise HTTPException(403, "Kontoen har ikke adgang til denne del af kartoteket.")
+        return page(request, "list.html", rows_list=data["lists"][kind], active=kind, kind=kind, data=data)
 
     return app
 

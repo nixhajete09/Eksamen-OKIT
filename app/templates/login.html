@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% set login_screen = true %}
+{% block title %}Vælg arbejdsplads{% endblock %}
+
+{% block body %}
+  <div class="login-layout">
+    <section class="intro">
+      {{ brand() }}
+      <div>
+        <p class="eyebrow">Lagerplatform</p>
+        <h1>Fra indkøb<br>til levering.</h1>
+        <p>Følg varerne gennem MB FOOD. Hver medarbejder arbejder videre på den samme handel.</p>
+      </div>
+      <div class="journey">
+        <span>{{ icon('truck') }} Indkøb</span>
+        <i></i>
+        <span>{{ icon('layers') }} Lager</span>
+        <i></i>
+        <span>{{ icon('receipt') }} Salg</span>
+      </div>
+    </section>
+
+    <section class="loginpanel">
+      <p class="eyebrow">Medarbejderlogin</p>
+      <h2>{{ 'Vælg din rolle' if demo else 'Log ind' }}</h2>
+      <p class="muted">{{ 'Start som indkøber for at følge en ny handel. Du kan skifte rolle undervejs.'
+                          if demo else 'Vælg din medarbejderkonto og indtast dens adgangskode.' }}</p>
+      {% if error %}
+        <p class="notice" role="alert">{{ error }}</p>
+      {% endif %}
+
+      {% if demo %}
+        <div class="rolegrid">
+          {% for key, name in roles.items() %}
+            <form action="/login" method="post">
+              <input type="hidden" name="next_path" value="{{ next_path }}">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="role" value="{{ key }}">
+              <input type="hidden" name="demo" value="1">
+              <button class="rolecard">
+                <span class="tile">{{ icon(role_info[key][0]) }}</span>
+                <span><b>{{ name }}</b><small>{{ role_info[key][1] }}</small></span>
+                {{ icon('arrow') }}
+              </button>
+            </form>
+          {% endfor %}
+        </div>
+        <details>
+          <summary>Log ind med adgangskode</summary>
+      {% endif %}
+      <form class="stack" action="/login" method="post">
+        <input type="hidden" name="next_path" value="{{ next_path }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Konto
+          <select name="role" autocomplete="username">
+            {% for k, v in roles.items() %}
+              <option value="{{ k }}">{{ v }} ({{ k }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Adgangskode
+          <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+        <button class="primary">Log ind {{ icon('arrow') }}</button>
+      </form>
+      {% if demo %}
+        </details>
+      {% endif %}
+      {% if role in roles %}
+        <form class="stack" action="/logud" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="light">Log ud af {{ roles[role] }}</button>
+        </form>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

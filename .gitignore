@@ -10,8 +10,10 @@
 
 # Lokal mappe til privat arbejdsmateriale
 /private/
+.platform-secrets/
 
-# Python
+# Lokale Python- og testfiler
 __pycache__/
+*.py[cod]
 .pytest_cache/
 .venv/

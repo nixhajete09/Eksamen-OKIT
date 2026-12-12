@@ -1,0 +1,20 @@
+name: mbfood-platform
+services:
+  db:
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mbfood
+      POSTGRES_USER: mbfood_owner
+      POSTGRES_PASSWORD: ${MBFOOD_DB_OWNER_PASSWORD:?Sæt ejerens databasekode}
+      MBFOOD_DB_APP_PASSWORD: ${POSTGRES_PASSWORD:?Sæt appens databasekode}
+    volumes:
+      - platform-data:/var/lib/postgresql/data
+      - ./ops/database/init.sql:/docker-entrypoint-initdb.d/10-app.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mbfood_owner", "-d", "mbfood"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  platform-data:

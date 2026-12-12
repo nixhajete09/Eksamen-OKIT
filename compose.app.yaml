@@ -1,0 +1,69 @@
+name: mbfood-platform
+services:
+  web:
+    image: ${MBFOOD_WEB_IMAGE:-mbfood-platform-web:local}
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:${MBFOOD_PORT:-8200}:8000"]
+    environment:
+      POSTGRES_DB: mbfood
+      POSTGRES_USER: mbfood
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Sæt appens databasekode}
+      POSTGRES_HOST: ${POSTGRES_HOST:-db}
+      MBFOOD_SESSION_KEY: ${MBFOOD_SESSION_KEY:?Sæt sessionsnøglen}
+      MBFOOD_PASSWORD_INDKOEB: ${MBFOOD_PASSWORD_INDKOEB:?Sæt indkøberens kode}
+      MBFOOD_PASSWORD_MODTAGELSE: ${MBFOOD_PASSWORD_MODTAGELSE:?Sæt varemodtagelsens kode}
+      MBFOOD_PASSWORD_LAGER: ${MBFOOD_PASSWORD_LAGER:?Sæt lagerets kode}
+      MBFOOD_PASSWORD_SALG: ${MBFOOD_PASSWORD_SALG:?Sæt salgskoden}
+      MBFOOD_PASSWORD_OEKONOMI: ${MBFOOD_PASSWORD_OEKONOMI:?Sæt økonomis kode}
+      MBFOOD_METRICS_TOKEN: ${MBFOOD_METRICS_TOKEN:?Sæt driftsnøglen}
+      MBFOOD_HOSTS: ${MBFOOD_HOSTS:-}
+      MBFOOD_HTTPS: ${MBFOOD_HTTPS:-0}
+      MBFOOD_LOCAL_DEMO: ${MBFOOD_LOCAL_DEMO:-0}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health',timeout=2).close()"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+
+  prometheus:
+    image: prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./ops/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./.platform-secrets/metrics-token:/run/secrets/metrics-token:ro
+      - platform-metrics:/prometheus
+
+  grafana:
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:${MBFOOD_GRAFANA_PORT:-3200}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${MBFOOD_GRAFANA_PASSWORD:?Sæt Grafanas kode}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/mbfood-dashboards/lager.json
+    volumes:
+      - ./ops/monitoring/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/monitoring/dashboards:/var/lib/mbfood-dashboards:ro
+      - platform-grafana:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 4s
+      timeout: 3s
+      retries: 25
+
+volumes:
+  platform-metrics:
+  platform-grafana:

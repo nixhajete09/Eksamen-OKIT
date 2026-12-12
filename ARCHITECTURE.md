@@ -1,55 +1,24 @@
-# Sådan registreres en levering
+# Én app, én handel og to maskiner
 
-Lageret bruger en formular til at kvittere for det antal kasser, der er kommet. Indkøb kan slå samme ordre op og se den åbne rest. Det faglige ansvar for indkøbsordren, modtagelsen og lagertallet kan ligge i én FastAPI-app. PostgreSQL er den fælles database. Den lokale demo bruger én standardvare pr. ordre og måler i hele kasser.
-
-## Fra tablet til lagertal
-
-1. Jinja2 viser ordren og giver formularen et nyt kvitterings-ID. Både formularen og JSON-API'et kalder samme registrering i [storage.py](app/storage.py).
-2. Registreringen starter en transaktion i PostgreSQL og låser den pågældende ordre. To medarbejdere kan dermed ikke begge bruge den samme åbne rest.
-3. [PurchaseOrder](app/domain.py) genkender en tidligere kvittering og tjekker den nye mængde mod resten. En gentagelse med identiske oplysninger returnerer det gemte resultat. Ændrede oplysninger under samme ID afvises.
-4. Ved en ny modtagelse gemmes én kvittering. Dens mængde er lagerets tilgang. Modtaget antal er summen af kvitteringerne, og åben rest er bestilt minus modtaget.
-
-### Domænemodel
+Medarbejderne bruger samme FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gemmer handlen. Ét køb kan blive modtaget ad flere omgange. Hver modtagelse opretter et parti. Salgsordren reserverer kasser af en vare. Ved udlevering vælger salg det fysiske parti, og kasserne trækkes fra lageret. Betalingen hører til salgsordren og kan registreres efter fuld udlevering.
 
 ```mermaid
-classDiagram
-  class PurchaseOrder {
-    order_id
-    product
-    ordered
-    received
-    remaining
-    should_record(receipt)
-  }
-  class Receipt {
-    receipt_id
-    lot
-    quantity
-  }
-  PurchaseOrder "1" *-- "0..*" Receipt
+flowchart LR
+   I[Indkøbsordre] --> P[Lagerparti]
+   P --> U[Udlevering]
+   K[Kunde] --> O[Salgsordre]
+   O --> U
+   O --> B[Betaling]
 ```
 
-### Data i PostgreSQL
+## Hvem kan gøre hvad?
 
-```mermaid
-erDiagram
-  purchase_orders ||--o{ receipts : modtages
-  purchase_orders {
-    text order_id PK
-    text product
-    integer ordered
-  }
-  receipts {
-    text order_id PK, FK
-    uuid receipt_id PK
-    text lot
-    integer quantity
-    timestamptz created_at
-  }
-```
+Appen kontrollerer rollen på serveren. Det gælder både et direkte link til kundens kort, søgning, formularen på en ordre og opslag fra Swagger. Indkøb bestiller, modtagelsen registrerer ankomst, lageransvarlig styrer plads og status, salg opretter kunder og udleverer, og økonomi registrerer betaling. Forretningsreglerne genbruges af websider og API. [Regler og roller](app/backend.py)
 
-Den sammensatte nøgle gør en kvittering unik inden for ordren. Databasen kræver en positiv mængde og et parti. Felter og relationer er defineret i [storage.py](app/storage.py), og de faglige regler testes også gennem API'et mod rigtig PostgreSQL. [Integrationstest](tests/test_receipts.py)
+De fem konti har individuelle koder. Browserens login udløber efter otte timer. Hver formular har en kontrolkode og et unikt handlingsnummer. En gentaget afsendelse af samme handling kan derfor genfinde resultatet. Databasen behandler konkurrerende lagerændringer i rækkefølge. Beløb gemmes i øre. [Datamodellen](app/models.py) · [Login](app/security.py)
 
-## Næste trin
+## Hvor kører det?
 
-Modtaget antal viser den fysiske tilgang for denne ordre. En senere version skal kunne spærre et parti, frigive det og reservere de disponible kasser. Først derefter kan det disponible lager bruges direkte til købsbeslutningen. [Tekniske milepæle](PLANS.md)
+Lokalt starter Docker app, database, Prometheus og Grafana. På Azure kører appen og monitoreringen på gruppens app-VM. PostgreSQL kører på en særskilt VM og tilgås over det private net. Swagger har adresse `/docs` på appen. Prometheus henter tællere gennem et beskyttet opslag, og Grafana viser målingerne. Drift og antal kasser kan følges uden at give Grafana adgang til kunde- og betalingskortene.
+
+[Start lokalt](README.md) · [Installér og kontrollér de to VM’er](ops/azure/README.md)
