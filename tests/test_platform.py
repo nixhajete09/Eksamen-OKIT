@@ -107,7 +107,8 @@ def test_two_checks_cannot_order_or_sell_the_same_boxes_twice(db):
         ("salg", "sell", {"product_id": "V10001", "customer_id": "K28475", "quantity": 4}),
     ]:
         with ThreadPoolExecutor(max_workers=2) as pool:
-            outcomes = list(pool.map(lambda _: call(role, action, fields), range(2)))
+            attempts = [pool.submit(call, role, action, fields) for _ in range(2)]
+            outcomes = [attempt.result() for attempt in attempts]
         assert len([v for v in outcomes if isinstance(v, str)]) == 1
         assert outcomes.count(409) == 1
 

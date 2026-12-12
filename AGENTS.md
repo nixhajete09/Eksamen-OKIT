@@ -1,7 +1,15 @@
 # Sådan udvikler vi MB FOOD
 
-1. Læs [README](README.md) og åbn [gruppens Kanban](https://github.com/users/nixhajete09/projects/4/views/7). Tag én teknisk opgave ad gangen. Læs kommentarer og åbne PR'er, kontrollér hvem der arbejder på opgaven, og flyt kortet til **In progress**. Brug gruppemedlemmets egen GitHub-konto. Gruppen bruger Kanban til planlægning.
-2. Kør `git status -sb` og `git fetch origin`. Bevar andres ændringer. Fortsæt på opgavens gren, eller opret en ny fra `origin/dev`.
-3. Skriv på dansk med medarbejderens handling og resultat først. Bevar én platform og de tre domæner digital varemodtagelse, lageroverblik og AI-indkøbsassistent. Assistenten lærer af simuleret salg. Indkøberen godkender hvert køb. Prøv den rette rolle og en rolle, der skal afvises. Brug opdigtede data. Hemmeligheder og rapportbilag hører til uden for Git.
-4. Kør `./ops/start.sh` og `docker compose --env-file .env.platform run --build --rm tests`. Prøv ændringen som medarbejder. Gennemlæs alle ændrede og nye filer. Opdatér den korte demovejledning og [AI-loggen](.agents/memory/ai-bidrag.md), når arbejdet kræver det.
-5. Gem på arbejdsgrenen med egen Git-identitet og `AI-assisted-by: OpenAI Codex` i commitbeskeden. Åbn én PR til `dev` med opgavenumre og det afprøvede resultat. Flyt kortene til **In review** og følg Actions. Et andet gruppemedlem afprøver og godkender. Gruppen fletter ind og markerer kortet **Done**, når resultatet er verificeret. [Udgivelse](CONTRIBUTING.md)
+Du hjælper med kode, prøver og [Kanban](https://github.com/users/nixhajete09/projects/4/views/7). Gruppen afprøver, godkender og fletter ændringerne.
+
+1. **Tjek tavlen.** Læs [README](README.md), opgaver, kommentarer og åbne PR’er. Tjek først, om noget i **In review** er blevet flettet siden sidst. Afslut det efter reglen nedenfor. Vælg derefter én ledig opgave med mærket `produkt` fra **Ready**. Tildel den til den, der arbejder på den, og sæt kortet i **In progress**. Brug gruppemedlemmets egen GitHub-konto. Vi bruger ingen milestones.
+2. **Bevar andres arbejde.** Kør `git status -sb` og `git fetch origin`. Fortsæt på opgavens gren eller opret en fra `origin/dev`.
+3. **Gør det enkelt.** Skriv på dansk med medarbejderens handling og resultat først. Hold digital varemodtagelse, lageroverblik og AI-indkøbsassistenten i én app. Assistenten lærer af simuleret salg. Indkøberen godkender hvert køb. Brug opdigtede data. Hold hemmeligheder og rapportbilag ude af Git.
+4. **Prøv det.** Kør `./ops/start.sh` og `docker compose --env-file .env.platform run --build --rm tests`. Prøv den rette rolle og en rolle, der skal afvises. Gennemlæs alle ændringer og opdatér demovejledningen og [AI-loggen](.agents/memory/ai-bidrag.md) efter behov.
+5. **Send til gennemgang.** Brug egen Git-identitet og `AI-assisted-by: OpenAI Codex` i commitbeskeden. Åbn én PR til `dev` med opgavenummer, prøvevejledning og resultat. Knyt opgaven til PR’en, sæt derefter kortet i **In review** og følg GitHub Actions.
+
+## Hvornår er opgaven færdig?
+
+**Udvikling er færdig i `dev`.** Tjek, at prøverne er bestået, et andet gruppemedlem har godkendt ændringen, og PR’en er flettet i `dev`. Tilføj et kort resultat og links til PR og prøver på opgaven. Bevar den oprindelige beskrivelse. Luk opgaven som **Completed**. Kontrollér både den lukkede opgave og **Done** på tavlen. Ret status, hvis de ikke stemmer. Hvis et krav mangler, så hold kortet åbent og fortæl gruppen, hvad der mangler.
+
+**Brugertest og Azure har egne kort.** Luk dem først, når den konkrete prøve er gennemført og resultatet skrevet ned. Saml en udgivelse i én PR fra `dev` til `main`. De færdige udviklingskort bliver i **Done**. [Sådan udgiver vi](CONTRIBUTING.md)

@@ -2,6 +2,10 @@
 
 Gruppen bruger Codex til kode, prøver, vejledning og Kanban. Gruppemedlemmerne står for beslutninger, egen afprøvning og godkendelser.
 
+## Fra gennemgang til Done
+
+Codex opdaterede [arbejdsgangen](https://github.com/nixhajete09/Eksamen-OKIT/issues/41) og tjekkede godkendelser, prøver og fletning i `dev` for PR #34, #36, #38 og #40. Seks opgaver fik et resultat med links til de beståede prøver. Den første Azure-installation og en ny udgivelse følges hver for sig. Brugertesten kræver stadig en observation fra en person, der ser appen for første gang.
+
 ## Den samlede lagerplatform
 
 Vi fandt en ny vej, som passede bedre. Codex byggede de fem roller og det sammenhængende forløb fra indkøb til betaling. I hoveddemoen køber MB FOOD 20 kasser, modtager alle 20 og sælger 6 til kunden. I en separat PostgreSQL-prøve købte indkøb 20 kasser, modtog 18 og solgte 8 fra samme parti. Økonomi registrerede 2.000 kr., og der var 10 kasser tilbage i partiet. Prøverne dækkede også afviste roller, genindsendelse og samtidige køb. [Produktets forløb](https://github.com/nixhajete09/Eksamen-OKIT/issues/30) · [Gruppens afprøvning](https://github.com/nixhajete09/Eksamen-OKIT/issues/32)
@@ -21,3 +25,7 @@ Codex lavede de simulerede salgstal, [sæsonprognosen](https://github.com/nixhaj
 ## Prøv en medarbejders opgave
 
 Codex byggede [øvelser til alle fem roller](https://github.com/nixhajete09/Eksamen-OKIT/issues/39) og fulgte fiskefileten i browseren fra indkøb til betaling. Browserprøven viste, at appkontoen manglede adgang til midlertidige tabeller. Det er rettet og indgår i GitHubs prøve. Docker-prøverne sammenligner de fælles data efter hvert trin og gentager øvelsen for alle fem roller.
+
+## Kode og sikkerhed ved hvert push
+
+Codex tilføjede [tre kontroller i GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/issues/45) og flyttede prøven af appens databasekonto til [et lille Python-script](../../ops/check-role.py). [Første kørsel](https://github.com/nixhajete09/Eksamen-OKIT/actions/runs/49022795814) stoppede ved Ruff før Docker. Codex rettede de 18 fund og kørte alle 23 Docker-prøver lokalt med godkendt resultat.

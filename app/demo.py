@@ -19,12 +19,12 @@ CARDS = {
     "oekonomi": ("O58330", "B60002", "B60002"),
 }
 TRADE = {
-    "buy": dict(product_id="V10001", month="12", quantity="20"),
-    "receive": dict(purchase_id="I40002", lot="FISK-02", quantity="20"),
-    "place": dict(lot_id="P50002", location="Køl A3", status="Klar til salg"),
-    "sell": dict(customer_id="K28475", product_id="V10001", quantity="6"),
-    "dispatch": dict(order_id="O58330", lot_id="P50002", quantity="6"),
-    "pay": dict(order_id="O58330"),
+    "buy": {"product_id": "V10001", "month": "12", "quantity": "20"},
+    "receive": {"purchase_id": "I40002", "lot": "FISK-02", "quantity": "20"},
+    "place": {"lot_id": "P50002", "location": "Køl A3", "status": "Klar til salg"},
+    "sell": {"customer_id": "K28475", "product_id": "V10001", "quantity": "6"},
+    "dispatch": {"order_id": "O58330", "lot_id": "P50002", "quantity": "6"},
+    "pay": {"order_id": "O58330"},
 }
 
 

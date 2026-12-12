@@ -74,6 +74,16 @@ Skriv fx `Havnekøkkenet`, `Fiskefilet` eller et nummer i søgefeltet. Du kan og
 
 Du møder samme adgangskontrol ved direkte links, søgning og handlinger. V står for vare, I for indkøbsordre og P for lagerparti.
 
+## Hvad tjekker GitHub, når vi sender kode ind?
+
+[GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions/workflows/proev-platformen.yml) kører automatisk ved hvert push. Når vi foreslår en ændring til `dev` eller `main` i en pull request, prøver GitHub også, om koden virker sammen med det, der allerede ligger på grenen.
+
+1. **Kode.** Ruff finder fx stavefejl i variabelnavne. Bandit leder efter sikkerhedsproblemer i Python-koden. Et fund stopper prøven, når Bandit vurderer både alvoren og sikkerheden i vurderingen som mindst middel. Så sparer vi tiden til at starte Docker.
+2. **Pakker.** GitHub starter appen i Docker. pip-audit tjekker de installerede Python-pakker for kendte sårbarheder, også de pakker, som andre pakker har hentet.
+3. **En handel.** GitHub afprøver de fem roller og deres adgang. Prøven følger fiskefileten frem til betalingen og tjekker, at Grafana viser den rigtige lagerbeholdning.
+
+Er prøven rød, så åbn det første røde trin under **Actions**. Ret fejlen og send ændringen igen. Ved push til `main` eller et versionsmærke som `v1.0` kører [udgivelsen](.github/workflows/udgiv-platformen.yml) den samme prøve én gang, før den gemmer Docker-imaget.
+
 ## Swagger, Grafana og Docker
 
 - [Swagger](http://127.0.0.1:8200/docs) viser appens indgange til andre programmer. Under **Authorize** bruger du fx salgskontoen til `GET /api/kort/K28475`. Skrivehandlinger bruger et unikt `request_id`. Genbrug det, hvis det samme forsøg skal gentages.
