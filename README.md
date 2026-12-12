@@ -91,6 +91,26 @@ Er prøven rød, så åbn det første røde trin under **Actions**. Ret fejlen o
 - Stop den lokale installation med `docker compose --env-file .env.platform stop`. Data ligger i Docker.
 - Kør prøverne efter opsætning med `docker compose --env-file .env.platform run --build --rm tests`. Prøverne bruger deres egen database.
 
+## Hvad gør vi, hvis en side ikke svarer?
+
+**Medarbejderen** giver fejlnummeret fra skærmen til den driftsansvarlige. Hvis fejlen opstod under fx en bestilling, så tjek først historikken, når appen svarer igen. Ordren kan allerede være gemt.
+
+**Den driftsansvarlige** åbner [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift). Grafana opdaterer hvert 10. sekund.
+
+| Det ser vi | Betydning |
+| --- | --- |
+| 🟢 Svar | Appen og databasen svarede ved sidste måling. Tjek også de seneste 15 minutters fejl. |
+| 🔴 Intet svar | Målingen mislykkedes. Ved gentagne fejl står der **Tjek driften**. Åbn [helbredstjekket](http://127.0.0.1:8200/health) og se, om appen kan nå databasen. |
+| ⚪ Ingen data | Der mangler målinger. Vi kan endnu ikke sige, hvor mange fejl der er. |
+
+Find fejlen lokalt med kommandoen herunder. Erstat eksemplet med nummeret fra skærmen.
+
+```sh
+docker compose --env-file .env.platform logs --since 30m web | grep 'fejl=D97A1F7041'
+```
+
+Loggen viser tidspunkt, hvilken slags side der fejlede, status og fejltype. Ved `503` med `OperationalError` tjekker vi databaseforbindelsen. API’et giver også fejlnummeret i `error_id`. Hvis selve appen er stoppet, kan den ikke vise en fejlbesked. Se da først, hvilke tjenester der kører med `docker compose --env-file .env.platform ps`.
+
 ## Hvordan får vi den nye version ud til MB FOOD?
 
 **GitHub tester → GitHub gemmer → vi godkender og installerer → Azure tjekker.**

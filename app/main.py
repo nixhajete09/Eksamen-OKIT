@@ -1,8 +1,10 @@
 """Den fælles arbejdsplads for MB FOODs fem medarbejderroller."""
+import logging
 import os
 import re
 import secrets
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -17,6 +19,8 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import URL, create_engine, text
+from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -24,6 +28,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app import backend, demo, purchasing, security
 from app.api_inputs import ACTION_EXAMPLES, ActionBody, ActionName
 
+logger = logging.getLogger(__name__)
 ROOT = Path(__file__).parent
 pages = Jinja2Templates(directory=ROOT / "templates")
 pages.env.globals["danish_time"] = ZoneInfo("Europe/Copenhagen")
@@ -55,10 +60,34 @@ def database_url():
                       database=os.environ["POSTGRES_DB"])
 
 
+def server_error(request, exc):
+    unavailable = isinstance(exc, (OperationalError, PoolTimeout)) or (
+        isinstance(exc, DBAPIError) and exc.connection_invalidated
+    )
+    status = 503 if unavailable else 500
+    message = "Vi kan ikke få kontakt til databasen lige nu." if unavailable else "Der opstod en fejl i lagerplatformen."
+    if request.method == "POST" and request.url.path.startswith(("/arbejde/", "/api/handlinger/")):
+        message += " Din ændring kan være gemt. Tjek historikken, før du prøver igen."
+    else:
+        message += " Prøv igen om lidt."
+
+    # Kun rutens skabelon. Den fulde adresse og fejlteksten kan indeholde kundedata.
+    error_id = secrets.token_hex(5).upper()
+    route = getattr(request.scope.get("route"), "path", "ukendt")
+    logger.error("%s fejl=%s %s %s status=%s type=%s", datetime.now(UTC).isoformat(timespec="seconds"),
+                 error_id, request.method, route, status, type(exc).__name__)
+    if request.url.path.startswith("/api/") or request.url.path in ("/health", "/metrics"):
+        return JSONResponse({"detail": message, "error_id": error_id}, status_code=status)
+    return pages.TemplateResponse(request=request, name="error.html", status_code=status,
+                                  context={"role": None, "message": message, "error_id": error_id})
+
+
 def create_app(engine=None):
     @asynccontextmanager
     async def lifespan(app):
-        db = engine if engine is not None else create_engine(database_url(), pool_pre_ping=True)
+        db = engine if engine is not None else create_engine(
+            database_url(), pool_pre_ping=True, hide_parameters=True, connect_args={"connect_timeout": 3}
+        )
         try:
             backend.initialize(db)
             app.state.db = db
@@ -68,6 +97,7 @@ def create_app(engine=None):
                 db.dispose()
 
     app = FastAPI(title="MB FOOD · Lagerplatform", version="1.0", lifespan=lifespan,
+                  responses={503: {"description": "Databasen svarer ikke. Oplys error_id til den driftsansvarlige."}},
                   description="Log ind med en af de fem medarbejderkonti under Authorize. "
                               "Adgangen til opslag og handlinger følger rollen.", redoc_url=None)
     hosts = ["127.0.0.1", "localhost", "testserver", "web"] + os.getenv("MBFOOD_HOSTS", "").split(",")
@@ -79,21 +109,21 @@ def create_app(engine=None):
 
     @app.middleware("http")
     async def observe(request, call_next):
-        code = 500
+        # Sidste stop før webserveren. Hold følsomme oplysninger ude af loggen, også ved ukendte fejl.
         try:
             response = await call_next(request)
-            code = response.status_code
-            response.headers["X-Content-Type-Options"] = "nosniff"
-            response.headers["Referrer-Policy"] = "same-origin"
-            response.headers["X-Frame-Options"] = "DENY"
-            if not request.url.path.startswith("/static/"):
-                response.headers["Cache-Control"] = "no-store"
-            return response
-        finally:
-            if request.url.path not in ("/metrics", "/health"):
-                with lock:
-                    counters["requests"] += 1
-                    counters["errors"] += int(code >= 500)
+        except Exception as exc:  # noqa: BLE001
+            response = server_error(request, exc)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["X-Frame-Options"] = "DENY"
+        if not request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store"
+        if request.url.path not in ("/metrics", "/health"):
+            with lock:
+                counters["requests"] += 1
+                counters["errors"] += int(response.status_code >= 500)
+        return response
 
     def verify_login(request, role, password):
         address = request.client.host if request.client else "local"
