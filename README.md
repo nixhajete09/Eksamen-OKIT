@@ -12,19 +12,32 @@ Du skal bruge Docker med Compose og OpenSSL. Åbn projektmappen og kør:
 
 [Åbn MB FOOD](http://127.0.0.1:8200). Vælg **Indkøber** for at begynde. På egen computer kan du vælge en prøverolle med ét klik. Under **Skift rolle** kan du overtage næste medarbejders opgave. Den fælles installation kræver kontoens adgangskode. Kontonavnene står i tabellen. De fem individuelle koder findes ved `MBFOOD_PASSWORD_…` i den private indstillingsfil til den pågældende installation.
 
+## Hvad skal vi købe inden december?
+
+Vælg **Indkøber** og skift mellem **november** og **december** i søjlediagrammet. I alle ti år med opdigtede salgstal stiger salget af svinekam og stegeflæsk op til jul. Assistenten lærer det mønster af salgstallene og giver et skøn for hver måned i 2026.
+
+| Vare | Forventet salg i november | Forventet salg i december | Købsforslag til december på en frisk demo |
+| --- | ---: | ---: | ---: |
+| Svinekam | 44 | 80 | 80 |
+| Stegeflæsk | 33 | 59 | 59 |
+| Fiskefilet | 22 | 24 | 20 |
+| Grønne ærter | 9 | 10 | 0 |
+
+Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 under **Hvordan er forslaget beregnet?** Vælg frit mellem månederne inden bestilling. De bruger samme lager. Et tryk på **Bestil** opretter en indkøbsordre i demoen. Ingen besked går til en virkelig leverandør.
+
 ## Prøv én handel
 
 På en frisk demo er 4 kasser fiskefilet tilbage. Følg numrene på dine egne kort, når du gør følgende.
 
 | Log ind som | Det gør du | Det kan den næste se |
 | --- | --- | --- |
-| Indkøber · `indkoeb` | Se det simulerede forslag om 20 kasser og vælg **Bestil hos Nordhavn Fisk**. | En indkøbsordre med I-nummer. Bestillingen giver først lagerbeholdning, når kasserne bliver modtaget. |
+| Indkøber · `indkoeb` | Vælg december. Find Fiskefilet hos Nordhavn Fisk og vælg **Bestil 20 kasser**. | En indkøbsordre med I-nummer. Bestillingen giver først lagerbeholdning, når kasserne bliver modtaget. |
 | Varemodtager · `modtagelse` | Åbn indkøbsordren, skriv partimærket `FISK-02` og modtag alle 20 kasser. | Et nyt P-nummer med 20 kasser. Der er nu 24 kasser fiskefilet på lageret, når de 4 fra før tælles med. |
 | Lageransvarlig · `lager` | Åbn det nye parti, angiv `Køl A3` og vælg **Klar til salg**. | De 20 kasser kan nu sælges. Rollen kan ændre partiets lagerplads og status. |
 | Salg · `salg` | Åbn kunden K28475, sælg 6 kasser fiskefilet og udlevér dem fra `FISK-02` på den nye salgsordre. | Den nye O-ordre er udleveret. Der er 14 kasser tilbage i partiet og 18 kasser fiskefilet på hele lageret. Ordren har et link til betalingen. |
 | Økonomi · `oekonomi` | Find samme O-nummer, åbn betalingen og markér den som betalt, når pengene er modtaget. | Betalingen på 1.500 kr. kan genfindes fra både kundeprofilen og ordren. |
 
-Indkøbsassistenten er en **mock**. Den viser et fast forslag, når der er højst fire kasser fiskefilet og ingen åbne køb af varen. Eksemplet viser, hvad en fremtidig assistent kan hjælpe med. Forslaget bliver til en ordre, når indkøberen vælger at bestille. Efter en genstart fortsætter demoen med de allerede gemte handler.
+Hvis 18 af de 20 kasser kommer i dag, har vi 22 på lager og 2 på vej. Tilsammen dækker de de forventede 24. Efter en genstart fortsætter demoen med de gemte handler. [Sådan virker prognosen](ARCHITECTURE.md#hvordan-ved-vi-hvad-vi-skal-købe)
 
 ## Giv en besked videre
 

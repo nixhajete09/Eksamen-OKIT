@@ -14,6 +14,8 @@ class InputFields(BaseModel):
 
 class Buy(InputFields):
     product_id: str
+    month: Quantity = Field(description="Planmåned i demoåret 2026, fra 1 til 12.")
+    quantity: Quantity = Field(description="Det foreslåede køb i kasser. Hent et nyt forslag, hvis det er ændret.")
 
 
 class Receive(InputFields):
@@ -64,7 +66,8 @@ def example(number, summary, **fields):
 
 
 ACTION_EXAMPLES = {
-    "buy": example(1, "buy · Indkøb bestiller forslagets 20 kasser", product_id="V10001"),
+    "buy": example(1, "buy · Indkøb godkender 20 kasser fiskefilet til december",
+                   product_id="V10001", month=12, quantity=20),
     "receive": example(2, "receive · Varemodtagelsen modtager alle 20 kasser", purchase_id="I40002", quantity=20, lot="FISK-02"),
     "place": example(3, "place · Lageret placerer partiet", lot_id="P50002", location="Køl A3", status="Klar til salg"),
     "sell": example(4, "sell · Salg sælger 6 kasser til Havnekøkkenet", customer_id="K28475", product_id="V10001", quantity=6),

@@ -4,12 +4,28 @@ Medarbejderne bruger samme FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gem
 
 ```mermaid
 flowchart LR
+   F[Salgsprognose og lager] --> G[Indkøber godkender]
+   G --> I
    I[Indkøbsordre] --> P[Lagerparti]
    P --> U[Udlevering]
    K[Kunde] --> O[Salgsordre]
    O --> U
    O --> B[Betaling]
 ```
+
+## Hvordan ved vi, hvad vi skal købe?
+
+Indkøbsassistenten er en [domæneservice i appen](app/purchasing.py). Den besvarer to spørgsmål. Hvor meget regner vi med at sælge i den valgte måned? Hvor meget mangler vi på lageret for at kunne levere det?
+
+**Først beregner vi salget.** [Demofilen](app/demosalg.csv) indeholder 480 simulerede månedstal for fire varer fra 2016 til 2025. De er lavet med forskellige sæsoner, årlig udvikling og tilfældige udsving. Hver vare skal have tolv tal pr. år. En manglende måned kan betyde noget andet end nul solgte kasser.
+
+For hver vare bruger vi [lineær regression](https://docs.python.org/3/library/statistics.html#statistics.linear_regression) til at lære udviklingen i det gennemsnitlige månedssalg år for år. Vi beregner, hvor meget hver måned plejer at ligge over eller under gennemsnittet. De to dele giver [en prognose med sæson og tendens](https://otexts.com/fpp3/regression.html). Vi afrunder til hele kasser og sætter negative skøn til nul. Vi kan flytte en salgstop fra juli til februar i en [prøve](tests/test_purchasing.py) og se, at modellen følger med. Der er ingen særregel for jul.
+
+**Så regner vi på lageret.** Forventet nyt salg og allerede lovede kasser skal dækkes. Vi trækker kasser på lager og på vej fra. Varer til kontrol holdes udenfor. De fire kasser fiskefilet på lager giver et forslag på 20, når salget skønnes til 24. Indkøberen kan se beregningen i appen eller via `GET /api/indkoebsforslag?maaned=12` i Swagger. Serveren kontrollerer antallet igen ved godkendelse, så en gammel side ikke udløser et ekstra køb.
+
+**Hvordan klarede modellen sig?** Vi trænede på 2016–2024 og [holdt hele 2025 ude af træningen](https://otexts.com/fpp3/toolbox.html). De 48 skøn for 2025 ramte i gennemsnit 1,42 kasser ved siden af pr. vare pr. måned. Hvis vi blot gentog samme måned i 2024, var fejlen 2,67. Vi tog den absolutte forskel hver gang, så for høje og for lave skøn ikke udlignede hinanden. Til forslagene for 2026 bruger vi alle ti år.
+
+**Hvad kan vi ikke konkludere?** Resultatet siger noget om demodataene. Inden drift skal modellen afprøves på MB FOODs egne salgstal. Vi antager, at åbne indkøb kommer i tide. Når vi skifter måned, sammenligner vi forskellige behov med samme lager. Vi fremskriver hverken leverancer, tidligere måneders forbrug eller udløbsdatoer. Nye handler i demoen ændrer lageret med det samme. De indgår ikke i træningsfilen.
 
 ## Hvem kan gøre hvad?
 

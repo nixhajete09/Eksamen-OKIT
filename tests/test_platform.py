@@ -11,16 +11,30 @@ def apply(db, role, action, **fields):
     return backend.act(db, role, action, request_id=str(uuid4()), **fields)
 
 
+def december_fish(db):
+    plan = backend.dashboard(db, "indkoeb", month=12)["plan"]
+    return next(item for item in plan["items"] if item["product_id"] == "V10001")
+
+
 def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
-    suggestion = backend.dashboard(db, "indkoeb")["suggestion"]
-    assert (suggestion["product_id"], suggestion["stock"], suggestion["quantity"]) == ("V10001", 4, 20)
-    order = apply(db, "indkoeb", "buy", product_id="V10001")["id"]
-    assert backend.dashboard(db, "indkoeb")["suggestion"]["incoming"] == 20
+    fish = december_fish(db)
+    assert (fish["target"], fish["stock"], fish["quantity"]) == (24, 4, 20)
+    order = apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)["id"]
+    ordered = december_fish(db)
+    assert (ordered["stock"], ordered["incoming"], ordered["quantity"]) == (4, 20, 0)
+    shared = backend.detail(db, "lager", "V10001")["history"][0]["text"]
+    assert "20 kasser" in shared and "24 kasser" not in shared
     a = apply(db, "modtagelse", "receive", purchase_id=order, quantity=18, lot="FISK-A")["id"]
     assert backend.detail(db, "modtagelse", order)["remaining"] == 2
+    partial = december_fish(db)
+    assert (partial["stock"], partial["incoming"], partial["quantity"]) == (22, 2, 0)
+    with pytest.raises(backend.Problem) as outdated:
+        apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)
+    assert outdated.value.status == 409
     assert backend.detail(db, "salg", "V10001")["available"] == 4
     apply(db, "lager", "place", lot_id=a, location="Køl C1", status="Klar til salg")
     sale = apply(db, "salg", "sell", customer_id="K28475", product_id="V10001", quantity=8)["id"]
+    assert december_fish(db)["quantity"] == 8
     assert backend.detail(db, "salg", sale)["history"][0]["role"] == "salg"
     assert backend.detail(db, "salg", "V10001")["available"] == 14
     assert backend.detail(db, "lager", "V10001")["stock"] == 22
@@ -89,7 +103,7 @@ def test_two_checks_cannot_order_or_sell_the_same_boxes_twice(db):
             return exc.status
 
     for role, action, fields in [
-        ("indkoeb", "buy", {"product_id": "V10001"}),
+        ("indkoeb", "buy", {"product_id": "V10001", "month": 12, "quantity": 20}),
         ("salg", "sell", {"product_id": "V10001", "customer_id": "K28475", "quantity": 4}),
     ]:
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -99,7 +113,7 @@ def test_two_checks_cannot_order_or_sell_the_same_boxes_twice(db):
 
 
 def test_receipt_replay_and_new_dellevering_of_same_supplier_lot(db):
-    buy = apply(db, "indkoeb", "buy", product_id="V10001")["id"]
+    buy = apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)["id"]
     fields = {"purchase_id": buy, "quantity": 18, "lot": "FISK-A"}
     key = str(uuid4())
     first = backend.act(db, "modtagelse", "receive", request_id=key, **fields)
@@ -113,6 +127,7 @@ def test_receipt_replay_and_new_dellevering_of_same_supplier_lot(db):
     assert all(event["kind"] == "event" for event in events)
     assert backend.detail(db, "lager", "V10001")["history"][0]["role"] == "modtagelse"
     apply(db, "lager", "place", lot_id=first["id"], location="Køl A3", status="Til kontrol")
+    assert december_fish(db)["quantity"] == 18
     second = apply(db, "modtagelse", "receive", **(fields | {"quantity": 2}))
     assert second["id"] != first["id"]
     assert backend.detail(db, "lager", second["id"])["status"] == "Modtaget"

@@ -95,8 +95,19 @@ def main():
     assert "Swagger UI" in request(web + "/docs").decode()
     assert "/api/soeg" in json.loads(request(web + "/openapi.json"))["paths"]
     denied(lambda: request(web + "/metrics"), 403)
-    denied(lambda: act("lager", "buy", product_id="V10001"), 403)
-    order = act("indkoeb", "buy", product_id="V10001")
+    denied(lambda: api("lager", "/api/indkoebsforslag"), 403)
+    denied(lambda: act("lager", "buy", product_id="V10001", month=12, quantity=20), 403)
+
+    def forecast(month):
+        plan = api("indkoeb", f"/api/indkoebsforslag?maaned={month}")
+        return {p["product_id"]: p for p in plan["items"]}
+
+    november, december = forecast(11), forecast(12)
+    for code in ("V10003", "V10004"):
+        assert december[code]["target"] > november[code]["target"]
+    assert december["V10001"]["quantity"] == 20
+    order = act("indkoeb", "buy", product_id="V10001", month=12, quantity=20)
+    assert forecast(12)["V10001"]["quantity"] == 0
     batch = act("modtagelse", "receive", purchase_id=order, quantity=20, lot="PRØVE-FISK")
     note = "Alle 20 kasser er talt ved rampen."
     act("modtagelse", "note", card_id=order, text=note)

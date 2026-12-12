@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#153e38">
   <title>{% block title %}Lagerplatform{% endblock %} · MB FOOD</title>
   <link href="/static/platform.css" rel="stylesheet">
+  {% block styles %}{% endblock %}
 </head>
 <body>
   <a class="skip" href="#main">Spring til indhold</a>
@@ -16,7 +17,8 @@
         <a class="brandlink" href="/">{{ brand() }}</a>
         <div class="rail-caption">Arbejdsplads</div>
         <nav aria-label="Hovedmenu">
-          <a href="/" class="{{ 'on' if active == 'start' }}">{{ icon('home') }}Overblik</a>
+          <a href="/{% if plan_month and role == 'indkoeb' %}?maaned={{ plan_month }}{% endif %}"
+             class="{{ 'on' if active == 'start' }}">{{ icon('home') }}Overblik</a>
           {% for k in access[role] %}
             <a href="/{{ kinds[k][0] }}" class="{{ 'on' if active == k }}">{{ icon(kinds[k][2]) }}{{ plural[k] }}</a>
           {% endfor %}

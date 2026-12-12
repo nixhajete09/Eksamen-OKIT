@@ -9,3 +9,7 @@ Vi fandt en ny vej, som passede bedre. Codex byggede de fem roller og det sammen
 ## Historik og noter
 
 Codex tilføjede [historik på seks slags kort](https://github.com/nixhajete09/Eksamen-OKIT/issues/35) samt prøver i Docker og GitHub Actions. I en særskilt browserprøve modtog varemodtagelsen 18 af 20 kasser og skrev, at de sidste to kom næste dag. Indkøberen kunne læse noten og se, at der stadig manglede to kasser. Økonomi blev afvist på samme link.
+
+## Indkøb før en travl måned
+
+Codex lavede de simulerede salgstal, [sæsonprognosen](https://github.com/nixhajete09/Eksamen-OKIT/issues/37), indkøbssiden og prøverne. I en særskilt demo bestilte indkøberen 44 kasser svinekam. Da 40 var modtaget og 4 på vej, foreslog appen at købe yderligere 36 til et forventet salg på 80. Modellen blev også prøvet med et år holdt ude af træningen og med en salgstop flyttet til en anden måned.

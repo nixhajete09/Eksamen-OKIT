@@ -16,7 +16,12 @@
     </div>
   </div>
   {% if saved %}
-    <p class="saved" role="status">{{ icon('check') }} Gemt på {{ item.id }}.</p>
+    <p class="saved" role="status">
+      {{ icon('check') }} Gemt på {{ item.id }}.
+      {% if role == 'indkoeb' and k == 'indkoeb' and plan_month %}
+        <a href="/?maaned={{ plan_month }}">Tilbage til forslag for {{ months[plan_month - 1] }}</a>
+      {% endif %}
+    </p>
   {% endif %}
 
   <div class="split">
