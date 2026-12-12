@@ -19,7 +19,7 @@ from sqlalchemy import URL, create_engine, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import backend, security
+from app import backend, purchasing, security
 from app.api_inputs import ACTION_EXAMPLES, ActionBody, ActionName
 
 ROOT = Path(__file__).parent
@@ -36,7 +36,7 @@ KINDS = {
 PLURAL = {"vare": "Varer", "indkoeb": "Indkøbsordrer", "parti": "Lagerpartier",
           "kunde": "Kunder", "ordre": "Salgsordrer", "betaling": "Betalinger"}
 ROLE_INFO = {
-    "indkoeb": ("spark", "Se indkøbsforslaget og bestil hos leverandøren."),
+    "indkoeb": ("spark", "Se sæsonens indkøbsforslag og bestil hos leverandøren."),
     "modtagelse": ("truck", "Tæl leveringen og registrér partiet."),
     "lager": ("layers", "Placér et parti og gør det klar til salg."),
     "salg": ("users", "Find kunden, opret ordren og udlevér varerne."),
@@ -197,6 +197,13 @@ def create_app(engine=None):
     def api_search(q: str = "", role: str = Depends(api_role)):
         return backend.search(app.state.db, role, q)
 
+    @app.get("/api/indkoebsforslag", tags=["Indkøb"], summary="Se forventet salg og indkøbsforslag",
+             description="Kun for indkøberen. Prognosen bygger på 10 års simuleret salg. "
+                         "Brug product_id, month og quantity til at godkende et køb med buy.")
+    def proposals(maaned: int = Query(12, ge=1, le=12, description="Måned i demoåret 2026"),
+                  role: str = Depends(api_role)):
+        return backend.purchase_plan(app.state.db, role, maaned)
+
     @app.get("/api/kort/{nummer}", tags=["Kartotek"], summary="Åbn et kort med historik og tilknyttede kort")
     def api_card(nummer: str, role: str = Depends(api_role),
                  before: int | None = Query(None, ge=1, le=2147483647,
@@ -237,11 +244,13 @@ def create_app(engine=None):
         return response
 
     @app.get("/", include_in_schema=False)
-    def home(request: Request):
+    def home(request: Request, maaned: str = "12"):
         identity = session(request)
         if not identity or identity[0] == "guest":
             return redirect("/login")
-        return page(request, "home.html", data=backend.dashboard(app.state.db, identity[0]), active="start")
+        data = backend.dashboard(app.state.db, identity[0], month=maaned)
+        return page(request, "home.html", data=data, plan_month=data["plan"]["month"] if data["plan"] else None,
+                    months=purchasing.MONTHS, years=purchasing.YEARS, active="start")
 
     @app.get("/Soeg", include_in_schema=False)
     def search(request: Request, q: str = ""):
@@ -262,6 +271,8 @@ def create_app(engine=None):
         result = await run_in_threadpool(backend.act, app.state.db, identity[0], action, **form)
         if action == "note":
             return redirect(result["path"] + "?gemt=note#historik")
+        if action == "buy":
+            return redirect(result["path"] + "?gemt=1&maaned=" + str(int(form["month"])))
         return redirect(result["path"] + "?gemt=1")
 
     def kind_for(group):
@@ -269,6 +280,7 @@ def create_app(engine=None):
 
     @app.get("/{group}/{nummer}", include_in_schema=False)
     def card(request: Request, group: str, nummer: str, gemt: str = "",
+             maaned: int | None = Query(None, ge=1, le=12),
              before: int | None = Query(None, ge=1, le=2147483647)):
         identity = session(request)
         if not identity or identity[0] == "guest":
@@ -278,6 +290,7 @@ def create_app(engine=None):
             raise HTTPException(404, "Adressen findes ikke.")
         item = backend.detail(app.state.db, identity[0], nummer, before=before)
         return page(request, "detail.html", item=item, active=kind, saved=gemt == "1",
+                    plan_month=maaned, months=purchasing.MONTHS,
                     note_saved=gemt == "note", earlier=before is not None,
                     data=backend.dashboard(app.state.db, identity[0]))
 

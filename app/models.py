@@ -3,6 +3,7 @@ from sqlalchemy import (
     BigInteger, CheckConstraint, Column, DateTime, ForeignKey, Identity, Index, Integer,
     JSON, MetaData, String, Table, func, select, text,
 )
+from sqlalchemy.dialects.postgresql import insert
 
 metadata = MetaData()
 
@@ -80,6 +81,13 @@ def initialize(engine):
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('mbfood.platform.setup'))"))
         metadata.create_all(conn)
+        # Tilføj de nye demovarer også på en installation med køb og historik.
+        new_products = insert(products).values([
+            {"id": 10003, "name": "Svinekam", "supplier": "Engdal Kød", "price_ore": 45000},
+            {"id": 10004, "name": "Stegeflæsk", "supplier": "Engdal Kød", "price_ore": 32500},
+        ])
+        if conn.execute(new_products.on_conflict_do_nothing(index_elements=["id"])).rowcount:
+            conn.execute(text("SELECT setval(pg_get_serial_sequence('mb_products', 'id'), max(id)) FROM mb_products"))
         if conn.scalar(select(products.c.id).where(products.c.id == 10001)):
             return
         conn.execute(products.insert(), [

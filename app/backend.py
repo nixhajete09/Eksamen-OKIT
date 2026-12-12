@@ -6,7 +6,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select, text
 
-from . import models as db
+from . import models as db, purchasing
 from .models import initialize
 from .security import ROLES
 
@@ -37,10 +37,11 @@ QUERIES = {
     "vare": """
         SELECT p.id, p.name AS title, p.supplier, p.price_ore,
                coalesce(l.stock, 0) AS stock, coalesce(l.ready, 0) AS ready,
-               coalesce(s.reserved, 0) AS reserved
+               coalesce(l.held, 0) AS held, coalesce(s.reserved, 0) AS reserved
         FROM mb_products p
         LEFT JOIN (
             SELECT i.product_id, sum(l.quantity) AS stock,
+                   sum(CASE WHEN l.status = 'Til kontrol' THEN l.quantity ELSE 0 END) AS held,
                    sum(CASE WHEN l.status = 'Klar til salg' THEN l.quantity ELSE 0 END) AS ready
             FROM mb_lots l JOIN mb_purchases i ON i.id = l.purchase_id GROUP BY i.product_id
         ) l ON l.product_id = p.id
@@ -152,19 +153,21 @@ def _one(conn, kind, number):
     return rows[0]
 
 
-def _suggestion(conn):
-    product = _one(conn, "vare", 10001)
-    purchases = _rows(conn, "indkoeb", "product_id = :product_id AND ordered > received", product_id=10001)
-    incoming = sum(order["remaining"] for order in purchases)
-    quantity = 20 if product["stock"] <= 4 and incoming == 0 else 0
-    if incoming:
-        reason = f"Der er allerede bestilt fiskefilet. Vi venter stadig på {incoming} kasser."
-    elif quantity:
-        reason = f'Der er {product["stock"]} kasser fiskefilet på lager. I dette eksempel foreslår assistenten en levering på 20 kasser.'
-    else:
-        reason = "Der er mere end 4 kasser fiskefilet på lager. Prøvescenariet har ingen bestilling lige nu."
-    return {"product_id": product["id"], "product": product["title"], "supplier": product["supplier"],
-            "stock": product["stock"], "incoming": incoming, "target": 24, "quantity": quantity, "reason": reason}
+def _purchase_plan(conn, role, month):
+    if role != WRITE["buy"]:
+        raise Problem(403, "Kun indkøberen kan se og godkende indkøbsforslag.")
+    if not re.fullmatch(r"[1-9]|1[0-2]", str(month)):
+        raise Problem(422, "Vælg en måned fra januar til december.")
+    incoming = {}
+    for order in _rows(conn, "indkoeb", "ordered > received"):
+        product = order["product_id"]
+        incoming[product] = incoming.get(product, 0) + order["remaining"]
+    return purchasing.plan(_rows(conn, "vare"), incoming, int(month))
+
+
+def purchase_plan(engine, role, month):
+    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
+        return _purchase_plan(conn, role, month)
 
 
 def _visible(role, row):
@@ -173,13 +176,13 @@ def _visible(role, row):
     return row
 
 
-def dashboard(engine, role):
+def dashboard(engine, role, month=None):
     kinds = _access(role)
     with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
         lists = {kind: [_visible(role, row) for row in _rows(conn, kind, limit=100)] for kind in kinds}
         counts = {kind: conn.scalar(text("SELECT count(*) FROM (" + QUERIES[kind] + ") a")) for kind in kinds}
-        suggestion = _suggestion(conn) if role == "indkoeb" else None
-    return {"role": role, "lists": lists, "counts": counts, "suggestion": suggestion}
+        plan = _purchase_plan(conn, role, month) if role == "indkoeb" and month is not None else None
+    return {"role": role, "lists": lists, "counts": counts, "plan": plan}
 
 
 def search(engine, role, query=""):
@@ -323,15 +326,20 @@ def _boxes(count):
 
 
 def _buy(conn, role, fields):
-    proposal = _suggestion(conn)
-    if fields.get("product_id") != proposal["product_id"]:
-        raise Problem(422, "Vælg varen fra assistentens prøveforslag.")
-    if not proposal["quantity"]:
-        raise Problem(409, proposal["reason"])
+    # Genberegn under samme lås som selve købet. En anden kan have bestilt i mellemtiden.
+    plan = _purchase_plan(conn, role, fields["month"])
+    proposal = next((p for p in plan["items"] if p["product_id"] == fields["product_id"]), None)
+    if not proposal:
+        raise Problem(422, "Vælg en vare fra indkøbsassistenten.")
+    if _quantity(fields["quantity"]) != proposal["quantity"]:
+        raise Problem(409, "Antallet passer ikke længere til forslaget. Åbn overblikket igen før køb.")
     number = conn.scalar(db.purchases.insert().values(
-        product_id=10001, ordered=proposal["quantity"],
+        product_id=_number("vare", proposal["product_id"]), ordered=proposal["quantity"],
     ).returning(db.purchases.c.id))
-    message = f'Der er bestilt {_boxes(proposal["quantity"])} fiskefilet hos Nordhavn Fisk.'
+    month = purchasing.MONTHS[plan["month"] - 1]
+    # Andre roller må følge købet på kortet. Prognosen er kun til indkøberen.
+    message = (f'Bestilte {_boxes(proposal["quantity"])} {proposal["product"].lower()} hos {proposal["supplier"]} '
+               f'til {month} {plan["year"]} efter indkøbsassistentens forslag.')
     _record(conn, role, message, _id("indkoeb", number), proposal["product_id"])
     return _result("indkoeb", number, message)
 
@@ -441,7 +449,7 @@ HANDLERS = {"buy": _buy, "receive": _receive, "place": _place, "customer": _cust
 
 
 ACTION_FIELDS = {
-    "buy": {"product_id"}, "receive": {"purchase_id", "quantity", "lot"},
+    "buy": {"product_id", "month", "quantity"}, "receive": {"purchase_id", "quantity", "lot"},
     "place": {"lot_id", "location", "status"}, "customer": {"name"},
     "sell": {"customer_id", "product_id", "quantity"},
     "dispatch": {"order_id", "lot_id", "quantity"}, "pay": {"order_id"},

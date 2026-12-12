@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - name: Start en ny lokal platform og dens driftsoversigt
         run: ./ops/start.sh
-      - name: Afprøv roller, lagerregnskab og genindsendelse
+      - name: Afprøv sæsonprognosen, roller og lagerregnskab
         run: docker compose --env-file .env.platform run --build --rm tests
       - name: Læs noten fra modtagelsen, følg betalingen og find lageret i Grafana
         run: python3 ops/check-demo.py

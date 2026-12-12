@@ -9,6 +9,7 @@ class Forms(HTMLParser):
     def __init__(self, html):
         super().__init__()
         self.values = {}
+        self.purchases = {}
         self.action = None
         self.feed(html)
 
@@ -22,6 +23,9 @@ class Forms(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag == "form":
+            if self.action == "/arbejde/buy":
+                fields = self.values[self.action]
+                self.purchases[fields["product_id"]] = fields
             self.action = None
 
 
@@ -34,7 +38,8 @@ def login(client, role, page="/"):
 
 def act(client, page, action, **values):
     path = "/arbejde/" + action
-    form = Forms(page.text).values[path]
+    forms = Forms(page.text)
+    form = forms.purchases[values.pop("product_id")] if action == "buy" else forms.values[path]
     result = client.post(path, data=form | values)
     assert result.status_code == 200
     return result
@@ -44,8 +49,11 @@ def test_five_logins_share_a_purchase_lot_sale_and_payment(client, db, monkeypat
     for role in backend.ROLES:
         monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
 
-    home = login(client, "indkoeb")
-    assert "Simuleret forslag" in home.text and "20 kasser" in home.text
+    login(client, "indkoeb")
+    home = client.get("/?maaned=12")
+    assert "AI-indkøbsassistent" in home.text
+    fish = Forms(home.text).purchases["V10001"]
+    assert (fish["month"], fish["quantity"]) == ("12", "20")
     bought = act(client, home, "buy", product_id="V10001")
     receipt = login(client, "modtagelse", bought.url.path)
     lot = act(client, receipt, "receive", quantity="20", lot="FISK-DEMO")
@@ -67,6 +75,59 @@ def test_five_logins_share_a_purchase_lot_sale_and_payment(client, db, monkeypat
     assert backend.detail(db, "oekonomi", order["payment_id"])["amount_ore"] == 150000
     assert backend.detail(db, "lager", "V10001")["stock"] == 18
     assert backend.detail(db, "lager", lot.url.path.split("/")[-1])["quantity"] == 14
+
+
+def test_purchase_plan_requires_purchasing_role_and_valid_month(client, monkeypatch):
+    for role in ("indkoeb", "lager"):
+        monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
+    api = "/api/indkoebsforslag"
+    auth = ("indkoeb", "for-test-only")
+    assert client.get(api + "?maaned=12").status_code == 401
+    assert client.get(api + "?maaned=12", auth=("lager", "for-test-only")).status_code == 403
+    assert not Forms(login(client, "lager").text).purchases
+    for month in (0, 13):
+        assert client.get(api, params={"maaned": month}, auth=auth).status_code == 422
+    for fields in ({"month": 12}, {"quantity": 20}):
+        body = {"request_id": str(uuid4()), "fields": {"product_id": "V10001", **fields}}
+        assert client.post("/api/handlinger/buy", json=body, auth=auth).status_code == 422
+
+
+def test_purchaser_can_approve_the_selected_months_proposal_for_one_product(client, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    auth = ("indkoeb", "for-test-only")
+    login(client, "indkoeb")
+
+    def proposals(month):
+        response = client.get("/api/indkoebsforslag", params={"maaned": month}, auth=auth)
+        assert response.status_code == 200
+        plan = response.json()
+        assert (plan["year"], plan["month"]) == (2026, month)
+        if month == 12:
+            assert plan["seasonal_rises"] == ["stegeflæsk", "svinekam"]
+        items = {item["product_id"]: item for item in plan["items"]}
+        forms = Forms(client.get("/", params={"maaned": month}).text).purchases
+        for product in ("V10003", "V10004"):
+            assert forms[product]["month"] == str(month)
+            assert forms[product]["quantity"] == str(items[product]["quantity"])
+        return items, forms
+
+    november, _ = proposals(11)
+    december, forms = proposals(12)
+    for product in ("V10003", "V10004"):
+        assert december[product]["target"] > november[product]["target"]
+
+    # Et ændret antal i de skjulte felter må ikke oprette et køb.
+    pork = forms["V10003"]
+    changed = pork | {"quantity": str(int(pork["quantity"]) + 1)}
+    assert client.post("/arbejde/buy", data=changed).status_code == 409
+    bought = client.post("/arbejde/buy", data=pork)
+    assert bought.status_code == 200
+    assert 'href="/?maaned=12"' in bought.text
+    order_id = bought.url.path.split("/")[-1]
+    order = client.get("/api/kort/" + order_id, auth=auth).json()
+    assert (order["product_id"], order["ordered"]) == ("V10003", december["V10003"]["quantity"])
+    assert [(e["kind"], e["role"]) for e in order["history"]] == [("event", "indkoeb")]
+    assert "december 2026" in order["history"][0]["text"]
 
 
 def test_demo_switch_direct_links_swagger_and_form_protection(client, db, monkeypatch):
@@ -94,7 +155,8 @@ def test_demo_switch_direct_links_swagger_and_form_protection(client, db, monkey
 def test_receiving_can_leave_a_note_for_purchasing_but_finance_cannot_access_it(client, monkeypatch):
     for role in ("indkoeb", "modtagelse", "oekonomi"):
         monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
-    purchase = act(client, login(client, "indkoeb"), "buy", product_id="V10001")
+    login(client, "indkoeb")
+    purchase = act(client, client.get("/?maaned=12"), "buy", product_id="V10001")
     receipt = login(client, "modtagelse", purchase.url.path)
     act(client, receipt, "receive", quantity="18", lot="FISK-02")
     form = Forms(client.get(purchase.url.path).text).values["/arbejde/note"]
