@@ -33,3 +33,7 @@ Codex byggede [øvelser til alle fem roller](https://github.com/nixhajete09/Eksa
 ## Kode og sikkerhed ved hvert push
 
 Codex tilføjede [tre kontroller i GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/issues/45) og flyttede prøven af appens databasekonto til [et lille Python-script](../../ops/check-role.py). [Første kørsel](https://github.com/nixhajete09/Eksamen-OKIT/actions/runs/49022795814) stoppede ved Ruff før Docker. Codex rettede de 18 fund og kørte alle 23 Docker-prøver lokalt med godkendt resultat.
+
+## Sikkerhedskopi og adgang
+
+Codex tilføjede [en gendannelsesprøve og et adgangstjek](https://github.com/nixhajete09/Eksamen-OKIT/issues/52). I en separat testdatabase stemte alle ni tabeller med originalen, både lokalt med 30 kasser og på Azure med 16. Salg kunne se kunden, og Lager blev afvist. En lokal prøve med hurtiglogin slået til stoppede som forventet. Azure beholdt sin appversion.
