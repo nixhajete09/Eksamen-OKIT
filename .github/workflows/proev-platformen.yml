@@ -1,9 +1,12 @@
-name: Kan fem medarbejdere følge samme vare?
+name: CI · Tjek koden og prøv vareforløbet
+
 on:
+  push:
+    # Udgivelsen kalder selv denne prøve på main og ved versionsmærker.
+    branches-ignore: [main]
+    tags-ignore: ['v*']
   pull_request:
     branches: [dev, main]
-  push:
-    branches: [dev]
   workflow_call:
 
 permissions:
@@ -14,23 +17,39 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
-      - name: Hent den foreslåede version
+      - name: Hent koden
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Start en ny lokal platform og dens driftsoversigt
-        run: ./ops/start.sh
-      - name: Afprøv sæsonprognosen, de fem rolledemoer og lagerregnskabet
-        run: docker compose --env-file .env.platform run --build --rm tests
-      - name: Tjek at appens egen konto kan køre øvelsen med særskilte prøvedata
+
+      - name: Hent værktøjerne til kodekontrol
         run: |
-          docker compose --env-file .env.platform exec -T web python -c '
-          from sqlalchemy import create_engine
-          from app import demo, main
-          result = demo.exercise(create_engine(main.database_url()), "oekonomi")
-          assert result["item"]["shipped"] == 6'
-      - name: Læs noten fra modtagelsen, følg betalingen og find lageret i Grafana
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -q ruff==0.17.7 bandit==1.9.4 pip-audit==2.10.1
+
+      - name: Find kodefejl med Ruff
+        run: .venv/bin/ruff check app tests ops
+
+      - name: Find usikker Python-kode med Bandit
+        run: .venv/bin/bandit -q -r app ops --severity-level medium --confidence-level medium
+
+      - name: Start platformen med Docker
+        run: ./ops/start.sh
+
+      - name: Tjek appens pakker for kendte sårbarheder med pip-audit
+        run: |
+          docker compose --env-file .env.platform exec -T web python -m pip --no-cache-dir freeze --all > "$RUNNER_TEMP/pakker.txt"
+          .venv/bin/pip-audit --strict --disable-pip --no-deps -r "$RUNNER_TEMP/pakker.txt"
+
+      - name: Test prognosen, rollerne og lageret
+        run: docker compose --env-file .env.platform run --build --rm tests
+
+      - name: Prøv rolledemoen med appens egen databasekonto
+        run: docker compose --env-file .env.platform exec -T web python - < ops/check-role.py
+
+      - name: Følg en handel til betaling og tjek lageret i Grafana
         run: python3 ops/check-demo.py
-      - name: Luk prøven og fjern runnerens prøvedata
+
+      - name: Stop Docker og fjern prøvedata
         if: always() && hashFiles('.env.platform') != ''
         run: docker compose --env-file .env.platform --profile test down --volumes
