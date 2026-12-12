@@ -6,12 +6,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
 from time import monotonic
+from typing import Annotated
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import Body, Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -110,7 +111,7 @@ def create_app(engine=None):
             attempts[address] = (start, failed + 1)
             return False
 
-    def api_role(request: Request, credentials: HTTPBasicCredentials | None = Depends(basic)):
+    def api_role(request: Request, credentials: Annotated[HTTPBasicCredentials | None, Depends(basic)]):
         if not credentials or not verify_login(request, credentials.username, credentials.password):
             raise HTTPException(401, "Vælg en konto under Authorize.", headers={"WWW-Authenticate": "Basic"})
         return credentials.username
@@ -218,7 +219,7 @@ def create_app(engine=None):
                           "receive, place, sell, dispatch og pay. Brug de numre, din platform viser. "
                           "Skift konto under Authorize til den medarbejder, som udfører næste trin. "
                           "Med note kan du skrive på et kort, som din rolle har adgang til.")
-    def api_act(handling: ActionName, body: ActionBody = Body(openapi_examples=ACTION_EXAMPLES),
+    def api_act(handling: ActionName, body: Annotated[ActionBody, Body(openapi_examples=ACTION_EXAMPLES)],
                 role: str = Depends(api_role)):
         fields = body.fields.model_dump()
         fields["request_id"] = body.request_id
@@ -232,9 +233,9 @@ def create_app(engine=None):
     def sign_in(request: Request, role: str = Form(), csrf: str = Form(), password: str = Form(""),
                 demo: str = Form(""), next_path: str = Form("")):
         verify_form(request, csrf)
-        if not (demo == "1" and local_demo(request) and role in security.ROLES):
-            if not verify_login(request, role, password):
-                return login_page(request, "Konto og adgangskode passer ikke sammen.", next_path)
+        demo_login = demo == "1" and local_demo(request) and role in security.ROLES
+        if not demo_login and not verify_login(request, role, password):
+            return login_page(request, "Konto og adgangskode passer ikke sammen.", next_path)
         response = redirect(next_card(next_path, role))
         set_cookie(response, security.new_session(role))
         return response

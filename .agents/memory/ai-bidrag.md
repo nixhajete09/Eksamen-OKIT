@@ -17,3 +17,7 @@ Codex lavede de simulerede salgstal, [sæsonprognosen](https://github.com/nixhaj
 ## Prøv en medarbejders opgave
 
 Codex byggede [øvelser til alle fem roller](https://github.com/nixhajete09/Eksamen-OKIT/issues/39) og fulgte fiskefileten i browseren fra indkøb til betaling. Browserprøven viste, at appkontoen manglede adgang til midlertidige tabeller. Det er rettet og indgår i GitHubs prøve. Docker-prøverne sammenligner de fælles data efter hvert trin og gentager øvelsen for alle fem roller.
+
+## Kode og sikkerhed ved hvert push
+
+Codex tilføjede [tre kontroller i GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/issues/45) og flyttede prøven af appens databasekonto til [et lille Python-script](../../ops/check-role.py). [Første kørsel](https://github.com/nixhajete09/Eksamen-OKIT/actions/runs/49022795814) stoppede ved Ruff før Docker. Codex rettede de 18 fund og kørte alle 23 Docker-prøver lokalt med godkendt resultat.
