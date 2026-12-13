@@ -63,3 +63,7 @@ Codex skrev [gruppens guide](../../ops/azure/demo.md) til [opgave #58](https://g
 I [opgave #64](https://github.com/nixhajete09/Eksamen-OKIT/issues/64) koblede Codex Grafana til fælleslagerets decemberplan og tilføjede datoer fra indkøb til udlevering. Salgsdatoen er et skøn ud fra prognosen og jævnt salg. Leverandørens vilkår er opdigtede. Salg skal tage det salgsklare parti, der udløber først.
 
 Codex prøvede de fem roller i Brave og opdaterede billederne i designgennemgangen. Alle 41 lokale Docker-prøver bestod. Med indkøberens læseadgang viste Grafana 159 kasser før købet, 139 efter bestilling og 145 efter salget. Den automatiske prøve afviste også en udløbet levering, forkert opbevaring og forkert rækkefølge ved udlevering. Den lokale gendannelse omfattede indkøbstallene og læseadgangen.
+
+I [opgave #68](https://github.com/nixhajete09/Eksamen-OKIT/issues/68) samlede Codex reglerne for lagerplads og salgsordre i [app/domain.py](../../app/domain.py). Demoen viser nu, at Salg reserverer en vare og først vælger parti ved udlevering. Ordren beregner restantal og beløb og giver én hændelse, når Økonomi registrerer betalingen.
+
+Alle 51 lokale Docker-prøver bestod. Vi prøvede blandt andet samme plads med små bogstaver, et parti sat til kontrol efter reservation og betaling efter 3 af 8 kasser. Da vi simulerede en fejl i historikken, forblev ordren ubetalt.

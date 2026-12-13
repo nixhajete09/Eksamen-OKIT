@@ -14,6 +14,20 @@ flowchart LR
    O --> B[Betaling]
 ```
 
+## Hvor ligger ansvaret?
+
+| Område | Hvad giver vi videre? |
+| --- | --- |
+| AI-indkøbsassistent | Indkøberen godkender forslaget. Varemodtageren får indkøbsordren med antal og krav til holdbarhed. |
+| Digital varemodtagelse | Varemodtageren aflæser mærket `FISK-02`. Lageret får et parti med eget nummer `P50002`, antal og udløbsdato. |
+| Lageroverblik | Salg reserverer et antal af varen `V10001`. Kommer det foreslåede parti til kontrol, vælger appen et andet salgsklart parti ved udlevering, hvis der er et. |
+
+[Forretningsreglerne](app/domain.py) kan [testes uden en database](tests/test_domain.py). Her er tre eksempler på DDD i appen.
+
+- **Lagerplads er et værdiobjekt.** `Køl A3` og `køl a3` er samme plads. En ny stavemåde giver ingen flytning i historikken.
+- **Salgsordren styrer betalingen.** Ordren samler reglerne for restantal, beløb og betaling. Den er derfor indgangen til aggregatet. Efter 3 af 8 kasser mangler der 5, og Økonomi må vente.
+- **Betaling registreret er en domænehændelse.** Første registrering giver én besked på hvert af kortene for betaling, ordre og kunde. [Appen](app/backend.py) gemmer betalingen og historikken sammen. Hvis det ene fejler, rulles begge dele tilbage.
+
 ## Hvordan ved vi, hvad vi skal købe?
 
 Indkøbsassistenten er en [domæneservice i appen](app/purchasing.py). Den besvarer tre spørgsmål. Hvor meget regner vi med at sælge i den valgte måned? Hvor meget mangler vi på lageret for at kunne levere det? Kan varerne holde til forventet salg?

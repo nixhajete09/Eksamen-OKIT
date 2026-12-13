@@ -21,8 +21,8 @@ Du skal bruge Docker med Compose, Python 3 og OpenSSL. Åbn projektmappen og kø
 | Indkøber | 1–2 min. | Sammenlign november og december. Vi forventer at sælge 240 kasser fiskefilet og har 40 på lager. De 200 nye kasser forventes solgt senest 26. december og kan holde til 31. december. Godkend købet. |
 | Varemodtager | 1 min. | Tjek følgesedlen mod indkøb `I40002`. Læs mærket `FISK-02`, tæl 200 kasser og skriv udløbsdatoen **31.12.2026**. |
 | Lageransvarlig | 1 min. | Tjek dato og krav om køl. Flyt `P50002` til `Køl A3` og vælg **Klar til salg**. |
-| Salg | 1–2 min. | Reservér 120 kasser til Havnekøkkenet. Appen vælger `FISK-02`, fordi det udløber før `FISK-01`. Der er 80 tilbage i partiet og 120 i alt. |
-| Økonomi | 1–2 min. | Tjek ordre `O58330` og indbetalingen på 30.000 kr. Markér betaling `B60002` som betalt. |
+| Salg | 1–2 min. | Reservér 120 kasser fiskefilet til Havnekøkkenet. Ved udlevering foreslår appen `FISK-02`, fordi det udløber før `FISK-01`. Udlevér kasserne. Der er 80 tilbage i partiet og 120 i alt. |
+| Økonomi | 1–2 min. | Tjek, at alle 120 kasser på `O58330` er udleveret, og at indbetalingen er på 30.000 kr. Markér betaling `B60002` som betalt. |
 
 Vil du kun øve din del? Log ind under **Fælles lager**, og vælg **Prøv min rolle** på overblikket. Øvelsen genskaber de foregående trin og ændrer aldrig det fælles lager.
 

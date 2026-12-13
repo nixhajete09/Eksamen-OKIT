@@ -10,6 +10,7 @@ from sqlalchemy import Connection, func, select, text
 
 from . import analytics, purchasing
 from . import models as db
+from .domain import SalesOrder, StorageLocation
 from .security import ROLES
 
 
@@ -135,6 +136,10 @@ def _money(ore):
     return f"{ore // 100:,}".replace(",", ".") + f",{ore % 100:02d} kr."
 
 
+def _sales_order(row):
+    return SalesOrder(row["id"], row["ordered"], row["price_ore"], row["shipped"])
+
+
 def _present(kind, row):
     data = dict(row)
     data["id"] = _id(kind, data["id"])
@@ -156,8 +161,9 @@ def _present(kind, row):
         data["status"] = ("Modtaget" if not data["remaining"] else
                           "Delvist modtaget" if data["received"] else "Bestilt")
     elif kind == "ordre":
-        data["remaining"] = data["ordered"] - data["shipped"]
-        data["total_ore"] = data["ordered"] * data["price_ore"]
+        order = _sales_order(data)
+        data["remaining"] = order.remaining
+        data["total_ore"] = order.total_ore
         data["status"] = ("Udleveret" if not data["remaining"] else
                           "Delvist udleveret" if data["shipped"] else "Afventer udlevering")
     elif kind == "betaling":
@@ -424,7 +430,7 @@ def _receive(conn, role, fields):
     boxes = _quantity(fields.get("quantity"))
     if boxes > order["remaining"]:
         raise Problem(409, f'Der mangler kun {order["remaining"]} kasser på indkøbsordren.')
-    label = _label(fields.get("lot"), 64, "partinummeret fra leveringen")
+    label = _label(fields.get("lot"), 64, "partimærket fra leveringen")
     expires = _expiry(fields.get("expires_on"))
     if expires < _today(conn):
         raise Problem(409, "Partiet er udløbet og kan ikke modtages.")
@@ -446,7 +452,7 @@ def _place(conn, role, fields):
     lot = _one(conn, "parti", number)
     if not lot["quantity"]:
         raise Problem(409, "Alle kasser fra dette parti er udleveret.")
-    location = _label(fields.get("location"), 64, "en lagerplads")
+    entered = _label(fields.get("location"), 64, "en lagerplads")
     status = fields.get("status")
     if status not in LOT_STATUSES:
         raise Problem(422, "Vælg en af de viste lagerstatusser.")
@@ -459,15 +465,17 @@ def _place(conn, role, fields):
         changes.append(f"Udløb registreret fra mærkningen: {expires}.")
     if status == "Klar til salg" and (not expires or expires < _today(conn).isoformat()):
         raise Problem(409, "Partiet mangler en gyldig udløbsdato. Vælg Til kontrol.")
-    if not re.fullmatch(lot["storage"] + r" [A-Z][0-9]{1,3}", location, re.IGNORECASE):
-        raise Problem(422, f'Vælg en plads til {lot["storage"].lower()}, fx {lot["storage"]} A3.')
-    if lot["location"] != location:
+    try:
+        location = StorageLocation.parse(entered, lot["storage"])
+    except ValueError as exc:
+        raise Problem(422, str(exc)) from exc
+    if not location.matches(lot["location"]):
         changes.append(f'Flyttet fra {lot["location"]} til {location}.')
     if lot["status"] != status:
         changes.append(f'Status ændret fra »{lot["status"]}« til »{status}«.')
     if changes:
         conn.execute(db.lots.update().where(db.lots.c.id == number).values(
-            location=location, status=status, expires_on=date.fromisoformat(expires) if expires else None))
+            location=str(location), status=status, expires_on=date.fromisoformat(expires) if expires else None))
         _record(conn, role, f'Parti {lot["id"]} · ' + " ".join(changes), lot["id"], lot["product_id"])
     return _result("parti", number, "Partiets lagerplads og status er gemt.")
 
@@ -487,17 +495,18 @@ def _sell(conn, role, fields):
     boxes = _quantity(fields.get("quantity"))
     if boxes > product["available"]:
         raise Problem(409, f'Kun {product["available"]} kasser er ledige til et nyt salg.')
-    order = conn.scalar(db.orders.insert().values(
+    order_id = conn.scalar(db.orders.insert().values(
         customer_id=customer, product_id=number, ordered=boxes, price_ore=product["price_ore"],
     ).returning(db.orders.c.id))
+    order = SalesOrder(_id("ordre", order_id), boxes, product["price_ore"])
     payment = conn.scalar(db.payments.insert().values(
-        order_id=order, amount_ore=product["price_ore"] * boxes,
+        order_id=order_id, amount_ore=order.total_ore,
     ).returning(db.payments.c.id))
-    _record(conn, role, f'Ordre O{order} oprettet med {_boxes(boxes)} {product["title"].lower()}.',
-            _id("ordre", order), _id("kunde", customer))
-    _record(conn, role, f"Betaling oprettet for ordre O{order}.", _id("betaling", payment))
+    _record(conn, role, f'Ordre {order.order_id} oprettet med {_boxes(boxes)} {product["title"].lower()}.',
+            order.order_id, _id("kunde", customer))
+    _record(conn, role, f"Betaling oprettet for ordre {order.order_id}.", _id("betaling", payment))
     _record(conn, role, f"{_boxes(boxes)} reserveret til salg.", product["id"])
-    return _result("ordre", order, f"Salgsordren er oprettet. {_boxes(boxes)} er lovet til kunden.")
+    return _result("ordre", order_id, f"Salgsordren er oprettet. {_boxes(boxes)} er lovet til kunden.")
 
 
 def _dispatch(conn, role, fields):
@@ -525,14 +534,17 @@ def _dispatch(conn, role, fields):
 def _pay(conn, role, fields):
     number = _number("ordre", fields.get("order_id"))
     order = _one(conn, "ordre", number)
-    if order["remaining"]:
-        raise Problem(409, "Registrér betalingen, når hele ordren er udleveret.")
     payment = _number("betaling", order["payment_id"])
-    if _one(conn, "betaling", payment)["paid_at"] is not None:
+    paid = _one(conn, "betaling", payment)["paid_at"] is not None
+    try:
+        event = _sales_order(order).register_payment(order["payment_id"], already_paid=paid)
+    except ValueError as exc:
+        raise Problem(409, str(exc)) from exc
+    if event is None:
         return _result("betaling", payment, "Betalingen er allerede registreret.")
     conn.execute(db.payments.update().where(db.payments.c.id == payment).values(paid_at=func.now()))
-    _record(conn, role, f'Betaling B{payment} for ordre {order["id"]} registreret som betalt.',
-            order["payment_id"], order["id"], order["customer_id"])
+    _record(conn, role, f"Betaling {event.payment_id} for ordre {event.order_id} registreret som betalt.",
+            event.payment_id, event.order_id, order["customer_id"])
     return _result("betaling", payment, "Betalingen er registreret.")
 
 
