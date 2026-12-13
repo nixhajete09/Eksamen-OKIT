@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% from 'ui.html' import inputs, icon, role_banner, route %}
 {% block title %}Rolledemo · {{ roles[role] }}{% endblock %}
-{% block styles %}<link href="/static/demo.css" rel="stylesheet">{% endblock %}
+{% block styles %}<link href="{{ assets['demo.css'] }}" rel="stylesheet">{% endblock %}
 {% block body %}
   {% set titles = {
     'indkoeb': ['Sammenlign salget', 'Vurdér indkøbet', 'Bestilt hos Nordhavn Fisk'],

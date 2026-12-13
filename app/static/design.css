@@ -34,22 +34,23 @@
 
 .slide-links a {
   justify-content: center;
-  color: var(--accent);
+  color: var(--ink);
   text-decoration: none;
   padding: 10px 4px;
   border-radius: 9px;
   font-weight: 650;
 }
 
+.slide-links a .icon { color: var(--accent); }
 .slide-links a:hover { background: var(--soft); }
-.slide-links [aria-current] { color: white; background: var(--accent); }
+.slide-links [aria-current] { color: var(--accent); background: var(--soft); }
 .spread {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr);
   gap: clamp(22px, 3vw, 50px);
 }
 .spread article { grid-column: 2; grid-row: 1; align-self: center; }
-.spread .eyebrow, .spread h2 { color: var(--accent); }
+.spread .eyebrow { color: var(--accent); }
 .spread h2 { font-size: clamp(1.7rem, 2.4vw, 2.25rem); line-height: 1.1; }
 .spread h3 { margin: 18px 0 4px; font-size: 1.08rem; }
 .spread p { margin-bottom: 10px; }
@@ -74,7 +75,7 @@
 }
 .choices label { padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: .9rem; }
 .choices input { position: absolute; width: 1px; opacity: 0; }
-.choices label:has(:checked) { background: var(--accent); color: white; }
+.choices label:has(:checked) { background: var(--pine); color: white; }
 .choices label:has(:focus-visible) { outline: 3px solid #b37818; outline-offset: 3px; }
 
 .preview {

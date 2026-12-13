@@ -21,6 +21,7 @@ try {
     await page.waitForLoadState('load')
     await page.locator('.demo-start, .handover, .demo-work').waitFor()
     console.log(name)
+    assert.equal(await page.locator('.scene').count(), 1, name)
     assert.equal(await page.locator('input[type=password]:visible, .notice').count(), 0)
     for (const [view, width] of [['computer', 1366], ['mobil', 390]]) {
       await page.setViewportSize({ width, height: 840 })
@@ -32,6 +33,11 @@ try {
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       })
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, name)
+      // Gem aldrig et billede med tomme rolleikoner eller en manglende illustration.
+      const missing = await page.locator('.icon:visible, .scene:visible').evaluateAll(icons =>
+        icons.filter(icon => !icon.getBBox().width || !icon.getBBox().height)
+          .map(icon => icon.querySelector('use')?.getAttribute('href')))
+      assert.deepEqual(missing, [], name + ' mangler ' + missing.join(', '))
       const image = await page.screenshot({ type: 'jpeg', quality: 87, animations: 'disabled' })
       images.set(name + '-' + view + '.jpg', image)
     }

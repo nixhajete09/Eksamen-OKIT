@@ -1,4 +1,5 @@
 """Den fælles arbejdsplads for MB FOODs fem medarbejderroller."""
+import hashlib
 import logging
 import os
 import re
@@ -37,6 +38,21 @@ logger = logging.getLogger(__name__)
 ROOT = Path(__file__).parent
 pages = Jinja2Templates(directory=ROOT / "templates")
 pages.env.globals["danish_time"] = ZoneInfo("Europe/Copenhagen")
+STATIC = ROOT / "static"
+
+
+def asset_urls():
+    """Giv kun ændrede filer en ny adresse, så browseren henter de nyeste udgaver."""
+    urls = {}
+    for path in STATIC.rglob("*"):
+        if path.is_file():
+            name = path.relative_to(STATIC).as_posix()
+            version = hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+            urls[name] = f"/static/{name}?v={version}"
+    return urls
+
+
+pages.env.globals["assets"] = asset_urls()
 KINDS = {
     "vare": ("Varer", "Vare", "box", "V"),
     "indkoeb": ("Indkoeb", "Indkøbsordre", "truck", "I"),
@@ -108,7 +124,7 @@ def create_app(engine=None):
                               "Adgangen til opslag og handlinger følger rollen.", redoc_url=None)
     hosts = ["127.0.0.1", "localhost", "testserver", "web"] + os.getenv("MBFOOD_HOSTS", "").split(",")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[h.strip() for h in hosts if h.strip()])
-    app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
     counters = {"requests": 0, "errors": 0}
     attempts = {}
     lock = Lock()

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% from 'ui.html' import brand, icon %}
 {% block title %}Design og UI · {{ roles.get(slide, 'Login') }}{% endblock %}
-{% block styles %}<link href="/static/design.css" rel="stylesheet">{% endblock %}
+{% block styles %}<link href="{{ assets['design.css'] }}" rel="stylesheet">{% endblock %}
 {% block body %}
   <header class="design-head">
     <div>
@@ -42,7 +42,7 @@
         </div>
         {% for suffix in ['', '-slut'] %}
           {% for size in ['computer', 'mobil'] %}
-            {% set path = '/static/design/' ~ slide ~ suffix ~ '-' ~ size ~ '.jpg' %}
+            {% set path = assets['design/' ~ slide ~ suffix ~ '-' ~ size ~ '.jpg'] %}
             <a class="preview {{ size }} {{ 'end' if suffix else 'start' }}" href="{{ path }}" target="_blank" rel="noopener">
               <img src="{{ path }}" loading="lazy"
                    alt="{{ roles.get(slide, 'Login') }} på {{ size }}, {{ 'efter opgaven' if suffix else 'ved start' }}">

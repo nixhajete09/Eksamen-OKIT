@@ -6,11 +6,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#153e38">
   <title>{% block title %}Lagerplatform{% endblock %} · MB FOOD</title>
-  <link href="/static/platform.css" rel="stylesheet">
-  <link href="/static/roles.css" rel="stylesheet">
+  <link href="{{ assets['platform.css'] }}" rel="stylesheet">
+  <link href="{{ assets['roles.css'] }}" rel="stylesheet">
   {% block styles %}{% endblock %}
 </head>
 <body{% if role in roles and not login_screen %} class="role-{{ role }}"{% endif %}>
+  {% include 'icons.svg' %}
   <a class="skip" href="#main">Spring til indhold</a>
   {% if exercise %}
     <header class="demo-header">

@@ -353,6 +353,9 @@ def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, monkey
         page = client.post("/login", data=form)
         assert page.url.path == "/Demo" and "FISK-02" in page.text
         assert f'body class="role-{role}"' in page.text
+        assert f'<use href="#scene-{role}"' in page.text
+        assert '<use href="#fish"' in page.text
+        assert '/static/demo.css?v=' in page.text
         extra = {"product_id": "V10001", "quantity": "120"} if role == "salg" else {}
         for task, fields in [(first, extra), (second, values)]:
             path = "/Demo/" + task
@@ -363,6 +366,19 @@ def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, monkey
             assert "30.000 kr." in page.text and "80 kasser" in page.text
         page = client.post("/Demo/videre", data=Forms(page.text).values["/Demo/videre"])
     assert page.url.params["rolle"] == "indkoeb"
+
+
+def test_roles_and_illustrations_are_part_of_the_page(client, monkeypatch):
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
+    page = client.get("/login").text
+    assert "/static/icons.svg" not in page
+    assert page.count('class="icon-library"') == 1
+    for role in backend.ROLES:
+        assert f'<symbol id="role-{role}"' in page
+        assert f'<use href="#role-{role}"' in page
+        assert f'<symbol id="scene-{role}"' in page
+    for css in ["roles", "platform"]:
+        assert re.search(rf'/static/{css}\.css\?v=[0-9a-f]{{12}}"', page)
 
 
 def test_public_design_slides_and_swagger_do_not_need_a_login(client):
@@ -376,7 +392,7 @@ def test_public_design_slides_and_swagger_do_not_need_a_login(client):
         for size in ["computer", "mobil"]:
             for suffix in ["", "-slut"]:
                 picture = f"/static/design/{name}{suffix}-{size}.jpg"
-                assert picture in slide.text
+                assert f'{picture}?v=' in slide.text
                 assert client.get(picture).headers["content-type"] == "image/jpeg"
     for side in [0, 7]:
         assert client.get("/design", params={"side": side}).status_code == 422

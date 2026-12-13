@@ -2,8 +2,8 @@
 {% from 'ui.html' import rows, inputs, icon, role_banner %}
 {% block title %}Mit overblik{% endblock %}
 {% block styles %}
-  <link href="/static/demo.css" rel="stylesheet">
-  {% if role == 'indkoeb' %}<link href="/static/purchasing.css" rel="stylesheet">{% endif %}
+  <link href="{{ assets['demo.css'] }}" rel="stylesheet">
+  {% if role == 'indkoeb' %}<link href="{{ assets['purchasing.css'] }}" rel="stylesheet">{% endif %}
 {% endblock %}
 
 {% block body %}

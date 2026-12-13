@@ -35,9 +35,9 @@
 .demo-title { font-size: clamp(1.45rem, 3vw, 2rem); margin-bottom: 5px; }
 .demo-task { font-size: 1.06rem; max-width: 83ch; }
 .demo-work .panel { min-width: 0; padding: 19px 22px; }
-.demo-work .action { border-color: var(--accent); }
+.demo-work .action { border-top-color: var(--accent); }
 
-.demo-work .fish, .demo-sum, .demo-done {
+.demo-work .fish, .demo-sum {
   background: var(--soft);
   color: var(--pine);
 }
@@ -55,6 +55,7 @@
   margin: 0;
   font-size: .88rem;
 }
+.demo-done h2 .icon { color: var(--accent); }
 .demo-done .next { display: flex; width: fit-content; margin-top: 14px; }
 .final-tally { margin-bottom: 12px; }
 .final-tally > div { border-color: #0002; padding: 6px 0; }

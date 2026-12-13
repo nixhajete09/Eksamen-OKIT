@@ -1,7 +1,7 @@
 {% macro icon(name) -%}
   <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"
        stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-    <use href="/static/icons.svg#{{ name }}"></use>
+    <use href="#{{ name }}"></use>
   </svg>
 {%- endmacro %}
 
@@ -50,7 +50,7 @@
 
 {% macro illustration(key) -%}
   <svg class="scene" viewBox="0 0 180 120" aria-hidden="true">
-    <use href="/static/icons.svg#scene-{{ key }}"></use>
+    <use href="#scene-{{ key }}"></use>
   </svg>
 {%- endmacro %}
 
