@@ -181,6 +181,7 @@ nav .on, nav a:hover, .railfoot a:hover, .railfoot .link:hover { background: #00
   .demo-start p { font-size: .9rem; }
   .demo-start .eyebrow { font-size: .66rem; letter-spacing: .08em; }
   .demo-start .scene { width: 24%; }
+  .demo-start .primary { padding-inline: 12px; font-size: .94rem; }
   .rolecard small { font-size: .77rem; }
 }
 @media (max-width: 380px) {

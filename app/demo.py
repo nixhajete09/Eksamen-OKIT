@@ -37,6 +37,7 @@ def exercise(engine, role, action=None, fields=None):
         raise backend.Problem(403, "Vælg en opgave til din egen rolle.")
     step = 0
     error = False
+    attempt = {}
     if action:
         step = steps.index(action)
         expected = TRADE.get(action, {})
@@ -44,7 +45,10 @@ def exercise(engine, role, action=None, fields=None):
             not isinstance(fields[k], str) or fields[k].strip().casefold() != v.casefold()
             for k, v in expected.items()
         )
-        if not error:
+        if error:
+            # Vis kun trinets egne felter igen, så brugeren kan rette én ting ad gangen.
+            attempt = {k: v for k, v in fields.items() if k in expected and isinstance(v, str) and len(v) <= 64}
+        else:
             step += 1
 
     with engine.connect().execution_options(demo_scale=SCALE) as conn:
@@ -68,6 +72,7 @@ def exercise(engine, role, action=None, fields=None):
     index = roles.index(role)
     return {
         "data": data, "item": item, "step": step, "error": error, "exercise": True, "position": index + 1,
+        "attempt": attempt,
         "action": steps[step] if step < 2 else None,
         "next_role": roles[index + 1] if index + 1 < len(roles) else None,
     }

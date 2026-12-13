@@ -12,14 +12,14 @@ Du skal bruge Docker med Compose og OpenSSL. Åbn projektmappen og kør:
 
 ## Følg ét parti gennem fem roller på 5–8 minutter
 
-Åbn [loginsiden](http://127.0.0.1:8200/login) og vælg **Start demo**. Du begynder som indkøber. **Giv videre til …** logger dig ud og åbner loginsiden med næste rolle valgt. Lokalt er ét klik nok til at logge ind. På den fælles installation skal hver medarbejder bruge sin egen kode.
+Åbn [loginsiden](http://127.0.0.1:8200/login) og vælg **Start demo som indkøber**. De 5–8 minutter er med tid til at forklare, hvad der sker ved hvert trin. **Giv videre til …** logger dig ud og åbner loginsiden med næste rolle valgt. Lokalt er ét klik nok til at logge ind. På den fælles installation skal hver medarbejder bruge sin egen kode.
 
 | Rolle | Tid | Det gør du i øvelsen |
 | --- | --- | --- |
 | Indkøber | 1–2 min. | Sammenlign november og december. Vi forventer at sælge 240 kasser fiskefilet og har 40 på lager. Bestil de 200, vi mangler. |
 | Varemodtager | 1 min. | Tjek følgesedlen mod indkøb `I40002`. Modtag 200 kasser med mærket `FISK-02`. |
-| Lageransvarlig | 1 min. | Flyt parti `P50002` til `Køl A3` og vælg **Klar til salg**. |
-| Salg | 1–2 min. | Reservér 120 kasser til Havnekøkkenet og udlevér dem fra `FISK-02`. Der er 80 tilbage i partiet og 120 kasser fiskefilet i alt. |
+| Lageransvarlig | 1 min. | Partiet er godkendt. Flyt `P50002` til `Køl A3` og vælg **Klar til salg**. |
+| Salg | 1–2 min. | De 240 ledige kasser er 200 fra `FISK-02` og 40 fra `FISK-01`. Reservér 120 til Havnekøkkenet og udlevér dem fra `FISK-02`. Der er 80 tilbage i partiet og 120 i alt. |
 | Økonomi | 1–2 min. | Tjek ordre `O58330` og indbetalingen på 30.000 kr. Markér betaling `B60002` som betalt. |
 
 Vil du kun øve din del? Log ind under **Fælles lager**, og vælg **Prøv min rolle** på overblikket. Øvelsen genskaber de foregående trin og ændrer aldrig det fælles lager.

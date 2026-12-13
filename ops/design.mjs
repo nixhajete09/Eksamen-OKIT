@@ -15,7 +15,14 @@ try {
     return url.origin === origin && allowed.test(url.pathname) ? route.continue() : route.abort()
   })
   page.setDefaultTimeout(5000)
-  const click = action => page.locator('form[action="/Demo/' + action + '"] button').click()
+  async function click(action) {
+    // På en lille projektor skal hele knappen kunne ses uden at rulle.
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const button = page.locator('form[action="/Demo/' + action + '"] button')
+    const bottom = await button.evaluate(el => el.getBoundingClientRect().bottom + window.scrollY)
+    assert.ok(bottom <= 720, 'Knappen til ' + action + ' er for langt nede')
+    await button.click()
+  }
   const images = new Map()
   async function capture(name) {
     await page.waitForLoadState('load')

@@ -299,8 +299,25 @@ def test_exercise_requires_login_role_and_csrf_and_allows_correcting_a_mistake(c
     form = Forms(second.text).values[path]
     wrong = client.post(path, data=form | {"lot": "FISK-02", "quantity": "19"})
     assert wrong.status_code == 422 and "Opgave løst" not in wrong.text
+    assert 'name="lot" value="FISK-02"' in wrong.text and 'value="19"' in wrong.text
     retry = Forms(wrong.text).values[path]
     corrected = client.post(path, data=retry | {"lot": "FISK-02", "quantity": "200"})
+    assert corrected.status_code == 200 and "Opgave løst" in corrected.text
+
+
+def test_demo_keeps_location_and_status_when_correcting_the_lot(client, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_LAGER", "for-test-only")
+    start = login(client, "lager", "/Demo")
+    first = Forms(start.text).values["/Demo/placering"]
+    page = client.post("/Demo/placering", data=first)
+    path = "/Demo/place"
+    form = Forms(page.text).values[path]
+    wrong = client.post(path, data=form | {"location": "Køl A3", "status": "Til kontrol"})
+    assert wrong.status_code == 422
+    assert 'name="location" value="Køl A3"' in wrong.text
+    assert '<option selected>Til kontrol</option>' in wrong.text
+    retry = Forms(wrong.text).values[path]
+    corrected = client.post(path, data=retry | {"location": "Køl A3", "status": "Klar til salg"})
     assert corrected.status_code == 200 and "Opgave løst" in corrected.text
 
 
@@ -336,7 +353,7 @@ def test_handoff_requires_a_new_login_outside_local_demo(client, monkeypatch):
 def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, monkeypatch):
     monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
     page = client.get("/login")
-    assert "Start demo" in page.text and "5–8 min" in page.text
+    assert "Start demo som indkøber" in page.text and "5–8 min" in page.text
     for role, first, second, values in [
         ("indkoeb", "forslag", "buy", {}),
         ("modtagelse", "levering", "receive", {"lot": "FISK-02", "quantity": "200"}),
@@ -356,6 +373,10 @@ def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, monkey
         assert f'<use href="#scene-{role}"' in page.text
         assert '<use href="#fish"' in page.text
         assert '/static/demo.css?v=' in page.text
+        if role == "indkoeb":
+            assert "20 flere kasser fiskefilet" in page.text
+        if role == "salg":
+            assert "200 fra FISK-02 + 40 fra FISK-01" in page.text
         extra = {"product_id": "V10001", "quantity": "120"} if role == "salg" else {}
         for task, fields in [(first, extra), (second, values)]:
             path = "/Demo/" + task

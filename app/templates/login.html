@@ -58,14 +58,14 @@
             <div>
               <p class="eyebrow">{{ icon('play') }} Guidet demo · 5–8 min</p>
               <h2>Følg parti FISK-02</h2>
-              <p>Start som indkøber. Prøv hele handlen med prøvedata.</p>
+              <p>Prøv hele handlen med de fem roller og prøvedata.</p>
               {% if demo %}
                 <form action="/login" method="post">
                   {{ fields('indkoeb', '/Demo') }}
-                  <button class="primary">Start demo {{ icon('arrow') }}</button>
+                  <button class="primary">Start demo som indkøber {{ icon('arrow') }}</button>
                 </form>
               {% else %}
-                <a class="primary" href="/login?next=/Demo&amp;rolle=indkoeb">Start demo {{ icon('arrow') }}</a>
+                <a class="primary" href="/login?next=/Demo&amp;rolle=indkoeb">Start demo som indkøber {{ icon('arrow') }}</a>
               {% endif %}
             </div>
             {{ illustration('indkoeb') }}

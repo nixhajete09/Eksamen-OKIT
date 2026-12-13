@@ -64,16 +64,35 @@
 .demo-foot p { margin: 8px 0; max-width: 72ch; }
 .demo-foot small { display: block; color: var(--dim); margin-top: 10px; }
 
+/* Giv handlingerne plads på en lav skærm, fx en projektor. */
+@media (min-width: 951px) and (max-height: 800px) {
+  .demo-header { padding-block: 8px; }
+  .demo-header + main { padding-block: 12px; }
+  .demo-header + main .route { margin-bottom: 10px; }
+  .demo-header + main .role-banner { padding-block: 10px; }
+  .demo-header + main .role-banner h1 { font-size: 2.4rem; }
+  .demo-header + main .scene { width: 130px; }
+  .demo-context { margin: 10px 0 6px; }
+  .demo-work .panel { padding-block: 14px; }
+  .demo-work .facts > div { padding-block: 7px; }
+}
 @media (max-width: 950px) {
-  .demo-work { grid-template-columns: minmax(0, 1fr); }
+  .demo-work { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .demo-work .facts { margin-top: 8px; }
+  .demo-work .facts > div { padding-block: 6px; }
 }
 @media (max-width: 600px) {
   .demo-header .brand, .meter { display: none; }
+  .demo-header + main .role-banner { padding: 12px; }
+  .demo-header + main .route { margin-bottom: 10px; }
+  .demo-work .facts > div { padding-block: 4px; }
+  .demo-work .stack { gap: 10px; }
+  .demo-work .action p { margin-bottom: 8px; }
   .demo-header { justify-content: space-between; }
   .demo-header + main { padding: 15px 12px; }
   .demo-context strong { font-size: .9rem; gap: 6px; }
-  .demo-context { font-size: .8rem; }
-  .demo-work .panel { padding: 15px; }
+  .demo-context { font-size: .8rem; margin-block: 12px 8px; }
+  .demo-work .panel { padding: 12px; }
   .demo-work th, .demo-work td { padding: 9px 6px; }
   .demo-work .sectionhead { flex-wrap: wrap; }
   .demo-task { font-size: 1rem; }

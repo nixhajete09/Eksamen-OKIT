@@ -10,79 +10,83 @@
     'salg': ['Opret kundens ordre', 'Udlevér kasserne', 'Kunden har fået varerne'],
     'oekonomi': ['Kontrollér ordren', 'Afstem beløbet', 'Handlen er afsluttet']
   }[role] %}
+  {% set task = {
+    'salg': 'Reservér kasser til Havnekøkkenet, og registrér udleveringen.',
+    'oekonomi': 'Tjek ordren, og registrér kundens betaling.'
+  }.get(role, role_info[role][1]) %}
   {{ route(role) }}
   {{ role_banner(role, 'Rolle ' ~ position ~ ' af 5 · ' ~ ('1 min' if role in ['modtagelse', 'lager'] else '1–2 min'),
-                 role_info[role][1]) }}
+                 task) }}
   <div class="demo-context">
     <strong>{{ icon('fish') }} Fiskefilet · FISK-02</strong>
     <span>{{ 'Opgave løst' if step == 2 else 'Trin ' ~ (step + 1) ~ ' af 3' }}</span>
     <span class="meter" aria-hidden="true"><i class="step-{{ step }}"></i></span>
   </div>
   <h2 class="demo-title">{{ titles[step] }}</h2>
-  <p class="demo-task">
-    {% if role == 'indkoeb' %}
-      {% if step == 0 %}
-        Hvor mange kasser <strong>fiskefilet</strong> forventer vi at sælge i december? Find den markerede række.
-      {% elif step == 1 %}
-        Vi forventer at sælge 240 kasser fiskefilet. Vi har 40 ledige og ingen på vej.
-        Tjek regnestykket, før du godkender købet hos Nordhavn Fisk.
-      {% else %}
-        Varemodtageren kan nu se indkøb <strong>{{ item.id }}</strong>.
-        De 200 nye kasser er på vej. De 40 fra før ligger stadig på lageret.
-      {% endif %}
-    {% elif role == 'modtagelse' %}
-      {% if step == 0 %}
-        Nordhavn Fisk er ankommet med fiskefilet. Sammenlign indkøbet med følgesedlen,
-        så du ved, hvad du skal tælle ved rampen.
-      {% elif step == 1 %}
-        Du har talt <strong>200 kasser</strong>. Skriv mærket <strong>FISK-02</strong> fra kasserne,
-        og gem det antal, der er kommet.
-      {% else %}
-        De 200 kasser har fået nummer <strong>{{ item.id }}</strong>. Med de 40 fra før er der 240 kasser fiskefilet på lager.
-        Lageransvarlig kan nu finde de nye kasser i varemodtagelsen.
-      {% endif %}
-    {% elif role == 'lager' %}
-      {% if step == 0 %}
-        Varemodtageren har talt 200 kasser fiskefilet. Tjek, at mærket <strong>FISK-02</strong> på kasserne
-        passer til partiet, og se, hvor de står.
-      {% elif step == 1 %}
-        Partiet er kontrolleret. Flyt det til <strong>Køl A3</strong> og vælg <strong>Klar til salg</strong>,
-        så sælgeren kan love kasserne til en kunde.
-      {% else %}
-        Salg kan nu se, at de 200 kasser står på <strong>{{ item.location }}</strong> og må sælges.
-        Flytningen har ikke ændret antallet på lageret.
-      {% endif %}
-    {% elif role == 'salg' %}
-      {% if step == 0 %}
-        Havnekøkkenet vil købe <strong>120 kasser fiskefilet</strong>. Vælg varen på kundens kort
-        og opret ordren. Kasserne skal først udleveres bagefter.
-      {% elif step == 1 %}
-        120 kasser er reserveret på <strong>{{ item.id }}</strong>. Kunden er kommet.
-        Vælg <strong>FISK-02</strong> på Køl A3 og udlevér <strong>alle 120</strong>.
-      {% else %}
-        Kunden har fået 120 kasser. Der er 80 tilbage i FISK-02 og 40 i det tidligere parti.
-        Økonomi kan følge betalingen fra ordre <strong>{{ item.id }}</strong>.
-      {% endif %}
-    {% else %}
-      {% if step == 0 %}
-        Du har modtaget en indbetaling fra Havnekøkkenet. Tjek på salgsordren,
-        at alle 120 kasser fiskefilet er udleveret, og find ordrebeløbet.
-      {% elif step == 1 %}
-        Der er gået <strong>30.000 kr.</strong> ind fra Havnekøkkenet med teksten <strong>O58330</strong>.
-        Sammenlign ordrenummer og beløb med betalingen, før du markerer den som betalt.
-      {% else %}
-        Betaling <strong>{{ item.id }}</strong> hører til ordre <strong>{{ item.order_id }}</strong>.
-        De 30.000 kr. fra Havnekøkkenet stemmer med de 120 udleverede kasser.
-      {% endif %}
-    {% endif %}
-  </p>
   {% if error %}
     <p class="notice" role="alert">{{ {
       'receive': 'I denne levering er der 200 kasser med mærket FISK-02. Tjek mærket og antallet.',
-      'place': 'Skriv Køl A3 i feltet Lagerplads og vælg Klar til salg.',
+      'place': 'Partiet er godkendt i denne øvelse. Brug lagerplads Køl A3 og vælg Klar til salg.',
       'sell': 'Kunden har bedt om 120 kasser fiskefilet. Tjek varen og skriv 120 i feltet Antal kasser.',
       'dispatch': 'Vælg partiet FISK-02 på Køl A3 og udlevér alle 120 kasser.'
     }.get(action, 'Tjek oplysningerne i øvelsen og prøv igen.') }}</p>
+  {% else %}
+    <p class="demo-task">
+      {% if role == 'indkoeb' %}
+        {% if step == 0 %}
+          Hvor mange kasser <strong>fiskefilet</strong> forventer vi at sælge i december? Find den markerede række.
+        {% elif step == 1 %}
+          Vi forventer at sælge 240 kasser fiskefilet. Vi har 40 ledige og ingen på vej.
+          Tjek regnestykket, før du godkender købet hos Nordhavn Fisk.
+        {% else %}
+          Varemodtageren kan nu se indkøb <strong>{{ item.id }}</strong>.
+          De 200 nye kasser er på vej. De 40 fra før ligger stadig på lageret.
+        {% endif %}
+      {% elif role == 'modtagelse' %}
+        {% if step == 0 %}
+          Nordhavn Fisk er ankommet med fiskefilet. Sammenlign indkøbet med følgesedlen,
+          så du ved, hvad du skal tælle ved rampen.
+        {% elif step == 1 %}
+          Du har talt <strong>200 kasser</strong>. Skriv mærket <strong>FISK-02</strong> fra kasserne,
+          og gem det antal, der er kommet.
+        {% else %}
+          Mærket på kasserne er <strong>FISK-02</strong>. Systemet har givet partiet nummer <strong>{{ item.id }}</strong>.
+          Med de 40 kasser fra før er der nu 240 på lager.
+        {% endif %}
+      {% elif role == 'lager' %}
+        {% if step == 0 %}
+          Varemodtageren har talt 200 kasser fiskefilet. Tjek, at mærket <strong>FISK-02</strong> på kasserne
+          passer til partiet, og se, hvor de står.
+        {% elif step == 1 %}
+          Partiet er kontrolleret. Flyt det til <strong>Køl A3</strong> og vælg <strong>Klar til salg</strong>,
+          så sælgeren kan love kasserne til en kunde.
+        {% else %}
+          Salg kan nu se, at de 200 kasser står på <strong>{{ item.location }}</strong> og må sælges.
+          Flytningen har ikke ændret antallet på lageret.
+        {% endif %}
+      {% elif role == 'salg' %}
+        {% if step == 0 %}
+          Tjek, at fiskefilet er valgt. Skriv <strong>120</strong> i feltet Antal kasser, og opret ordren til Havnekøkkenet.
+        {% elif step == 1 %}
+          120 kasser er reserveret på <strong>{{ item.id }}</strong>. Kunden er kommet.
+          Tjek, at <strong>FISK-02</strong> på Køl A3 er valgt, og udlevér <strong>alle 120</strong>.
+        {% else %}
+          Kunden har fået 120 kasser. Der er 80 tilbage i FISK-02 og 40 i det tidligere parti.
+          Økonomi kan følge betalingen fra ordre <strong>{{ item.id }}</strong>.
+        {% endif %}
+      {% else %}
+        {% if step == 0 %}
+          Du har modtaget en indbetaling fra Havnekøkkenet. Tjek på salgsordren,
+          at alle 120 kasser fiskefilet er udleveret, og find ordrebeløbet.
+        {% elif step == 1 %}
+          Der er gået <strong>30.000 kr.</strong> ind fra Havnekøkkenet med teksten <strong>O58330</strong>.
+          Sammenlign ordrenummer og beløb med betalingen, før du markerer den som betalt.
+        {% else %}
+          Betaling <strong>{{ item.id }}</strong> hører til ordre <strong>{{ item.order_id }}</strong>.
+          De 30.000 kr. fra Havnekøkkenet stemmer med de 120 udleverede kasser.
+        {% endif %}
+      {% endif %}
+    </p>
   {% endif %}
 
   <div class="split demo-work">
@@ -111,6 +115,7 @@
           {% if k == 'kunde' %}
             <div><dt>Vare</dt><dd>Fiskefilet</dd></div>
             <div><dt>Ledige kasser</dt><dd>{{ (data.lists.vare|selectattr('id','eq','V10001')|first).available }}</dd></div>
+            <div><dt>Fordeling</dt><dd>200 fra FISK-02 + 40 fra FISK-01</dd></div>
             <div><dt>Pris pr. kasse</dt><dd>250 kr.</dd></div>
           {% else %}
             {% for key, value in item.fields %}
@@ -154,10 +159,10 @@
     {% elif action in ['forslag', 'levering', 'placering', 'betaling', 'buy'] %}
       <section class="panel action">
         {% if action == 'forslag' %}
-          <h2>Hvorfor ændrer salget sig?</h2>
-          <p>Modellen lærer både af udviklingen fra år til år og af sæsonen.
-            I alle ti demoår blev der solgt mere svinekam og stegeflæsk i december end i november.</p>
-          <p>Følg fiskefileten. Indkøberen har det sidste ord.</p>
+          <h2>Hvorfor flere kasser i december?</h2>
+          <p>Ud fra tidligere års salg og sæsonen forventer assistenten, at vi sælger
+            <strong>20 flere kasser fiskefilet</strong> i december end i november.</p>
+          <p>Se, hvor mange vi mangler, når lageret er talt med.</p>
         {% elif action == 'buy' %}
           {% set fish = data.plan['items']|selectattr('product_id','eq','V10001')|first %}
           <h2>Indkøbsforslag</h2>
@@ -169,8 +174,8 @@
           <p>De 40 kasser, der allerede er på lager, hører til en tidligere levering.</p>
         {% elif action == 'placering' %}
           <h2>Fra rampen til kølerummet</h2>
-          <p>På pladsen Køl A3 er der plads til alle 200 kasser.
-            Hvis du er i tvivl om varerne, kan du sætte partiet til kontrol.</p>
+          <p>Partiet er godkendt. Der er plads til alle 200 kasser på <strong>Køl A3</strong>.
+            I denne øvelse skal du vælge <strong>Klar til salg</strong>.</p>
         {% else %}
           <h2>Fra ordre til betaling</h2>
           <p>120 kasser fra FISK-02 × 250 kr. = 30.000 kr.
@@ -200,9 +205,9 @@
       <p>{{ {
         'indkoeb': 'Jeg kan planlægge før julesalget. Prognosen viser, hvad vi forventer at sælge. Forslaget viser, hvad vi mangler, når lager og åbne ordrer er talt med.',
         'modtagelse': 'Jeg tæller selv kasserne. Hvis der kun kommer 180 af 200, registrerer jeg 180 på det fælles lager. Så kan indkøberen se, at 20 mangler. I øvelsen kommer alle 200.',
-        'lager': 'Jeg kan flytte et parti og ændre status. Hvis kasserne skal undersøges, bliver de stående på lageret, men Salg kan ikke love dem væk.',
+        'lager': 'Jeg kan flytte et parti og ændre status. På det fælles lager kan jeg vælge Til kontrol, hvis kasserne skal undersøges. Så kan Salg ikke love dem væk.',
         'salg': 'Når jeg opretter ordren, har vi 240 kasser på lager og 120 ledige. Ved udleveringen falder lageret til 120. De 80 er fra FISK-02, og de 40 er fra FISK-01.',
-        'oekonomi': 'Jeg kan gå fra kunden til ordren og betalingen. Først når alt er udleveret, og jeg har set beløbet gå ind, markerer jeg betalingen som betalt.'
+        'oekonomi': 'Jeg sammenligner ordren med indbetalingen. Først når alt er udleveret, og beløbet er gået ind, markerer jeg betalingen som betalt.'
       }[role] }}</p>
     </details>
     <small>Øvelsen bruger egne prøvedata. Ingen ændringer gemmes på det fælles lager.</small>
