@@ -38,6 +38,10 @@ Codex tilføjede [tre kontroller i GitHub Actions](https://github.com/nixhajete0
 
 Codex tilføjede [en gendannelsesprøve og et adgangstjek](https://github.com/nixhajete09/Eksamen-OKIT/issues/52). I en separat testdatabase stemte alle ni tabeller med originalen, både lokalt med 30 kasser og på Azure med 16. Salg kunne se kunden, og Lager blev afvist. En lokal prøve med hurtiglogin slået til stoppede som forventet. Azure beholdt sin appversion.
 
+## En kopi uden for Azure
+
+Codex tilføjede [én kommando til at hente og afprøve en kopi](https://github.com/nixhajete09/Eksamen-OKIT/issues/62). I prøven fra Azure stemte alle ni tabeller efter lokal gendannelse. Begge maskiner blev deallokeret igen. Lokalt blev en afbrudt overførsel, en ødelagt fil og ændrede kontroltal afvist. GitHub prøver også en afbrydelse med lokale prøvedata.
+
 ## Fem roller i én handel
 
 Codex byggede [den guidede demo og designgennemgangen](https://github.com/nixhajete09/Eksamen-OKIT/issues/54). Alle fem roller blev prøvet i Chrome både med hurtiglogin og med hver sin adgangskode. En afskåret rolle på login og afbrudte overgange blev rettet og prøvet igen. De 29 lokale Docker-prøver bestod. Swagger åbnede den offentlige gennemgang med 24 billeder fra øvelsen. Tiden på 5–8 minutter er et oplæg til fremlæggelsen, som gruppen kan prøve af. Første GitHub-prøve stoppede ved en lang importlinje. Ruff delte linjen op, og både Ruff og Bandit godkendte rettelsen lokalt.

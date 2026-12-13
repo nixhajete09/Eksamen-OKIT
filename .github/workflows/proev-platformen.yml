@@ -60,6 +60,7 @@ jobs:
         run: |
           bash ops/azure/skift.sh tjek-lokalt
           ./ops/database/backup.sh
+          bash ops/database/check-download.sh
 
       - name: Stop Docker og fjern prøvedata
         if: always() && hashFiles('.env.platform') != ''

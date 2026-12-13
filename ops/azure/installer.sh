@@ -28,12 +28,15 @@ case "${1:-}" in
         remote 'bash -s -- azure' < ops/database/backup.sh
         exit
         ;;
+    hent-backup)
+        exec ./ops/database/backup.sh hent
+        ;;
     database)
         host=mbfood-db
         revision=$(git rev-parse --verify --end-of-options "${2:-HEAD}^{commit}")
         files=(compose.db.yaml ops/database ops/azure/compose.private-db.yaml)
         ;;
-    *) echo "Vælg app, rollback, tjek, backup eller database." >&2; exit 2 ;;
+    *) echo "Vælg app, rollback, tjek, hent-backup, backup eller database." >&2; exit 2 ;;
 esac
 
 # Hver maskine beholder sine egne koder. Kun første installation kræver en lokal adgangsfil.

@@ -138,7 +138,7 @@ Loggen viser tidspunkt, hvilken slags side der fejlede, status og fejltype. Ved 
 
 Kør `./ops/database/backup.sh` på din lokale installation, når ingen registrerer nye handler. Du får en privat kopi og svar på, om lager, historik og betalinger stemmer efter gendannelse. Testdatabasen fjernes automatisk. Det fælles lager er uændret.
 
-[Sådan tager vi en kopi på Azure og passer på adgangskoderne](ops/azure/README.md#tag-en-sikkerhedskopi)
+**Fra Azure til din computer** kan du køre `./ops/azure/installer.sh hent-backup`, mens begge maskiner allerede er i gang. Kommandoen prøver kopien i en separat lokal database og gemmer den, når alle ni tabeller stemmer. [Det skal være klar på forhånd](ops/azure/README.md#tag-en-sikkerhedskopi).
 
 ## Hvordan får vi den nye version ud til MB FOOD?
 
