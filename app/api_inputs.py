@@ -23,13 +23,13 @@ class Buy(InputFields):
 class Receive(InputFields):
     purchase_id: str
     quantity: Quantity
-    lot: str
+    lot: str = Field(description="Mærket på kasserne, fx FISK-02. Appen giver partiet et P-nummer.")
     expires_on: str = Field(description="Datoen på partiet i formatet ÅÅÅÅ-MM-DD.")
 
 
 class Place(InputFields):
     lot_id: str
-    location: str
+    location: str = Field(description="Plads på køl eller frost. Køl A3 og køl a3 er samme plads.")
     status: Literal["Modtaget", "Klar til salg", "Til kontrol"]
     expires_on: str | None = Field(default=None, description="Kun ved efterregistrering af en manglende dato.")
 
@@ -39,18 +39,24 @@ class Customer(InputFields):
 
 
 class Sell(InputFields):
+    """Reservér et antal kasser af varen. Partiet vælges ved udlevering."""
+
     customer_id: str
     product_id: str
     quantity: Quantity
 
 
 class Dispatch(InputFields):
+    """Udlevér fra det salgsklare parti, der udløber først."""
+
     order_id: str
     lot_id: str
     quantity: Quantity
 
 
 class Pay(InputFields):
+    """Økonomi kan registrere betalingen, når hele ordren er udleveret."""
+
     order_id: str
 
 
