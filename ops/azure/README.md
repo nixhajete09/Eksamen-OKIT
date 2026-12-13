@@ -22,11 +22,35 @@ ssh -NT -F .platform-secrets/azure/ssh_config -o ExitOnForwardFailure=yes \
 
 Lad terminalen være åben under demonstrationen. Ctrl+C lukker forbindelsen. Hvis adressen allerede er i brug, kan tunnelen være åben i forvejen. Åbn først platformen i browseren.
 
+## Tag en sikkerhedskopi
+
+Kør `./ops/azure/installer.sh backup` fra gruppens driftscomputer før databaseændringer. Vælg et tidspunkt, hvor ingen registrerer handler.
+
+1. Databasemaskinen gemmer en kopi og gendanner den i en tom PostgreSQL-container uden netadgang.
+2. Scriptet sammenligner indholdet i alle ni tabeller og viser antal kasser, historikposter og betalte ordrer. Ved forskelle stopper prøven. Originalen er uændret.
+3. Testcontaineren fjernes. Ved succes viser scriptet stien til `mbfood.dump` under `~/mbfood-platform/private/` på databasemaskinen.
+
+Kopien ligger på samme maskine som lageret. Ved behov for beskyttelse mod tab af hele maskinen skal en kopi også ligge et andet beskyttet sted. Del aldrig kopien på GitHub.
+
+## Pas på rollekoderne
+
+- **Del.** Giv hver medarbejder sit eget rollekort via en privat kanal. Hold koder, nøgler og billeder af dem ude af GitHub, chat og rapport.
+- **Skift.** Hvis en kode er delt for bredt, så lav en ny i en adgangskodeadministrator. Ret kun den valgte `MBFOOD_PASSWORD_…` i driftscomputerens private `app.env` og i `~/mbfood-platform/private/settings.env` på appmaskinen. Ved mistanke om misbrug skal den driftsansvarlige også skifte `MBFOOD_SESSION_KEY` begge steder. Det logger alle ud ved genstart.
+- **Tag i brug.** Opdatér kun webappen med kommandoen nedenfor på appmaskinen. Kør så `./ops/azure/rollekort.sh` på driftscomputeren, prøv den nye kode på login-siden og udskift det gamle rollekort.
+
+```sh
+cd ~/mbfood-platform/aktiv
+sudo -n docker compose -p mbfood-platform-azure --env-file ../../private/settings.env \
+  --env-file image.env -f compose.app.yaml up -d --no-deps --no-build --wait web
+```
+
 ## Installér den godkendte app
 
 1. **Vælg version.** Se, at gruppen har godkendt ændringen, og at den ønskede [CD-kørsel](https://github.com/nixhajete09/Eksamen-OKIT/actions/workflows/udgiv-platformen.yml) er grøn. Brug normalt `main`. Et versionsmærke som `v0.0.0-rc.47.2` kan bruges til en aftalt prøve.
 2. **Kopiér kommandoen.** Kør `git fetch origin --tags` i projektmappen, hvis du mangler versionen. Kopiér hele linjen med `./ops/azure/installer.sh app` fra GitHubs **Summary**. Kør den på gruppens driftscomputer. GitHub har allerede udfyldt de to numre, der identificerer koden og Docker-pakken.
 3. **Tjek resultatet.** Vent på beskeden om, at appen svarer og har forbindelse til databasen. Prøv login, åbn en ordre og sammenlign lagertallet i Grafana med tallet før skiftet. Skriv version og resultat på udgivelsens kort.
+
+Ved både installation og rollback tjekker scriptet, at hurtiglogin er slået fra. En gæst skal logge ind. Salg skal kunne se kunde K28475, mens Lager skal afvises. Gentag prøven uden at skifte version med `./ops/azure/installer.sh tjek`.
 
 Ved en opdatering bliver der et kort ophold, mens Docker skifter appen og starter overvågningen. Vi vælger selv tidspunktet, da gruppen deler maskinen. GitHub Actions bruger ingen SSH-nøgle til Azure. Databasen og Aeris fortsætter i deres egne containere.
 
@@ -36,7 +60,7 @@ Git-nummeret vælger de tilhørende indstillinger til Docker og Grafana. Docker-
 
 ## Gå tilbage til den forrige app
 
-Hvis opstarten eller kontrollen af `/health` fejler, forsøger scriptet straks at starte den hidtidige app igen. `/health` spørger også PostgreSQL på den anden maskine. Opdager I en fejl bagefter, kan I skifte tilbage med denne kommando.
+Hvis opstarten, forbindelsen til databasen eller adgangsprøven fejler ved versionsskift, forsøger scriptet straks at starte den hidtidige app igen. Opdager I en fejl bagefter, kan I skifte tilbage med denne kommando.
 
 ```sh
 ./ops/azure/installer.sh rollback

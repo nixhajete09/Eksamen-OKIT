@@ -1,9 +1,20 @@
 {% extends 'base.html' %}
 
+{% block title %}{{ 'Driftsfejl' if error_id else 'Handlingen kunne ikke gennemføres' }}{% endblock %}
+
 {% block body %}
-  <div class="panel">
-    <h1>Handlingen kunne ikke gennemføres</h1>
+  <div class="panel{% if error_id %} outage{% endif %}">
+    {% if error_id %}
+      {{ brand() }}
+      <h1>Vi har problemer lige nu</h1>
+    {% else %}
+      <h1>Handlingen kunne ikke gennemføres</h1>
+    {% endif %}
     <p role="alert">{{ message }}</p>
+    {% if error_id %}
+      <p class="notice">Fejlnummer <strong>{{ error_id }}</strong></p>
+      <p class="muted">Hvis problemet fortsætter, så giv nummeret til den driftsansvarlige.</p>
+    {% endif %}
     <a class="primary" href="/">Tilbage til overblikket</a>
   </div>
 {% endblock %}

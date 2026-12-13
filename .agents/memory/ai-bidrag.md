@@ -12,7 +12,11 @@ Vi fandt en ny vej, som passede bedre. Codex byggede de fem roller og det sammen
 
 ## Udgivelse og rollback
 
-Codex ændrede [udgivelsen](https://github.com/nixhajete09/Eksamen-OKIT/issues/47), så Azure henter den pakke, GitHub har afprøvet. [Prøveversionen](https://github.com/nixhajete09/Eksamen-OKIT/actions/runs/49025416978) bestod 23 tests. Codex installerede `fa09370` på Azure, prøvede alle fem roller og skiftede tilbage til `f1d4b10`. Grafana og databasen viste 16 kasser begge gange. De eksisterende handler havde samme kontrolsum før og efter. Historiktabellen, to nye demovarer og den godkendte rettighed til midlertidige tabeller blev i databasen. [Den samlede udgivelse](https://github.com/nixhajete09/Eksamen-OKIT/issues/42) følger efter gruppens godkendelse.
+Codex ændrede [udgivelsen](https://github.com/nixhajete09/Eksamen-OKIT/issues/47), så Azure henter den pakke, GitHub har afprøvet. [Prøveversionen](https://github.com/nixhajete09/Eksamen-OKIT/actions/runs/49025416978) bestod 23 tests. Codex installerede `fa09370` på Azure, prøvede alle fem roller og skiftede tilbage til `f1d4b10`. Grafana og databasen viste 16 kasser begge gange. De eksisterende handler havde samme kontrolsum før og efter. Historiktabellen, to nye demovarer og den godkendte rettighed til midlertidige tabeller blev i databasen. Efter gruppens godkendelse installerede Codex [den samlede udgivelse](https://github.com/nixhajete09/Eksamen-OKIT/issues/42) og kontrollerede, at lageret og historikken var bevaret efter genstart.
+
+## Se og finde driftsfejl
+
+Codex ændrede [Grafana og appens fejlbeskeder](https://github.com/nixhajete09/Eksamen-OKIT/issues/50) og tilføjede to prøver. I en separat lokal kopi stoppede Codex databasen efter handlen. Grafana viste **Intet svar** og **Ingen data**. Salg fik et fejlnummer, der kunne findes i loggen uden kundenummer eller søgetekst. Efter genstart var alle 30 kasser der stadig, betalingen var registreret, og Lager blev fortsat afvist på kundekortet.
 
 ## Historik og noter
 
@@ -29,3 +33,15 @@ Codex byggede [øvelser til alle fem roller](https://github.com/nixhajete09/Eksa
 ## Kode og sikkerhed ved hvert push
 
 Codex tilføjede [tre kontroller i GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/issues/45) og flyttede prøven af appens databasekonto til [et lille Python-script](../../ops/check-role.py). [Første kørsel](https://github.com/nixhajete09/Eksamen-OKIT/actions/runs/49022795814) stoppede ved Ruff før Docker. Codex rettede de 18 fund og kørte alle 23 Docker-prøver lokalt med godkendt resultat.
+
+## Sikkerhedskopi og adgang
+
+Codex tilføjede [en gendannelsesprøve og et adgangstjek](https://github.com/nixhajete09/Eksamen-OKIT/issues/52). I en separat testdatabase stemte alle ni tabeller med originalen, både lokalt med 30 kasser og på Azure med 16. Salg kunne se kunden, og Lager blev afvist. En lokal prøve med hurtiglogin slået til stoppede som forventet. Azure beholdt sin appversion.
+
+## Fem roller i én handel
+
+Codex byggede [den guidede demo og designgennemgangen](https://github.com/nixhajete09/Eksamen-OKIT/issues/54). Alle fem roller blev prøvet i Chrome både med hurtiglogin og med hver sin adgangskode. En afskåret rolle på login og afbrudte overgange blev rettet og prøvet igen. De 29 lokale Docker-prøver bestod. Swagger åbnede den offentlige gennemgang med 24 billeder fra øvelsen. Tiden på 5–8 minutter er et oplæg til fremlæggelsen, som gruppen kan prøve af. Første GitHub-prøve stoppede ved en lang importlinje. Ruff delte linjen op, og både Ruff og Bandit godkendte rettelsen lokalt.
+
+Efter gruppens gennemgang genskabte Codex de tomme rolleikoner i Brave med gamle filer. Ikonerne følger nu med selve siden. Når et stilark eller billede ændrer sig, får det en ny adresse. Rollefarverne er dæmpet, og alle 24 billeder i designgennemgangen er opdateret. Hele demoen blev prøvet i Brave, og alle 30 lokale Docker-prøver bestod.
+
+Efter demoprøven i Brave gjorde Codex det tydeligere, hvorfor indkøberen bestiller 200 kasser, og hvorfor Salg har 240 til rådighed. Ved en fejl kan medarbejderen rette et felt uden at skrive resten igen. Alle 31 Docker-prøver bestod. Codex gennemførte handlen i Brave ved fem skærmstørrelser og kontrollerede, at hele knappen var synlig på en projektor ved 1280 × 720. Billederne blev opdateret med prøvedata. En tidsprøve med syntetisk tale erstatter ikke gruppens brugertest i #32.

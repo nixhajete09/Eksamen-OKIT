@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" class="icon-library">
+  <defs>
+    <symbol id="play" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M10 8l6 4-6 4z"/>
+    </symbol>
+    <symbol id="history" viewBox="0 0 24 24">
+      <path d="M3 4v5h5M3 9a9 9 0 1 1 1 8M12 7v5l3 2"/>
+    </symbol>
+    <symbol id="note" viewBox="0 0 24 24">
+      <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM7 9h10M7 13h6"/>
+    </symbol>
+    <symbol id="box" viewBox="0 0 24 24">
+      <path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/>
+    </symbol>
+    <symbol id="layers" viewBox="0 0 24 24">
+      <path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/>
+    </symbol>
+    <symbol id="truck" viewBox="0 0 24 24">
+      <path d="M2 5h12v12H7m7-8h4l4 4v4h-3M2 17h1"/>
+      <circle cx="5" cy="17" r="2"/>
+      <circle cx="17" cy="17" r="2"/>
+    </symbol>
+    <symbol id="users" viewBox="0 0 24 24">
+      <circle cx="9" cy="8" r="3"/>
+      <path d="M2 20v-2c0-6 14-6 14 0v2m1-15c4 0 4 6 0 6m2 3c3 0 3 3 3 5"/>
+    </symbol>
+    <symbol id="receipt" viewBox="0 0 24 24">
+      <path d="M5 3l2 1 2-1 3 1 3-1 2 1 2-1v18l-3-1-4 1-4-1-3 1zM8 9h8m-8 4h6"/>
+    </symbol>
+    <symbol id="card" viewBox="0 0 24 24">
+      <rect x="2" y="5" width="20" height="14" rx="2"/>
+      <path d="M2 10h20M6 15h4"/>
+    </symbol>
+    <symbol id="spark" viewBox="0 0 24 24">
+      <path d="m13 3 2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5zM4 3v4M2 5h4"/>
+    </symbol>
+    <symbol id="home" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="7" height="7" rx="1"/>
+      <rect x="14" y="3" width="7" height="7" rx="1"/>
+      <rect x="3" y="14" width="7" height="7" rx="1"/>
+      <rect x="14" y="14" width="7" height="7" rx="1"/>
+    </symbol>
+    <symbol id="search" viewBox="0 0 24 24">
+      <circle cx="10" cy="10" r="6"/>
+      <path d="m15 15 6 6"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M4 12h15m-6-6 6 6-6 6"/>
+    </symbol>
+    <symbol id="user" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="3.5"/>
+      <path d="M5 21v-2a7 7 0 0 1 14 0v2"/>
+    </symbol>
+    <symbol id="out" viewBox="0 0 24 24">
+      <path d="M10 4H4v16h6m-2-8h13l-4-4m4 4-4 4"/>
+    </symbol>
+    <symbol id="check" viewBox="0 0 24 24">
+      <path d="m4 12 5 5L20 6"/>
+    </symbol>
+
+    <symbol id="role-indkoeb" viewBox="0 0 24 24">
+      <rect x="8" y="2" width="8" height="4" rx="1.5"/>
+      <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M7.5 16l3.5-4 2.5 2 3-4m-3 0h3v3"/>
+    </symbol>
+    <symbol id="role-modtagelse" viewBox="0 0 24 24">
+      <path d="M3 16H2V5h12v11H8m6-8h4l4 5v3h-1.5m-6.5 0h1.5M8 8v5m-2.5-2.5L8 13l2.5-2.5"/>
+      <circle cx="5.5" cy="17" r="2.5"/>
+      <circle cx="18" cy="17" r="2.5"/>
+    </symbol>
+    <symbol id="role-lager" viewBox="0 0 24 24">
+      <path d="M3 3v18M21 3v18M3 10h18M3 19h18M6 10V4h7v6M9.5 4v2M11 19v-6h7v6m-3.5-6v2"/>
+    </symbol>
+    <symbol id="role-salg" viewBox="0 0 24 24">
+      <path d="M2 4h3l3.2 11.5a2 2 0 0 0 2 1.5H19M6 8h16l-2 6H8M10 8V3h8v5m-4-5v2"/>
+      <circle cx="10" cy="20.5" r="1"/>
+      <circle cx="18" cy="20.5" r="1"/>
+    </symbol>
+    <symbol id="role-oekonomi" viewBox="0 0 24 24">
+      <path d="M10 20l-3 1.5L4 20V3h14v5M8 7h6m-6 4h3"/>
+      <circle cx="16.5" cy="16.5" r="5.5"/>
+      <path d="m14 16.5 1.6 1.6 3.2-3.4"/>
+    </symbol>
+    <symbol id="fish" viewBox="0 0 24 24">
+      <path d="M22 12C18 5 11 5 6 12c5 7 12 7 16 0ZM6 12 2 8v8zM15 7.3q-3.4 4.7 0 9.4"/>
+      <circle cx="17.5" cy="11.5" r="1" fill="currentColor" stroke="none"/>
+    </symbol>
+
+    <!-- De samme kasser følger varen fra modtagelse til salg. -->
+    <g id="kasse" stroke="currentColor" stroke-linejoin="round" stroke-width="2.6">
+      <rect x="0" y="0" width="36" height="28" rx="2.5" fill="white"/>
+      <path d="M1 1h34v26H1Z" fill="currentColor" opacity=".12" stroke="none"/>
+      <path d="M13 0h10v10l-5-2-5 2Z" fill="#f8ca62" stroke-width="2"/>
+      <path d="M6 21h7" stroke-linecap="round" stroke-width="2"/>
+    </g>
+    <g id="glimt" stroke="currentColor" stroke-linejoin="round" stroke-width="2" fill="#f8ca62">
+      <path d="M0-10Q1-1 9 0 1 1 0 10-1 1-9 0-1-1 0-10Z"/>
+    </g>
+    <g id="hjul" fill="currentColor">
+      <circle r="12"/>
+      <circle r="6" fill="white"/>
+      <circle r="2.6"/>
+    </g>
+
+    <symbol id="scene-indkoeb" viewBox="0 0 180 120">
+      <ellipse cx="92" cy="108" rx="63" ry="5" fill="currentColor" opacity=".1"/>
+      <use href="#glimt" x="23" y="35"/>
+      <use href="#glimt" x="141" y="17"/>
+      <g fill="white" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+        <g transform="rotate(-7 83 60)">
+          <rect x="44" y="15" width="78" height="91" rx="8" fill="currentColor"/>
+          <rect x="42" y="12" width="78" height="91" rx="8"/>
+          <rect x="42" y="12" width="78" height="91" rx="8" fill="currentColor" opacity=".22"/>
+          <rect x="49" y="20" width="64" height="76" rx="3" stroke-width="2"/>
+          <path d="M66 21v-7a3 3 0 0 1 3-3h5a7 7 0 0 1 14 0h5a3 3 0 0 1 3 3v7Z" fill="#f8ca62"/>
+          <path d="M78 14h6"/>
+          <path d="M59 60v-7l14-13 12 7 17-17v30Z" fill="currentColor" opacity=".15" stroke="none"/>
+          <path d="m59 53 14-13 12 7 17-17m-11 0h11v11" fill="none" stroke-width="3.5"/>
+          <path d="M60 69h6v6h-6zM60 81h6v6h-6z" stroke-width="2"/>
+          <path d="M74 72h26M74 84h17"/>
+        </g>
+        <g transform="rotate(26 135 70)">
+          <path d="M128 43a7 7 0 0 1 14 0v48l-7 13-7-13Z"/>
+          <path d="M128 47h14v44h-14Z" fill="#f8ca62"/>
+          <path d="M135 48v42" stroke-width="2"/>
+          <path d="M132 99h6l-3 5Z" fill="currentColor"/>
+        </g>
+      </g>
+    </symbol>
+
+    <symbol id="scene-modtagelse" viewBox="0 0 180 120">
+      <ellipse cx="96" cy="103" rx="72" ry="5" fill="currentColor" opacity=".1"/>
+      <use href="#glimt" x="93" y="22"/>
+      <use href="#kasse" x="35" y="45"/>
+      <use href="#kasse" x="71" y="45"/>
+      <use href="#kasse" x="40" y="17"/>
+      <g fill="white" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M13 50h12M6 59h19m-8 9h8"/>
+        <path d="M109 86V41q0-5 5-5h19q5 0 8 5l12 19 8 4q4 2 4 7v15Z"/>
+        <path d="M109 86V41q0-5 5-5h19q5 0 8 5l12 19 8 4q4 2 4 7v15Z" fill="currentColor" opacity=".23"/>
+        <path d="M119 44h15l10 16h-25Z"/>
+        <path d="M127 54l5-5M119 68h5" stroke-width="2.3"/>
+        <path d="M165 70h-6a4 4 0 0 0 0 8h6Z" fill="#f8ca62" stroke-width="2.2"/>
+        <rect x="29" y="73" width="80" height="9" rx="2"/>
+        <rect x="28" y="82" width="140" height="9" rx="3" fill="currentColor"/>
+      </g>
+      <use href="#hjul" x="54" y="91"/>
+      <use href="#hjul" x="136" y="91"/>
+    </symbol>
+
+    <symbol id="scene-lager" viewBox="0 0 180 120">
+      <ellipse cx="92" cy="107" rx="73" ry="5" fill="currentColor" opacity=".1"/>
+      <use href="#glimt" x="18" y="40"/>
+      <use href="#glimt" x="162" y="66"/>
+      <g fill="currentColor">
+        <rect x="29" y="13" width="7" height="95" rx="2"/>
+        <rect x="144" y="13" width="7" height="95" rx="2"/>
+      </g>
+      <use href="#kasse" transform="translate(40 14) scale(1.3)"/>
+      <use href="#kasse" transform="translate(93 14) scale(1.3)"/>
+      <use href="#kasse" transform="translate(38 64) scale(.93)"/>
+      <use href="#kasse" transform="translate(73 64) scale(.93)"/>
+      <use href="#kasse" transform="translate(108 64) scale(.93)"/>
+      <g fill="white" stroke="currentColor" stroke-width="2.8">
+        <rect x="25" y="50" width="130" height="9" rx="2"/>
+        <rect x="25" y="90" width="130" height="9" rx="2"/>
+        <path d="M32 54.5h116M32 94.5h116" stroke-width="4" opacity=".18"/>
+      </g>
+    </symbol>
+
+    <symbol id="scene-salg" viewBox="0 0 180 120">
+      <ellipse cx="95" cy="108" rx="65" ry="5" fill="currentColor" opacity=".1"/>
+      <use href="#glimt" x="61" y="17"/>
+      <use href="#glimt" x="161" y="37"/>
+      <use href="#kasse" transform="translate(52 37) rotate(-8 18 14) scale(1.13)"/>
+      <use href="#kasse" transform="translate(92 35) scale(1.24)"/>
+      <use href="#kasse" transform="translate(87 9) rotate(7 18 14) scale(.91)"/>
+      <g fill="white" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M21 28h14q4 0 5 4l16 55q1 4 6 4h78" fill="none" stroke-width="4"/>
+        <rect x="12" y="24" width="21" height="8" rx="4" fill="currentColor"/>
+        <path d="M44 47h105l-9 27q-2 6-8 6H54Z"/>
+        <path d="M44 47h105l-9 27q-2 6-8 6H54Z" fill="currentColor" opacity=".2"/>
+        <path d="M64 57l3 13m11-13 2 13m14-13v13m16-13-2 13m17-13-3 13" stroke-width="2.8"/>
+      </g>
+      <use href="#hjul" transform="translate(70 100) scale(.69)"/>
+      <use href="#hjul" transform="translate(127 100) scale(.69)"/>
+    </symbol>
+
+    <symbol id="scene-oekonomi" viewBox="0 0 180 120">
+      <ellipse cx="92" cy="107" rx="69" ry="5" fill="currentColor" opacity=".1"/>
+      <use href="#glimt" x="25" y="43"/>
+      <use href="#glimt" x="152" y="27"/>
+      <g fill="white" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+        <g transform="rotate(-6 87 56)">
+          <path d="M51 12h72v88l-9-5-9 5-9-5-9 5-9-5-9 5-9-5-9 5Z"/>
+          <path d="M52 13h70v15H52Z" fill="currentColor" opacity=".15" stroke="none"/>
+          <path d="M63 21h17M63 40h22m15 0h11M63 51h16m21 0h11M63 62h21m16 0h11M63 82h31"/>
+          <path d="M63 72h48" stroke-dasharray="3 5" stroke-width="2"/>
+        </g>
+        <g fill="#f8ca62">
+          <rect x="23" y="96" width="40" height="9" rx="4"/>
+          <rect x="19" y="87" width="40" height="9" rx="4"/>
+          <rect x="24" y="78" width="40" height="9" rx="4"/>
+        </g>
+        <path d="M32 81v3m-6 6v3m5 6v3" stroke-width="2"/>
+        <circle cx="134" cy="81" r="24"/>
+        <circle cx="134" cy="81" r="24" fill="currentColor" opacity=".17"/>
+        <path d="m122 81 8 8 16-17" stroke-width="5" fill="none"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>

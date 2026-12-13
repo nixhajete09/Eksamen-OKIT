@@ -1,76 +1,110 @@
 {% extends 'base.html' %}
+{% from 'ui.html' import icon, brand, illustration, route %}
 {% set login_screen = true %}
-{% block title %}Vælg arbejdsplads{% endblock %}
+{% set journey = next_path == '/Demo' %}
+{% set number = (roles.keys()|list).index(selected) + 1 %}
+{% block title %}{{ roles[selected] if journey else 'Vælg arbejdsplads' }}{% endblock %}
+
+{% macro fields(key, path) %}
+  <input type="hidden" name="next_path" value="{{ path }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if key %}<input type="hidden" name="role" value="{{ key }}">{% endif %}
+  {% if demo and key %}<input type="hidden" name="demo" value="1">{% endif %}
+{% endmacro %}
 
 {% block body %}
   <div class="login-layout">
     <section class="intro">
-      {{ brand() }}
+      <div class="intro-top">
+        {{ brand() }}
+        <a href="/design">Design og UI {{ icon('arrow') }}</a>
+      </div>
       <div>
-        <p class="eyebrow">Lagerplatform</p>
-        <h1>Fra indkøb<br>til levering.</h1>
-        <p>Følg varerne gennem MB FOOD. Hver medarbejder arbejder videre på den samme handel.</p>
+        <p class="eyebrow">MB FOOD · Lagerplatform</p>
+        <h1>Fra indkøb <br>til levering.</h1>
+        <p>Én levering af fiskefilet. Følg de fem medarbejdere fra den første bestilling til kundens betaling.</p>
       </div>
-      <div class="journey">
-        <span>{{ icon('truck') }} Indkøb</span>
-        <i></i>
-        <span>{{ icon('layers') }} Lager</span>
-        <i></i>
-        <span>{{ icon('receipt') }} Salg</span>
-      </div>
+      {{ route(selected if journey else none) }}
     </section>
-
-    <section class="loginpanel">
-      <p class="eyebrow">Medarbejderlogin</p>
-      <h2>{{ 'Vælg din rolle' if demo else 'Log ind' }}</h2>
-      {% if next_path == '/Demo' %}
-        <p class="muted">Du er på vej til rolledemoen. Vælg den rolle, du vil prøve i 1–2 minutter.</p>
-      {% elif demo %}
-        <p class="muted">Start som indkøber for at følge hele handlen, eller prøv én rolle ad gangen.
-          Vælg <strong>Start demo</strong> efter login.</p>
-      {% else %}
-        <p class="muted">Vælg din medarbejderkonto og indtast dens adgangskode.</p>
-      {% endif %}
-      {% if error %}
-        <p class="notice" role="alert">{{ error }}</p>
-      {% endif %}
-
-      {% if demo %}
-        <div class="rolegrid">
-          {% for key, name in roles.items() %}
-            <form action="/login" method="post">
-              <input type="hidden" name="next_path" value="{{ next_path }}">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
-              <input type="hidden" name="role" value="{{ key }}">
-              <input type="hidden" name="demo" value="1">
-              <button class="rolecard">
-                <span class="tile">{{ icon(role_info[key][0]) }}</span>
-                <span><b>{{ name }}</b><small>{{ role_info[key][1] }}</small></span>
-                {{ icon('arrow') }}
-              </button>
-            </form>
-          {% endfor %}
+    <section class="loginpanel{% if journey %} role-{{ selected }}{% endif %}">
+      {% if journey %}
+        <p class="eyebrow">Demo · {{ 'Første rolle' if number == 1 else 'Næste rolle' }} · {{ number }} af 5</p>
+        <h2>{{ roles[selected] }}</h2>
+        <div class="handover">
+          {{ illustration(selected) }}
+          <strong>{{ icon('fish') }} Fiskefilet · FISK-02</strong>
+          <p>{{ {
+            'indkoeb': 'Du skal vurdere decemberprognosen og bestille hos Nordhavn Fisk.',
+            'modtagelse': 'Indkøberen har bestilt 200 kasser. Tjek leveringen fra Nordhavn Fisk ved rampen.',
+            'lager': 'Varemodtageren har talt 200 kasser. Find plads til det nye parti på lageret.',
+            'salg': 'De 200 kasser står på Køl A3. Havnekøkkenet vil købe 120 af dem.',
+            'oekonomi': 'Salg har udleveret 120 kasser til Havnekøkkenet. Afstem de 30.000 kr. med ordre O58330.'
+          }[selected] }}</p>
         </div>
-        <details>
-          <summary>Log ind med adgangskode</summary>
-      {% endif %}
-      <form class="stack" action="/login" method="post">
-        <input type="hidden" name="next_path" value="{{ next_path }}">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label>Konto
-          <select name="role" autocomplete="username">
-            {% for k, v in roles.items() %}
-              <option value="{{ k }}">{{ v }} ({{ k }})</option>
+        {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+        <form class="stack demo-login" action="/login" method="post">
+          {{ fields(selected, '/Demo') }}
+          {% if not demo %}
+            <label>Adgangskode til {{ roles[selected] }}
+              <input type="password" name="password" autocomplete="current-password" required>
+            </label>
+          {% endif %}
+          <button class="primary">{{ 'Fortsæt' if demo else 'Log ind' }} som {{ roles[selected] }} {{ icon('arrow') }}</button>
+        </form>
+        <a class="next" href="/login">Tilbage til startsiden</a>
+      {% else %}
+        {% if next_path == '/' %}
+          <section class="demo-start">
+            <div>
+              <p class="eyebrow">{{ icon('play') }} Guidet demo · 5–8 min</p>
+              <h2>Følg parti FISK-02</h2>
+              <p>Prøv hele handlen med de fem roller og prøvedata.</p>
+              {% if demo %}
+                <form action="/login" method="post">
+                  {{ fields('indkoeb', '/Demo') }}
+                  <button class="primary">Start demo som indkøber {{ icon('arrow') }}</button>
+                </form>
+              {% else %}
+                <a class="primary" href="/login?next=/Demo&amp;rolle=indkoeb">Start demo som indkøber {{ icon('arrow') }}</a>
+              {% endif %}
+            </div>
+            {{ illustration('indkoeb') }}
+          </section>
+        {% endif %}
+        <p class="eyebrow">Fælles lager</p>
+        <h2>{{ 'Vælg din rolle' if demo else 'Medarbejderlogin' }}</h2>
+        {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+        {% if demo %}
+          <div class="rolegrid">
+            {% for key, name in roles.items() %}
+              <form action="/login" method="post">
+                {{ fields(key, next_path) }}
+                <button class="rolecard role-{{ key }}">
+                  <span class="tile">{{ icon('role-' ~ key) }}</span>
+                  <span><b>{{ name }}</b><small>{{ role_info[key][1] }}</small></span>
+                  {{ icon('arrow') }}
+                </button>
+              </form>
             {% endfor %}
-          </select>
-        </label>
-        <label>Adgangskode
-          <input type="password" name="password" autocomplete="current-password" required>
-        </label>
-        <button class="primary">Log ind {{ icon('arrow') }}</button>
-      </form>
-      {% if demo %}
-        </details>
+          </div>
+          <details{% if error %} open{% endif %}>
+            <summary>Log ind med adgangskode</summary>
+        {% endif %}
+        <form class="stack" action="/login" method="post">
+          {{ fields(none, next_path) }}
+          <label>Konto
+            <select name="role" autocomplete="username">
+              {% for key, name in roles.items() %}
+                <option value="{{ key }}" {{ 'selected' if key == selected }}>{{ name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Adgangskode
+            <input type="password" name="password" autocomplete="current-password" required>
+          </label>
+          <button class="primary">Log ind {{ icon('arrow') }}</button>
+        </form>
+        {% if demo %}</details>{% endif %}
       {% endif %}
       {% if role in roles %}
         <form class="stack" action="/logud" method="post">

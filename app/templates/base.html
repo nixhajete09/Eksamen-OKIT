@@ -6,26 +6,29 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#153e38">
   <title>{% block title %}Lagerplatform{% endblock %} · MB FOOD</title>
-  <link href="/static/platform.css" rel="stylesheet">
+  <link href="{{ assets['platform.css'] }}" rel="stylesheet">
+  <link href="{{ assets['roles.css'] }}" rel="stylesheet">
   {% block styles %}{% endblock %}
 </head>
-<body>
+<body{% if role in roles and not login_screen %} class="role-{{ role }}"{% endif %}>
+  {% include 'icons.svg' %}
   <a class="skip" href="#main">Spring til indhold</a>
   {% if exercise %}
     <header class="demo-header">
       {{ brand() }}
-      <a href="/login?next=/Demo">{{ icon('user') }} Skift rolle</a>
+      <span class="demo-label">{{ icon('play') }} Demo · Prøvedata</span>
       <a href="/">Afslut demo {{ icon('out') }}</a>
     </header>
   {% elif role in roles and not login_screen %}
     <div class="shell">
       <aside>
         <a class="brandlink" href="/">{{ brand() }}</a>
-        <div class="rail-caption">Arbejdsplads</div>
+        <div class="rail-role">{{ icon('role-' ~ role) }} {{ roles[role] }}</div>
+        <details class="mobile-menu"><summary>Menu</summary></details>
         <nav aria-label="Hovedmenu">
           <a href="/{% if plan_month and role == 'indkoeb' %}?maaned={{ plan_month }}{% endif %}"
              class="{{ 'on' if active == 'start' }}">{{ icon('home') }}Overblik</a>
-          <a href="/Demo">{{ icon('play') }}Rolledemo</a>
+          <a href="/Demo">{{ icon('play') }}Prøv min rolle</a>
           {% for k in access[role] %}
             <a href="/{{ kinds[k][0] }}" class="{{ 'on' if active == k }}">{{ icon(kinds[k][2]) }}{{ plural[k] }}</a>
           {% endfor %}
@@ -47,7 +50,7 @@
                    aria-label="Søg i kartoteket" placeholder="Søg efter navn eller nummer …">
             <button>Søg</button>
           </form>
-          <a class="persona" href="/login">{{ icon('user') }} {{ roles[role] }}</a>
+          <a class="persona" href="/login">{{ icon('role-' ~ role) }} {{ roles[role] }}</a>
         </header>
   {% endif %}
 

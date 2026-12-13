@@ -1,0 +1,220 @@
+/* Den grønne navigation er fælles. Ikoner og små markeringer viser rollen. */
+.role-indkoeb    { --accent: #356555; --soft: #eaf3ed; }
+.role-modtagelse { --accent: #426484; --soft: #eaf1f8; }
+.role-lager      { --accent: #805826; --soft: #faf1e3; }
+.role-salg       { --accent: #695786; --soft: #f2eef8; }
+.role-oekonomi   { --accent: #875167; --soft: #f8eef1; }
+
+.role-banner, .demo-start, .handover {
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--line);
+  padding: 18px clamp(18px, 3vw, 36px);
+  border-radius: 18px;
+}
+
+.role-banner, .demo-start, .intro-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.role-banner .eyebrow, .demo-start .eyebrow, .handover strong,
+.intro-top a, .rail-role {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: inherit;
+}
+
+.role-banner .eyebrow, .handover strong, .scene {
+  color: var(--accent, var(--pine));
+}
+
+.role-banner h1 {
+  font-size: clamp(2.2rem, 4.1vw, 3.35rem);
+  margin-bottom: 5px;
+}
+
+.role-banner strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.scene {
+  width: min(26%, 175px);
+  display: block;
+  flex: none;
+  aspect-ratio: 3 / 2;
+}
+
+.rail-role {
+  font-weight: 700;
+  font-size: 1.04rem;
+  padding: 14px 0;
+  border-block: 1px solid #ffffff45;
+}
+
+.rail-role .icon { width: 24px; height: 24px; }
+.railfoot { border-color: #ffffff45; }
+nav a, .railfoot a, .railfoot .link { color: white; }
+nav .on, nav a:hover, .railfoot a:hover, .railfoot .link:hover { background: #0002; }
+.persona .icon, .rolecard .tile { background: var(--soft); color: var(--accent); }
+.persona { font-size: 1.05rem; }
+.mobile-menu { display: none; }
+.rolecard:hover { background: var(--soft); border-color: var(--line); }
+.primary:hover { background: var(--pine); filter: brightness(.9); }
+
+.intro-top a {
+  font-size: .92rem;
+  text-underline-offset: 4px;
+}
+
+.demo-start {
+  background: #edf4ee;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+}
+
+.demo-start p:not(.eyebrow), .handover p {
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+.demo-start h2 { font-size: 1.65rem; }
+.demo-start .scene { width: 29%; }
+.demo-start .primary, .demo-login .primary { padding-inline: 22px; }
+.loginpanel .demo-login .primary { justify-self: stretch; }
+.demo-login + a { margin-top: 20px; }
+.loginpanel .eyebrow + h2:has(+ .handover) { color: var(--ink); font-size: clamp(2rem, 4vw, 3.4rem); }
+.handover { margin: 18px 0; }
+.handover .scene { margin: 0 auto 16px; width: min(65%, 196px); }
+.handover p { color: var(--ink); margin: 8px 0 0; }
+
+.route {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .88rem;
+}
+
+.route li, .route span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.route li { color: var(--dim); }
+.route li:not(:last-child) { flex: 1; }
+.route li:not(:last-child)::after {
+  content: "";
+  background: currentColor;
+  opacity: .25;
+  height: 1px;
+  flex: 1;
+}
+
+.route span {
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  background: var(--soft);
+  color: var(--accent);
+  justify-content: center;
+}
+
+.route .passed span { color: var(--pine); background: white; }
+.route [aria-current] { color: var(--accent); }
+.route [aria-current] span {
+  background: var(--accent);
+  color: white;
+  box-shadow: 0 0 0 4px var(--soft);
+}
+
+.intro .route {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  font-size: clamp(.72rem, .94vw, .88rem);
+}
+.intro .route li { color: #e8f4eb; flex-direction: column; }
+.intro .route li::after { display: none; }
+@media (min-width: 1101px) {
+  .intro .route {
+    background: linear-gradient(#ffffff45, #ffffff45) center 18px / 86% 1px no-repeat;
+  }
+  .intro .route li:not([aria-current]) span { box-shadow: 0 0 0 7px var(--pine); }
+}
+.intro .route [aria-current] b { color: var(--cream); }
+
+@media (max-width: 1100px) and (min-width: 801px) {
+  .intro .route { display: flex; flex-direction: column; align-items: flex-start; font-size: .85rem; }
+  .intro .route li { flex-direction: row; }
+}
+
+@media (max-width: 800px) {
+  .mobile-menu { display: block; }
+  .rail-role { display: none; }
+  .persona { font-size: .9rem; }
+  .role-banner { padding: 15px; }
+  .role-banner h1 { font-size: clamp(1.6rem, 6vw, 2.4rem); }
+  .role-banner strong { font-size: .92rem; display: block; }
+  .role-banner .eyebrow { font-size: .64rem; letter-spacing: .06em; }
+  .role-banner .scene { width: min(22%, 120px); }
+  .intro .route { display: none; }
+  .route { gap: 6px; }
+  .route li { flex: 1; justify-content: center; }
+  .route li::after, .route b { display: none; }
+  .route li:last-child { flex: 1; }
+  .route span { width: 32px; height: 32px; }
+  .intro h1 { font-size: clamp(1.8rem, 7.65vw, 2.4rem); margin: 0; }
+  .intro .eyebrow { display: none; }
+  .intro { padding: 16px 18px; border-width: 4px; }
+  .login-layout { align-content: start; }
+  .loginpanel { padding: 16px; }
+  .demo-start { padding: 16px; margin-bottom: 17px; }
+  .demo-start h2 { font-size: 1.4rem; }
+  .demo-start p { font-size: .9rem; }
+  .demo-start .eyebrow { font-size: .66rem; letter-spacing: .08em; }
+  .demo-start .scene { width: 24%; }
+  .demo-start .primary { padding-inline: 12px; font-size: .94rem; }
+  .rolecard small { font-size: .77rem; }
+}
+@media (max-width: 380px) {
+  .role-banner, .demo-start { position: relative; overflow: clip; }
+  .role-banner .scene, .demo-start .scene { position: absolute; width: 54px; top: 5px; right: 6px; }
+  .role-banner h1 { font-size: 1.5rem; }
+  .intro-top a { font-size: .8rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-work .action, .demo-work .demo-done, .spread article, .preview {
+    animation: reveal .22s ease-out;
+  }
+  @keyframes reveal {
+    from { opacity: .5; transform: translateY(5px); }
+  }
+  .role-banner .scene, .handover .scene, .demo-start .scene {
+    animation: arrive .42s ease-out;
+  }
+  .rolecard, .primary, .primary .icon, .rolecard > .icon, .stat {
+    transition: transform .18s ease, background-color .18s ease;
+  }
+  .rolecard:hover, .stat:hover { transform: translateY(-2px); }
+  .primary:hover .icon, .rolecard:hover > .icon { transform: translateX(3px); }
+  .primary:active { transform: scale(.98); }
+  .demo-done h2 .icon, .saved .icon {
+    animation: confirm .36s ease-out;
+  }
+  @keyframes arrive {
+    from { opacity: 0; transform: translateX(6px); }
+  }
+  @keyframes confirm {
+    0% { transform: scale(.6); }
+    60% { transform: scale(1.2); }
+  }
+}

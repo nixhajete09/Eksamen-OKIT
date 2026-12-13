@@ -4,7 +4,7 @@ from sqlalchemy import create_engine
 
 from app import demo, main
 
-result = demo.exercise(create_engine(main.database_url()), "oekonomi")
-if result["item"]["shipped"] != 6:
-    raise SystemExit("Økonomi skulle kunne se 6 udleverede kasser i demoen.")
-print("Økonomi kan se de 6 udleverede kasser i demoen.")
+order = demo.exercise(create_engine(main.database_url()), "oekonomi")["item"]
+if order["shipped"] != 120 or order["total_ore"] != 3_000_000:
+    raise SystemExit("Økonomi skulle kunne se 120 udleverede kasser til 30.000 kr. i demoen.")
+print("Økonomi kan se de 120 udleverede kasser til 30.000 kr. i demoen.")

@@ -71,6 +71,12 @@ def check_monitor(expected_stock):
         assert dashboard["title"] == title and len(dashboard["panels"]) == len(expected)
         assert any(link["url"] == other_dashboard for link in dashboard["links"])
         for panel in dashboard["panels"]:
+            if uid == "mbfood-drift":
+                states = panel["fieldConfig"]["defaults"]["mappings"][0]["options"]
+                assert states["-1"]["text"] == "Ingen data"
+                if panel["title"] == "Kan lagerplatformen svare?":
+                    assert states["0"]["color"] == states["2"]["color"] == "red"
+                    assert states["1"]["color"] == "green"
             expression = panel["targets"][0]["expr"]
             queries.append((expected[panel["title"]], quote(expression)))
 
