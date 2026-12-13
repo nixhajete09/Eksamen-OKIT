@@ -277,7 +277,7 @@ def create_app(engine=None):
                           "Med note kan du skrive på et kort, som din rolle har adgang til.")
     def api_act(handling: ActionName, body: Annotated[ActionBody, Body(openapi_examples=ACTION_EXAMPLES)],
                 role: str = Depends(api_role)):
-        fields = body.fields.model_dump()
+        fields = body.fields.model_dump(exclude_none=True)
         fields["request_id"] = body.request_id
         return backend.act(app.state.db, role, handling, **fields)
 

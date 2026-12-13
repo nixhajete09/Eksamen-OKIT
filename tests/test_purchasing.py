@@ -1,4 +1,5 @@
 """Kontroller tallene uafhængigt af sider, brugere og databasen."""
+from datetime import date
 from pathlib import Path
 from statistics import mean
 
@@ -49,4 +50,48 @@ def test_planning_separates_new_sales_from_existing_promises_and_held_stock():
             "stock": 15, "held": 4, "reserved": 3}
     item = purchasing.plan([fish], {"V10001": 6}, 12)["items"][0]
     assert item["quantity"] == 24 + 3 - (15 - 4) - 6
-    assert purchasing.plan([fish], {"V10001": 30}, 12)["items"][0]["quantity"] == 0
+    covered = purchasing.plan([fish], {"V10001": 30}, 12)["items"][0]
+    assert covered["quantity"] == 0 and not covered["can_buy"]
+
+
+def test_demo_fish_last_box_sells_before_expiry():
+    fish = {"id": "V10001", "title": "Fiskefilet", "supplier": "Nordhavn Fisk",
+            "stock": 40, "held": 0, "reserved": 0}
+    item = purchasing.plan([fish], {}, 12, scale=10, today=purchasing.DEMO_TODAY)["items"][0]
+    assert (item["target"], item["quantity"]) == (240, 200)
+    assert (item["storage"], item["lead_days"], item["shelf_days"]) == ("Køl", 11, 30)
+    assert (item["order_by"], item["delivery_date"]) == ("2026-11-20", "2026-12-01")
+    assert (item["sale_days"], item["sale_date"]) == (26, "2026-12-26")
+    assert item["expires_on"] == "2026-12-31" and item["can_buy"]
+
+
+def test_late_order_crosses_year_and_next_february_uses_leap_year():
+    late = purchasing.delivery_plan("V10001", 11, date(2026, 12, 27), 10, 20)
+    assert (late["order_by"], late["delivery_date"]) == ("2026-12-27", "2027-01-07")
+    february = purchasing.delivery_plan("V10002", 2, date(2028, 1, 2), 10, 10)
+    assert february["storage"] == "Frost" and february["sale_date"] == "2028-02-29"
+
+
+def test_earlier_expiry_delays_sale_but_reservations_do_not():
+    plan = purchasing.delivery_plan("V10001", 12, purchasing.DEMO_TODAY, 200, 240,
+                                    batches=[("2026-12-29", 40), ("2027-01-04", 60)], reserved=10)
+    assert (plan["ahead"], plan["sale_days"], plan["sale_date"]) == (30, 30, "2026-12-30")
+
+
+def test_no_purchase_without_sales_or_if_last_box_expires_first(monkeypatch):
+    terms = purchasing.delivery_terms("V10001")
+    monkeypatch.setattr(purchasing, "delivery_terms", lambda code: terms | {"shelf_days": 24})
+    early_expiry = purchasing.delivery_plan("V10001", 12, purchasing.DEMO_TODAY, 200, 240)
+    assert early_expiry["expires_on"] == "2026-12-25" and not early_expiry["can_buy"]
+    no_sales = purchasing.delivery_plan("V10001", 12, purchasing.DEMO_TODAY, 1, 0)
+    assert no_sales["sale_days"] == 0 and not no_sales["can_buy"]
+
+
+def test_supplier_file_rejects_missing_duplicate_and_invalid_terms(tmp_path):
+    rows = Path("app/levering.csv").read_text(encoding="utf-8").splitlines()
+    file = tmp_path / "vilkår.csv"
+    for data in (rows[:-1], rows + [rows[-1]], rows[:-1] + ["V10004,5,0,Køl"],
+                 rows[:-1] + ["V10004,-1,35,Køl"], rows[:-1] + ["V10004,5,35,Ukendt"]):
+        file.write_text("\n".join(data), encoding="utf-8")
+        with pytest.raises(ValueError):
+            purchasing.read_delivery_terms(file)

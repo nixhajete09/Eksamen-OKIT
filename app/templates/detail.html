@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'ui.html' import rows, inputs, icon %}
+{% from 'ui.html' import rows, inputs, icon, storage_info, status_tag %}
 {% set k = item.kind %}
 {% block title %}{{ item.id }} · {{ item.title }}{% endblock %}
 
@@ -28,15 +28,16 @@
     <section class="panel">
       <div class="sectionhead">
         <h2>Oplysninger</h2>
-        <span class="tag">{{ item.status }}</span>
+        {{ status_tag(item) }}
       </div>
       <dl class="facts">
-        {% for key, v in item.fields %}
+        {% for key, v in item.fields if key not in ('Status', 'Betalingsstatus') %}
           <div>
             <dt>{{ key }}</dt>
             <dd>{{ v if v is not none else '–' }}</dd>
           </div>
         {% endfor %}
+        {{ storage_info(item) }}
       </dl>
     </section>
 

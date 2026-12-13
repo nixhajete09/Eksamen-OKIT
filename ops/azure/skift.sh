@@ -112,7 +112,10 @@ start() {
         --env-file "$1/image.env" -f "$1/compose.app.yaml" up -d --no-build --wait --wait-timeout 90 || return 1
     actual=$(running_id) || return 1
     [[ $actual == "$expected" ]] || return 1
-    check_app
+    check_app || return 1
+    if [[ -f "$1/ops/monitoring/indkoeb.py" ]]; then
+        python3 "$1/ops/monitoring/indkoeb.py" private/settings.env || return 1
+    fi
 }
 
 if ! start "$target"; then

@@ -53,7 +53,7 @@ jobs:
       - name: Prøv rolledemoen med appens egen databasekonto
         run: docker compose --env-file .env.platform exec -T web python - < ops/check-role.py
 
-      - name: Følg en handel til betaling og tjek lageret i Grafana
+      - name: Tjek Grafana før og efter køb, og følg handlen til betaling
         run: python3 ops/check-demo.py
 
       - name: Tjek adgangen og gendan en kopi af handlen

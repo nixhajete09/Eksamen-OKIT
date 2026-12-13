@@ -7,6 +7,7 @@ services:
       POSTGRES_DB: mbfood
       POSTGRES_USER: mbfood_owner
       POSTGRES_PASSWORD: ${MBFOOD_DB_OWNER_PASSWORD:?Sæt ejerens databasekode}
+      MBFOOD_BI_DB_PASSWORD: ${MBFOOD_BI_DB_PASSWORD:?Sæt læsekontoens kode}
       MBFOOD_DB_APP_PASSWORD: ${POSTGRES_PASSWORD:?Sæt appens databasekode}
     volumes:
       - platform-data:/var/lib/postgresql/data

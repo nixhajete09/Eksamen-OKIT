@@ -58,7 +58,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Sammenlign indholdet i alle ni tabeller uden at udskrive en eneste række.
+# Sammenlign de ni handelstabeller. Ældre versioner har endnu intet BI-udtræk.
 sql="SELECT 'Kasser ' || coalesce(sum(quantity), 0) ||
       ' · Historikposter ' || (SELECT count(*) FROM mb_history) ||
       ' · Betalte ordrer ' || (SELECT count(*) FROM mb_payments WHERE paid_at IS NOT NULL) FROM mb_lots;"
@@ -67,6 +67,13 @@ for table in mb_customers mb_products mb_purchases mb_lots mb_shipments mb_sales
     if [[ $table == mb_actions ]]; then key=request_id; fi
     sql+="SELECT sha256(convert_to(coalesce(json_agg(t ORDER BY $key)::text, '[]'), 'UTF8')) FROM $table t;"
 done
+
+has_bi=$(source_cmd psql -XqAt -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood \
+    <<< "SELECT to_regclass('mb_indkoeb_bi') IS NOT NULL;")
+if [[ $has_bi == t ]]; then
+    sql+="SELECT sha256(convert_to(coalesce(json_agg(t ORDER BY product_id)::text, '[]'), 'UTF8')) FROM mb_indkoeb_bi t;"
+    sql+="SELECT has_table_privilege('mbfood_bi', 'mb_indkoeb_bi', 'SELECT');"
+fi
 
 before=$(source_cmd psql -XqAt -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood \
     <<< "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; $sql COMMIT;")
@@ -78,7 +85,7 @@ after=$(docker_cmd run --rm -i --network none --user postgres --tmpfs /tmp:size=
     initdb -D /tmp/proeve -U mbfood_owner --auth-host=reject --auth-local=trust \
         </dev/null >/tmp/init.log 2>&1 || { cat /tmp/init.log >&2; exit 1; }
     pg_ctl -D /tmp/proeve -l /tmp/start.log -w start >/dev/null
-    psql -Xq -v ON_ERROR_STOP=1 -U mbfood_owner -d postgres -c "CREATE ROLE mbfood" </dev/null
+    psql -Xq -v ON_ERROR_STOP=1 -U mbfood_owner -d postgres -c "CREATE ROLE mbfood; CREATE ROLE mbfood_bi" </dev/null
     pg_restore --create --exit-on-error -U mbfood_owner -d postgres
     # Appkontoen skal kunne læse tabellerne og bruge midlertidige tabeller til rolledemoen.
     psql -XqAt -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood \
@@ -91,5 +98,6 @@ if [[ "$before" != "$after" ]]; then
 fi
 mv "$folder/kopi.tmp" "$folder/mbfood.dump"
 echo "Alle ni tabeller stemmer efter gendannelse."
+if [[ $has_bi == t ]]; then echo "Indkøbsudtrækket og dets læseadgang stemmer også."; fi
 echo "$after" | sed -n '1p'
 echo "Kopien ligger i $folder/mbfood.dump"
