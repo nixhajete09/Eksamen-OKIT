@@ -36,11 +36,11 @@ Indkøbsassistenten er en [domæneservice i appen](app/purchasing.py). Den besva
 
 For hver vare bruger vi [lineær regression](https://docs.python.org/3/library/statistics.html#statistics.linear_regression) til at lære udviklingen i det gennemsnitlige månedssalg år for år. Vi beregner, hvor meget hver måned plejer at ligge over eller under gennemsnittet. De to dele giver [en prognose med sæson og tendens](https://otexts.com/fpp3/regression.html). Vi afrunder til hele kasser og sætter negative skøn til nul. Vi kan flytte en salgstop fra juli til februar i en [prøve](tests/test_purchasing.py) og se, at modellen følger med. Der er ingen særregel for jul.
 
-**Så regner vi på lageret.** Forventet nyt salg og allerede lovede kasser skal dækkes. Vi trækker kasser på lager og på vej fra. Varer til kontrol holdes udenfor. På et nyt fælles lager har vi 4 kasser fiskefilet. Med et forventet salg på 24 foreslår assistenten at købe 20. Indkøberen kan se beregningen i appen eller via `GET /api/indkoebsforslag?maaned=12` i Swagger. Serveren kontrollerer antallet igen ved godkendelse, så en gammel side ikke udløser et ekstra køb.
+**Så regner vi på lageret.** Forventet nyt salg og allerede lovede kasser skal dækkes. Vi trækker kun kasser fra, hvis de når frem til salgsstart og kan sælges inden udløb. Mangler en dato, eller er partiet til kontrol, tæller det ikke med. Vi regner først på de partier, der udløber først. Kan vi sælge tre kasser inden en fælles udløbsdato, tæller højst tre med til nyt salg, selv om de ligger på to partier. I december 2026 har vi fx 4 brugbare kasser fiskefilet. Med et forventet salg på 24 foreslår assistenten at købe 20. Indkøberen kan se beregningen i appen eller via `GET /api/indkoebsforslag?maaned=12` i Swagger. Serveren tjekker antallet igen ved godkendelse og afviser en formular fra et tidligere år.
 
-**Hvordan klarede modellen sig?** Vi trænede på 2016–2024 og [holdt hele 2025 ude af træningen](https://otexts.com/fpp3/toolbox.html). De 48 skøn for 2025 ramte i gennemsnit 1,42 kasser ved siden af pr. vare pr. måned. Hvis vi blot gentog samme måned i 2024, var fejlen 2,67. Vi tog den absolutte forskel hver gang, så for høje og for lave skøn ikke udlignede hinanden. Til forslagene for 2026 bruger vi alle ti år.
+**Hvordan klarede modellen sig?** Vi trænede på 2016–2024 og [holdt hele 2025 ude af træningen](https://otexts.com/fpp3/toolbox.html). De 48 skøn for 2025 ramte i gennemsnit 1,42 kasser ved siden af pr. vare pr. måned. Hvis vi blot gentog samme måned i 2024, var fejlen 2,67. Vi tog den absolutte forskel hver gang, så for høje og for lave skøn ikke udlignede hinanden. Til selve forslagene bruger vi alle ti år og fører tendensen frem til det aktuelle danske kalenderår.
 
-**Hvad kan vi ikke konkludere?** Resultatet siger noget om demodataene. Inden drift skal modellen afprøves på MB FOODs egne salgstal. Vi antager, at åbne indkøb kommer i tide. Når vi skifter måned, sammenligner vi forskellige behov med samme lager. Vi beregner ingen daglige udsving, og vi fremskriver ikke forbruget mellem måneder. Leveringsdatoer følger kalenderen, mens salgsprognosen bruger det samme øveår. Nye handler på det fælles lager ændrer ikke træningsfilen.
+**Hvad kan vi ikke konkludere?** Resultatet siger noget om demodataene. Inden drift skal modellen afprøves på MB FOODs egne salgstal. Vi bruger den lovede leveringsdato, indtil vi modtager varen. Når vi skifter måned, sammenligner vi forskellige behov med samme lager. Vi beregner ingen daglige udsving, og vi fremskriver ikke forbruget mellem måneder. Er fristen passeret, kan en decemberbestilling først blive leveret i januar. Planåret er stadig det år, forslaget gælder. Nye handler på det fælles lager ændrer ikke træningsfilen.
 
 ## Kan varen holde længe nok?
 
@@ -52,7 +52,7 @@ Vi bruger **FEFO**. Blandt salgsklare partier med kasser tilbage går det med ti
 
 ## Hvor får Grafana indkøbstallene fra?
 
-Appen beregner decemberplanen ved start og ved køb, modtagelse, placering, reservation og udlevering. Den gemmer [én række pr. vare](app/analytics.py) i PostgreSQL sammen med ændringen. Ved fejl rulles begge dele tilbage. Grafana læser de fire rækker hvert 15. sekund. En genindlæsning alene beregner ingen nye tal. Tidspunktet står i tabellen.
+Appen beregner decemberplanen ved start, ved dagens første forespørgsel og ved køb, modtagelse, placering, reservation og udlevering. Det første kald kan være en automatisk driftsmåling. Den gemmer [én række pr. vare](app/analytics.py) med planåret i PostgreSQL sammen med ændringen. Ved fejl rulles begge dele tilbage. Grafana læser de fire rækker hvert 15. sekund. En genindlæsning alene beregner ingen nye tal. Tidspunktet står i tabellen.
 
 Indkøberen kan kun se sin egen oversigt. En separat databasekonto kan kun læse udtrækket. Det indeholder ingen kunder, noter eller betalinger. Driftstallene kommer fortsat fra Prometheus. Der er ingen ekstra server.
 
@@ -66,7 +66,7 @@ De fem konti har individuelle koder. Browserens login udløber efter otte timer.
 
 [Rolledemoen](app/demo.py) genskaber handlen for hvert trin. Økonomi kan derfor vælge **Prøv min rolle** og begynde med en udleveret ordre. **Giv videre til …** afslutter det aktuelle login og foreslår næste rolle. På den fælles installation skal den næste medarbejder stadig logge ind med sin kode.
 
-Øvelsen bruger de samme regler og den samme model som det fælles lager. Vi ganger prognosen og startlageret med ti i øvelsen. Vi forventer derfor at sælge 240 kasser fiskefilet og har 40 på lager. Af de 200 nye kasser i `FISK-02` udleverer vi 120 til 250 kr. stykket. Det giver 30.000 kr. i betaling og 80 kasser tilbage i partiet.
+Øvelsen bruger de samme regler og den samme model som det fælles lager. Øvelsen bruger altid 19. november 2026 og ganger prognosen og startlageret med ti. Vi forventer derfor at sælge 240 kasser fiskefilet og har 40 på lager. Af de 200 nye kasser i `FISK-02` udleverer vi 120 til 250 kr. stykket. Det giver 30.000 kr. i betaling og 80 kasser tilbage i partiet.
 
 PostgreSQL opretter midlertidige tabeller på den enkelte forbindelse med `search_path` sat til `pg_temp`. Når siden har hentet sit resultat, rulles hele forsøget tilbage. Øvelsen kan gentages uden at ændre fælles ordrer, historik eller lagertal i Grafana. Appkontoen skal have rettigheden `TEMPORARY` i databasen `mbfood`. Startscriptet giver den på ældre lokale installationer.
 

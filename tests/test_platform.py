@@ -78,6 +78,16 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     assert backend.detail(db, "oekonomi", payment["id"])["paid_at"]
 
 
+def test_undated_or_late_deliveries_stay_visible_but_do_not_cover_sales(db):
+    apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)
+    for delivery, expiry in [(date(2027, 3, 1), date(2027, 4, 1)), (date(2026, 12, 24), None)]:
+        with db.begin() as conn:
+            conn.execute(text("UPDATE mb_purchases SET delivery_date = :day, expires_on = :expiry WHERE id = 40002"),
+                         {"day": delivery, "expiry": expiry})
+        fish = december_fish(db)
+        assert (fish["incoming"], fish["excluded"], fish["quantity"]) == (20, 20, 20)
+
+
 def test_received_date_must_cover_sale_and_storage_must_match_product(db):
     fish = december_fish(db)
     order = apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)["id"]
@@ -325,17 +335,19 @@ def test_older_notes_are_reachable_even_if_another_role_writes_between_pages(db)
 
 
 def test_swagger_describes_and_accepts_all_examples(client, monkeypatch):
-    from app.api_inputs import ACTION_EXAMPLES
+    from app.api_inputs import action_examples
+
+    examples = action_examples(purchasing.today_dk())
 
     schema = client.get("/openapi.json").json()
     endpoint = schema["paths"]["/api/handlinger/{handling}"]["post"]
     assert endpoint["security"] == [{"HTTPBasic": []}]
-    assert set(endpoint["parameters"][0]["schema"]["enum"]) == set(ACTION_EXAMPLES)
-    assert set(ACTION_EXAMPLES) == set(backend.WRITE) | {"note"}
+    assert set(endpoint["parameters"][0]["schema"]["enum"]) == set(examples)
+    assert set(examples) == set(backend.WRITE) | {"note"}
     body = endpoint["requestBody"]["content"]["application/json"]
-    assert body["examples"] == ACTION_EXAMPLES
+    assert body["examples"] == examples
     assert schema["components"]["schemas"]["ActionBody"]["properties"]["request_id"]["format"] == "uuid"
-    for action, example in ACTION_EXAMPLES.items():
+    for action, example in examples.items():
         role = "salg" if action == "note" else backend.WRITE[action]
         password = uuid4().hex
         monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), password)

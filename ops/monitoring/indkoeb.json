@@ -33,21 +33,21 @@
       "fieldConfig": {"defaults": {"decimals": 0, "noValue": "Mangler data", "color": {"mode": "fixed", "fixedColor": "green"}}, "overrides": []}
     },
     {
-      "id": 3, "type": "barchart", "title": "Salg i december · 2025 og prognose for 2026 i kasser",
-      "description": "Sidste års simulerede salg sammenlignet med assistentens prognose på baggrund af ti års simuleret salg.",
+      "id": 3, "type": "barchart", "title": "December · salg i 2025 og årets prognose i kasser",
+      "description": "Årstallet ved varen er prognosens år. Sammenlign med december 2025, det sidste år med simuleret salg.",
       "gridPos": {"x": 0, "y": 7, "w": 24, "h": 9},
       "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
       "targets": [{
         "refId": "A", "format": "table", "rawQuery": true,
         "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
-        "rawSql": "SELECT product AS \"Vare\", last_year AS \"Salg 2025\", target AS \"Prognose 2026\" FROM mb_indkoeb_bi ORDER BY target DESC, product"
+        "rawSql": "SELECT product || ' · ' || plan_year AS \"Vare\", last_year AS \"Salg 2025\", target AS \"Prognose\" FROM mb_indkoeb_bi ORDER BY target DESC, product"
       }],
       "fieldConfig": {"defaults": {"decimals": 0}, "overrides": []},
       "options": {"showValue": "always", "legend": {"showLegend": true, "placement": "bottom", "displayMode": "list"}}
     },
     {
       "id": 4, "type": "table", "title": "Fælleslager · kan varerne holde til salget?",
-      "description": "Datoerne gælder et nyt køb. Ved modtagelse tjekker vi datoen på varen. Planen opdateres ved start og når lager, salg eller indkøb ændres. Øvelsen bruger egne data.",
+      "description": "Datoerne gælder et nyt køb. Ved modtagelse tjekker vi datoen på varen. Planen opdateres ved start, ved dagens første forespørgsel og når lager, salg eller indkøb ændres. Øvelsen bruger egne data.",
       "gridPos": {"x": 0, "y": 16, "w": 24, "h": 8},
       "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
       "targets": [{

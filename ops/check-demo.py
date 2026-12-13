@@ -53,7 +53,7 @@ def grafana_api(path):
     return json.loads(request(grafana + path, user="admin", password=settings["MBFOOD_GRAFANA_PASSWORD"]))
 
 
-def check_purchasing(*, boxes, first, on_hand, incoming):
+def check_purchasing(year, items, *, boxes, first):
     """Prøv selve dashboardets SQL gennem indkøberens login, også efter købet."""
     def buyer(path, data=None):
         return json.loads(request(grafana + path, data, "indkoeb", settings["MBFOOD_BI_PASSWORD"]))
@@ -83,12 +83,18 @@ def check_purchasing(*, boxes, first, on_hand, incoming):
     assert [name for name, allowed in zip(grants[0], grants[1]) if allowed] == ["mb_indkoeb_bi"]
     assert not any(grants[2])
     priority, total, comparison, stock = [query(target) for target in targets]
-    assert priority[0][0] == first and int(total[0][0]) == boxes
-    assert ("Fiskefilet" in priority[0]) == (on_hand + incoming < 24)
-    assert len(comparison[0]) == 4 and comparison[2][comparison[0].index("Fiskefilet")] == 24
-    fish = stock[0].index("Fiskefilet")
-    assert (stock[1][fish], stock[2][fish]) == (on_hand, incoming)
-    print(f"Indkøb i Grafana: {boxes} kasser at bestille. {first} står først.")
+    purchases = {p["product"]: p["quantity"] for p in items.values() if p["can_buy"]}
+    assert priority[0][0] == first
+    assert dict(zip(priority[0], priority[1], strict=True)) == purchases
+    assert int(total[0][0]) == sum(purchases.values()) == boxes
+    assert len(comparison[0]) == len(stock[0]) == len(items) == 4
+    for item in items.values():
+        row = comparison[0].index(f'{item["product"]} · {year}')
+        assert comparison[1][row] == item["history"][-1]
+        assert comparison[2][row] == item["target"]
+        row = stock[0].index(item["product"])
+        assert (stock[1][row], stock[2][row]) == (item["stock"], item["incoming"])
+    print(f"December {year} i Grafana: {boxes} kasser at bestille. {first} står først.")
 
 
 def check_monitor(expected_stock):
@@ -143,25 +149,40 @@ def main():
     assert "/api/soeg" in json.loads(request(web + "/openapi.json"))["paths"]
     denied(lambda: request(web + "/metrics"), 403)
     denied(lambda: api("lager", "/api/indkoebsforslag"), 403)
-    denied(lambda: act("lager", "buy", product_id="V10001", month=12, quantity=20), 403)
 
     def forecast(month):
         plan = api("indkoeb", f"/api/indkoebsforslag?maaned={month}")
-        return {p["product_id"]: p for p in plan["items"]}
+        assert plan["month"] == month
+        return plan["year"], {p["product_id"]: p for p in plan["items"]}
 
-    november, december = forecast(11), forecast(12)
+    _, november = forecast(11)
+    year, december = forecast(12)
     for code in ("V10003", "V10004"):
         assert december[code]["target"] > november[code]["target"]
-    assert december["V10001"]["quantity"] == 20
-    check_purchasing(boxes=159, first="Fiskefilet", on_hand=4, incoming=0)
-    order = act("indkoeb", "buy", product_id="V10001", month=12, quantity=20)
-    assert forecast(12)["V10001"]["quantity"] == 0
-    check_purchasing(boxes=139, first="Svinekam", on_hand=4, incoming=20)
-    expiry = api("modtagelse", "/api/kort/" + order)["expires_on"]
-    denied(lambda: act("modtagelse", "receive", purchase_id=order, quantity=20,
+
+    # På den friske database holder de fire fiskekasser til december.
+    fish = december["V10001"]
+    quantity = fish["quantity"]
+    assert fish["stock"] == 4 and quantity == fish["target"] - fish["stock"] > 0
+    total = sum(p["quantity"] for p in december.values() if p["can_buy"])
+    initial_stock = sum(p["stock"] for p in december.values())
+    check_purchasing(year, december, boxes=total, first="Fiskefilet")
+    proposal = {"product_id": "V10001", "month": 12, "quantity": quantity}
+    denied(lambda: act("lager", "buy", year=year, **proposal), 403)
+    denied(lambda: act("indkoeb", "buy", year=year - 1, **proposal), 409)
+    order = act("indkoeb", "buy", year=year, **proposal)
+    order_year, ordered = forecast(12)
+    assert order_year == year and ordered["V10001"]["quantity"] == 0
+    assert ordered["V10001"]["incoming"] == quantity and ordered["V10001"]["stock"] == fish["stock"]
+    check_purchasing(year, ordered, boxes=total - quantity, first="Svinekam")
+    purchase = api("modtagelse", "/api/kort/" + order)
+    assert f"december {year}" in purchase["history"][0]["text"]
+    assert purchase["ordered"] == quantity and purchase["expires_on"] == fish["expires_on"]
+    denied(lambda: act("modtagelse", "receive", purchase_id=order, quantity=quantity,
                        lot="UDLØBET", expires_on="2000-01-01"), 409)
-    batch = act("modtagelse", "receive", purchase_id=order, quantity=20, lot="PRØVE-FISK", expires_on=expiry)
-    note = "Alle 20 kasser er talt ved rampen."
+    batch = act("modtagelse", "receive", purchase_id=order, quantity=quantity,
+                lot="PRØVE-FISK", expires_on=purchase["expires_on"])
+    note = f"Alle {quantity} kasser er talt ved rampen."
     act("modtagelse", "note", card_id=order, text=note)
     history = api("indkoeb", "/api/kort/" + order)["history"]
     assert history[0]["text"] == note and history[0]["role"] == "modtagelse"
@@ -169,21 +190,28 @@ def main():
     denied(lambda: api("oekonomi", "/api/kort/" + order), 403)
     denied(lambda: act("lager", "place", lot_id=batch, location="Frost C1", status="Klar til salg"), 422)
     act("lager", "place", lot_id=batch, location="Køl C1", status="Klar til salg")
-    sale = act("salg", "sell", customer_id="K28475", product_id="V10001", quantity=6)
+    sold = 6
+    sale = act("salg", "sell", customer_id="K28475", product_id="V10001", quantity=sold)
     assert api("salg", "/api/kort/" + sale)["next_lot_id"] == batch
     denied(lambda: act("salg", "dispatch", order_id=sale, lot_id="P50001", quantity=1), 409)
-    act("salg", "dispatch", order_id=sale, lot_id=batch, quantity=6)
+    act("salg", "dispatch", order_id=sale, lot_id=batch, quantity=sold)
+    assert api("lager", "/api/kort/" + batch)["quantity"] == quantity - sold
+    assert api("lager", "/api/kort/V10001")["stock"] == fish["stock"] + quantity - sold
+    dispatch_year, dispatched = forecast(12)
+    assert dispatch_year == year and dispatched["V10001"]["quantity"] == sold
+    assert dispatched["V10001"]["incoming"] == 0
     payment = act("oekonomi", "pay", order_id=sale)
     customer = api("salg", "/api/kort/K28475")
     assert sale in {item["id"] for item in customer["links"]}
     assert payment in {item["id"] for item in api("salg", "/api/kort/" + sale)["links"]}
     receipt = api("oekonomi", "/api/kort/" + payment)
     assert (receipt["status"], receipt["amount_ore"]) == ("Betalt", 150000)
-    assert api("lager", "/api/kort/" + batch)["quantity"] == 14
-    assert api("lager", "/api/kort/V10001")["stock"] == 18
-    check_purchasing(boxes=145, first="Fiskefilet", on_hand=18, incoming=0)
-    check_monitor(expected_stock=30)
-    print(f"{order}: 20 modtaget. {sale}: 6 udleveret. {payment}: 1.500 kr. betalt. Grafana viser 30 kasser på hele lageret.")
+    assert forecast(12) == (year, dispatched)  # Betalingen ændrer ikke lager eller indkøbsbehov.
+    check_purchasing(year, dispatched, boxes=total - quantity + sold, first="Fiskefilet")
+    final_stock = initial_stock + quantity - sold
+    check_monitor(expected_stock=final_stock)
+    print(f"{order}: {quantity} modtaget. {sale}: {sold} udleveret. {payment}: 1.500 kr. betalt. "
+          f"Grafana viser {final_stock} kasser på hele lageret.")
 
 
 if __name__ == "__main__":

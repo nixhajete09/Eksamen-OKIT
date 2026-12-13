@@ -32,7 +32,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import backend, demo, purchasing, security
-from app.api_inputs import ACTION_EXAMPLES, ActionBody, ActionName
+from app.api_inputs import ActionBody, ActionName, action_examples
 
 logger = logging.getLogger(__name__)
 ROOT = Path(__file__).parent
@@ -104,12 +104,15 @@ def server_error(request, exc):
 
 
 def create_app(engine=None):
+    examples = action_examples(purchasing.today_dk())
+
     @asynccontextmanager
     async def lifespan(app):
         db = engine if engine is not None else create_engine(
             database_url(), pool_pre_ping=True, hide_parameters=True, connect_args={"connect_timeout": 3}
         )
         try:
+            app.state.plan_date = purchasing.today_dk()
             backend.initialize(db)
             app.state.db = db
             yield
@@ -133,6 +136,13 @@ def create_app(engine=None):
     async def observe(request, call_next):
         # Sidste stop før webserveren. Hold følsomme oplysninger ude af loggen, også ved ukendte fejl.
         try:
+            today = purchasing.today_dk()
+            if today != app.state.plan_date:
+                # Også den almindelige driftsmåling kan være dagens første besøg.
+                await run_in_threadpool(backend.refresh_december, app.state.db)
+                examples.update(action_examples(today))
+                app.openapi_schema = None
+                app.state.plan_date = today
             response = await call_next(request)
         except Exception as exc:  # noqa: BLE001
             response = server_error(request, exc)
@@ -259,8 +269,8 @@ def create_app(engine=None):
 
     @app.get("/api/indkoebsforslag", tags=["Indkøb"], summary="Se forventet salg og indkøbsforslag",
              description="Kun for indkøberen. Prognosen bygger på 10 års simuleret salg. "
-                         "Brug product_id, month og quantity til at godkende et køb med buy.")
-    def proposals(maaned: int = Query(12, ge=1, le=12, description="Måned i demoåret 2026"),
+                         "Brug product_id, year, month og quantity til at godkende et køb med buy.")
+    def proposals(maaned: int = Query(12, ge=1, le=12, description="Måned i det aktuelle kalenderår"),
                   role: str = Depends(api_role)):
         return backend.purchase_plan(app.state.db, role, maaned)
 
@@ -275,7 +285,7 @@ def create_app(engine=None):
                           "receive, place, sell, dispatch og pay. Brug de numre, din platform viser. "
                           "Skift konto under Authorize til den medarbejder, som udfører næste trin. "
                           "Med note kan du skrive på et kort, som din rolle har adgang til.")
-    def api_act(handling: ActionName, body: Annotated[ActionBody, Body(openapi_examples=ACTION_EXAMPLES)],
+    def api_act(handling: ActionName, body: Annotated[ActionBody, Body(openapi_examples=examples)],
                 role: str = Depends(api_role)):
         fields = body.fields.model_dump(exclude_none=True)
         fields["request_id"] = body.request_id

@@ -67,3 +67,9 @@ Codex prøvede de fem roller i Brave og opdaterede billederne i designgennemgang
 I [opgave #68](https://github.com/nixhajete09/Eksamen-OKIT/issues/68) samlede Codex reglerne for lagerplads og salgsordre i [app/domain.py](../../app/domain.py). Demoen viser nu, at Salg reserverer en vare og først vælger parti ved udlevering. Ordren beregner restantal og beløb og giver én hændelse, når Økonomi registrerer betalingen.
 
 Alle 51 lokale Docker-prøver bestod. Vi prøvede blandt andet samme plads med små bogstaver, et parti sat til kontrol efter reservation og betaling efter 3 af 8 kasser. Da vi simulerede en fejl i historikken, forblev ordren ubetalt.
+
+## Indkøb efter nytår
+
+I [opgave #72](https://github.com/nixhajete09/Eksamen-OKIT/issues/72) rettede Codex prognosen, købsforslaget, Swagger og Grafana. Fælleslageret følger nu det danske kalenderår. Øvelsen bruger stadig 200 kasser og faste datoer i 2026.
+
+Alle 56 lokale Docker-prøver bestod. I en separat lokal prøve med simuleret dato og rigtige Grafana-paneler viste decemberplanen 139 kasser efter bestillingen i 2026 og 176 til december 2027 efter nytår. De 16 kasser på lager og 20 på vej udløb før den nye salgsperiode. En gammel formular blev afvist. Prøven ændrede ingen data i Azure.

@@ -1,14 +1,16 @@
 """Afprøv medarbejdernes formularer og følg de rigtige links mellem kortene."""
 import re
+from datetime import date
 from html.parser import HTMLParser
 from uuid import uuid4
 
+from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
-from app import backend, purchasing
-from app.api_inputs import ACTION_EXAMPLES
+from app import backend, demo, purchasing
+from app.api_inputs import action_examples
 
-FISH_EXPIRY = ACTION_EXAMPLES["receive"]["value"]["fields"]["expires_on"]
+FISH_EXPIRY = "2027-01-23"
 
 
 class Forms(HTMLParser):
@@ -193,6 +195,52 @@ def test_purchaser_can_approve_the_selected_months_proposal_for_one_product(clie
     assert "december 2026" in order["history"][0]["text"]
 
 
+def test_december_plan_rolls_over_without_restarting_or_changing_stock(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    auth = ("indkoeb", "for-test-only")
+    login(client, "indkoeb")
+    api = "/api/indkoebsforslag?maaned=12"
+
+    def bi():
+        with db.connect() as conn:
+            return conn.execute(text("""
+                SELECT min(plan_year), max(plan_year), sum(stock), sum(incoming),
+                       sum(quantity) FILTER (WHERE can_buy) FROM mb_indkoeb_bi
+            """)).one()
+
+    def swagger_buy():
+        action = client.get("/openapi.json").json()["paths"]["/api/handlinger/{handling}"]["post"]
+        return action["requestBody"]["content"]["application/json"]["examples"]["buy"]["value"]["fields"]
+
+    assert bi() == (2026, 2026, 16, 0, 159)
+    assert swagger_buy()["year"] == 2026
+    act(client, client.get("/?maaned=12"), "buy", product_id="V10001")
+    assert bi() == (2026, 2026, 16, 20, 139)
+
+    # De gamle kasser er stadig på lager eller på vej, men udløber før næste december.
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2027, 1, 13))
+    plan = client.get(api, auth=auth).json()
+    assert plan["year"] == 2027
+    items = {item["product_id"]: item for item in plan["items"]}
+    fish = items["V10001"]
+    assert (fish["stock"], fish["incoming"], fish["excluded"]) == (4, 20, 24)
+    assert (fish["target"], fish["quantity"], fish["delivery_date"]) == (25, 25, "2027-12-01")
+    assert items["V10002"]["excluded"] == 12
+    assert bi() == (2027, 2027, 16, 20, 176)
+    assert swagger_buy()["year"] == 2027 and swagger_buy()["quantity"] == 21  # Nyt lager har fire.
+    assert "Skøn i dec. 2026" in client.get("/?maaned=1").text
+    screen = client.get("/?maaned=12")
+    assert "Forventet salg i december 2027" in screen.text
+    fields = Forms(screen.text).purchases["V10001"]
+    assert fields["year"] == "2027"
+    assert client.post("/arbejde/buy", data=fields | {"year": "2026"}).status_code == 409
+    order = client.post("/arbejde/buy", data=fields)
+    assert order.status_code == 200 and "december 2027" in order.text
+    assert bi() == (2027, 2027, 16, 45, 151)
+    assert demo.exercise(db, "indkoeb", "buy", demo.TRADE["buy"])["item"]["ordered"] == 200
+    assert bi() == (2027, 2027, 16, 45, 151)
+
+
 def test_demo_switch_direct_links_swagger_and_form_protection(client, db, monkeypatch):
     monkeypatch.setenv("MBFOOD_PASSWORD_SALG", "for-test-only")
     direct = client.get("/Kunder/K28475")
@@ -321,7 +369,7 @@ def test_short_shelf_life_stops_both_purchase_form_and_api(client, monkeypatch):
     screen = client.get("/?maaned=12").text
     assert "For kort holdbarhed" in screen and "V10001" not in Forms(screen).purchases
     response = client.post("/api/handlinger/buy", auth=("indkoeb", "for-test-only"),
-                           json=ACTION_EXAMPLES["buy"]["value"])
+                           json=action_examples(purchasing.today_dk())["buy"]["value"])
     assert response.status_code == 409
 
 

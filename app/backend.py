@@ -16,9 +16,15 @@ from .security import ROLES
 
 def initialize(engine):
     db.initialize(engine)
+    refresh_december(engine, setup=True)
+
+
+def refresh_december(engine, *, setup=False):
+    """Opdatér også på en ny dag, selv når ingen har ændret lageret."""
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('mbfood.platform.write'))"))
-        analytics.initialize(conn)
+        if setup:
+            analytics.initialize(conn)
         analytics.refresh(conn, _purchase_plan(conn, "indkoeb", 12))
 
 
@@ -208,11 +214,10 @@ def _purchase_plan(conn, role, month):
         batches.setdefault(lot["product_id"], []).append((lot["expires_on"], lot["quantity"]))
     for order in _rows(conn, "indkoeb", "ordered > received"):
         product = order["product_id"]
-        if order["expires_on"]:
-            if order["expires_on"] < today.isoformat():
-                continue
-            batches.setdefault(product, []).append((order["expires_on"], order["remaining"]))
         incoming[product] = incoming.get(product, 0) + order["remaining"]
+        start = purchasing.delivery_date(product, int(month), today)
+        if order["expires_on"] and order["delivery_date"] and order["delivery_date"] <= start.isoformat():
+            batches.setdefault(product, []).append((order["expires_on"], order["remaining"]))
     # Kun øvelsens forbindelse bruger større mængder, både ved visning og ved køb.
     scale = conn.get_execution_options().get("demo_scale", 1)
     return purchasing.plan(_rows(conn, "vare"), incoming, int(month), scale=scale, today=today, batches=batches)
@@ -398,6 +403,8 @@ def _buy(conn, role, fields):
     proposal = next((p for p in plan["items"] if p["product_id"] == fields["product_id"]), None)
     if not proposal:
         raise Problem(422, "Vælg en vare fra indkøbsassistenten.")
+    if "year" in fields and str(fields["year"]) != str(plan["year"]):
+        raise Problem(409, "Planåret er skiftet. Åbn overblikket igen før køb.")
     if _quantity(fields["quantity"]) != proposal["quantity"]:
         raise Problem(409, "Antallet passer ikke længere til forslaget. Åbn overblikket igen før køb.")
     if not proposal["can_buy"]:
@@ -566,6 +573,8 @@ def act(engine, role, action, /, *, request_id=None, **fields):
     if action not in HANDLERS or (action != "note" and WRITE[action] != role):
         raise Problem(403, "Din rolle har ikke adgang til denne handling.")
     expected = ACTION_FIELDS[action]
+    if action == "buy" and "year" in fields:
+        expected = expected | {"year"}
     if action == "place" and "expires_on" in fields:
         expected = expected | {"expires_on"}
     if fields.keys() != expected:

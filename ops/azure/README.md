@@ -29,7 +29,7 @@ Lad terminalen være åben under demonstrationen. Ctrl+C lukker forbindelsen. Hv
 
 Åbn [Indkøb til december](http://127.0.0.1:13200/d/bi-december) gennem tunnelen ovenfor. Log ind med `indkoeb` og koden ved `MBFOOD_BI_PASSWORD` i den private `app.env`. Indkøberen har sin egen organisation i Grafana med én datakilde. Databasen giver kun læseadgang til tabellen `mb_indkoeb_bi`. Grafana og appen bruger den eksisterende private forbindelse til databasen.
 
-Den tidligste bestillingsfrist står øverst. Hvis fristerne er ens, kommer varen med længst leveringstid først. Brug fælleslageret til et køb, og vent 15 sekunder på, at Grafana genindlæser tallene. Se opdateringstidspunktet i nederste tabel. Appen fornyer tallene ved start og ved lagerændringer. Den guidede øvelse har egne data og ændrer aldrig indkøbsoversigten.
+Den tidligste bestillingsfrist står øverst. Hvis fristerne er ens, kommer varen med længst leveringstid først. Brug fælleslageret til et køb, og vent 15 sekunder på, at Grafana genindlæser tallene. Se opdateringstidspunktet i nederste tabel. Appen fornyer tallene ved start, ved dagens første forespørgsel og ved lagerændringer. Året ved varen følger dansk kalender. En kasse kan stå på lageret i januar og udløbe før december. Den guidede øvelse har egne data og ændrer aldrig indkøbsoversigten.
 
 ## Hvem får alarmen?
 

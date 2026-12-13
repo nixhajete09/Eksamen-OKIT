@@ -2,7 +2,10 @@
 {% set plan = data.plan %}
 {% set month = months[plan.month - 1] %}
 {% set previous = months[plan.month - 2] %}
-{% set previous_label = 'Solgt i dec. 2025' if plan.month == 1 else 'Skøn i ' ~ previous %}
+{% set previous_label = 'Skøn i ' ~ previous %}
+{% if plan.month == 1 %}
+  {% set previous_label = ('Solgt i dec. ' if plan.year - 1 == years[-1] else 'Skøn i dec. ') ~ (plan.year - 1) %}
+{% endif %}
 {% set total = plan.totals[plan.month - 1] %}
 {% set change = total - plan['items']|sum(attribute='previous') %}
 {% set peak = plan.totals|max or 1 %}
@@ -17,7 +20,7 @@
       <p>Forventet salg i {{ month }} {{ plan.year }}</p>
       <p class="comparison">
         {% if change %}{{ change|abs }} {{ 'flere' if change > 0 else 'færre' }} end i{% else %}Samme antal som i{% endif %}
-        {{ previous }}{% if plan.month == 1 %} {{ years[-1] }}{% endif %}
+        {{ previous }}{% if plan.month == 1 %} {{ plan.year - 1 }}{% endif %}
       </p>
     </div>
     <div>
@@ -80,12 +83,16 @@
           </td>
           <td data-label="På vej">{{ item.incoming }}</td>
           <td>
+            {% if item.excluded %}
+              <small>{{ item.excluded }} tæller ikke med på grund af levering eller holdbarhed.</small>
+            {% endif %}
             {% if not item.quantity %}
               <span class="tag">{{ icon('check') }} Behov dækket</span>
             {% elif item.can_buy %}
               <form action="/arbejde/buy" method="post">
                 {{ inputs(csrf) }}
                 <input type="hidden" name="product_id" value="{{ item.product_id }}">
+                <input type="hidden" name="year" value="{{ plan.year }}">
                 <input type="hidden" name="month" value="{{ plan.month }}">
                 <input type="hidden" name="quantity" value="{{ item.quantity }}">
                 <button class="primary">
@@ -108,10 +115,11 @@
     <details>
       <summary>Hvordan er forslaget beregnet?</summary>
       <p>Vi bruger ti års opdigtede salgstal. Modellen lærer, hvordan salget udvikler sig fra år til år,
-        og hvilke måneder der plejer at skille sig ud for hver vare.</p>
-      <p>Vi lægger det forventede nye salg sammen med det, der er lovet væk. Vi trækker lageret og åbne indkøb fra.
+        og hvilke måneder der plejer at skille sig ud for hver vare. Skønnet følger det danske kalenderår.</p>
+      <p>Vi lægger det forventede nye salg sammen med det, der er lovet væk. Vi trækker kun de kasser fra, der kan dække salget.
         Varer til kontrol, udløbne varer og partier uden dato tæller ikke med i det brugbare lager.
-        Alle måneder bruger samme lager. Vi regner med, at åbne indkøb når frem i tide.</p>
+        Vi tæller kun indkøb med, hvis de når frem senest ved salgsstart.
+        En kasse kan stå på lageret i januar og udløbe længe før december.</p>
       <p>Vi planlægger levering ved månedens start eller hurtigst muligt, hvis fristen er passeret.
         Vi regner med jævnt salg. Kasser med tidligere eller samme udløbsdato skal sælges først.
         Ved modtagelsen registrerer vi den faktiske dato på varen.</p>
