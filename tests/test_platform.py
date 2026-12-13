@@ -45,7 +45,15 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     with pytest.raises(backend.Problem, match="salgsklart parti"):
         apply(db, "salg", "dispatch", order_id=sale, lot_id="P50000", quantity=8)
     apply(db, "salg", "dispatch", order_id=sale, lot_id=a, quantity=3)
-    assert backend.detail(db, "salg", sale)["status"] == "Delvist udleveret"
+    partial_order = backend.detail(db, "salg", sale)
+    assert (partial_order["status"], partial_order["remaining"]) == ("Delvist udleveret", 5)
+    unpaid = backend.detail(db, "oekonomi", partial_order["payment_id"])
+    assert unpaid["status"] == "Ubetalt"
+    with pytest.raises(backend.Problem, match="hele ordren") as early:
+        apply(db, "oekonomi", "pay", order_id=sale)
+    assert early.value.status == 409
+    assert backend.detail(db, "oekonomi", unpaid["id"]) == unpaid
+    assert backend.detail(db, "salg", sale) == partial_order
     apply(db, "salg", "dispatch", order_id=sale, lot_id=a, quantity=5)
     assert backend.detail(db, "lager", a)["quantity"] == 10
     assert backend.detail(db, "salg", "V10001")["available"] == 14
@@ -55,7 +63,9 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     assert (paid["amount_ore"], paid["status"]) == (200000, "Betalt")
     assert paid["history"][0]["role"] == "oekonomi"
     apply(db, "oekonomi", "pay", order_id=sale)
-    assert backend.detail(db, "oekonomi", payment["id"])["history"] == paid["history"]
+    for card in (payment["id"], sale, "K28475"):
+        history = backend.detail(db, "oekonomi", card)["history"]
+        assert [entry["text"] for entry in history if entry["role"] == "oekonomi"] == [paid["history"][0]["text"]]
     # Kun de to faktiske udleveringer og placeringen følger modtagelsen på partiet.
     events = backend.detail(db, "lager", a)["history"]
     assert [event["role"] for event in events] == ["salg", "salg", "lager", "modtagelse"]
@@ -83,6 +93,59 @@ def test_received_date_must_cover_sale_and_storage_must_match_product(db):
     assert backend.detail(db, "salg", "V10001")["available"] == 4
     apply(db, "lager", "place", lot_id=lot, location="Køl A1", status="Klar til salg")
     assert backend.detail(db, "salg", "V10001")["available"] == 24
+
+
+def test_payment_is_rolled_back_if_its_history_cannot_be_saved(db, monkeypatch):
+    sale = apply(db, "salg", "sell", customer_id="K28475", product_id="V10001", quantity=4)["id"]
+    apply(db, "salg", "dispatch", order_id=sale, lot_id="P50001", quantity=4)
+    payment = backend.detail(db, "oekonomi", sale)["payment_id"]
+    before = backend.detail(db, "oekonomi", payment)
+
+    def fail_history(*args):
+        raise RuntimeError("Historikken kunne ikke gemmes")
+
+    monkeypatch.setattr(backend, "_record", fail_history)
+    with pytest.raises(RuntimeError, match="Historikken"):
+        apply(db, "oekonomi", "pay", order_id=sale)
+    assert backend.detail(db, "oekonomi", payment) == before
+
+
+def test_only_a_real_move_changes_location_history(db):
+    def place(location, status="Klar til salg"):
+        apply(db, "lager", "place", lot_id="P50001", location=location, status=status)
+        return backend.detail(db, "lager", "P50001")
+
+    original = place("Køl A3")
+    assert place("køl a3") == original
+    held = place("KØL a3", "Til kontrol")
+    assert "Status ændret" in held["history"][0]["text"]
+    assert "Flyttet" not in held["history"][0]["text"]
+    moved = place("køl a4", "Til kontrol")
+    assert moved["location"] == "Køl A4"
+    assert "Flyttet fra Køl A3 til Køl A4." in moved["history"][0]["text"]
+    assert moved["history"][1:] == held["history"]
+
+
+def test_reservation_follows_the_product_when_the_first_lot_is_put_on_hold(db):
+    fish = december_fish(db)
+    purchase = apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)["id"]
+    lot = apply(db, "modtagelse", "receive", purchase_id=purchase, quantity=20,
+                lot="FISK-02", expires_on=fish["expires_on"])["id"]
+    apply(db, "lager", "place", lot_id=lot, location="Køl A3", status="Klar til salg")
+    sale = apply(db, "salg", "sell", customer_id="K28475", product_id="V10001", quantity=4)["id"]
+    assert backend.detail(db, "salg", sale)["next_lot_id"] == lot
+
+    apply(db, "lager", "place", lot_id=lot, location="Køl A3", status="Til kontrol")
+    with pytest.raises(backend.Problem, match="salgsklart parti"):
+        apply(db, "salg", "dispatch", order_id=sale, lot_id=lot, quantity=4)
+    product = backend.detail(db, "salg", "V10001")
+    assert (product["stock"], product["reserved"], product["available"]) == (24, 4, 0)
+    assert backend.detail(db, "salg", sale)["next_lot_id"] == "P50001"
+
+    apply(db, "salg", "dispatch", order_id=sale, lot_id="P50001", quantity=4)
+    product = backend.detail(db, "salg", "V10001")
+    assert (product["stock"], product["reserved"]) == (20, 0)
+    assert backend.detail(db, "lager", lot)["quantity"] == 20
 
 
 def test_delayed_delivery_still_needs_all_the_planned_selling_days(db, monkeypatch):

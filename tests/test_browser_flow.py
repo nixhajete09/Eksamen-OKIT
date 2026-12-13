@@ -74,12 +74,16 @@ def test_five_logins_share_a_purchase_lot_sale_and_payment(client, db, monkeypat
     waiting = login(client, "oekonomi", pay_url)
     assert "Afventer udlevering" in waiting.text
     assert "/arbejde/pay" not in Forms(waiting.text).values
+    payload = {"request_id": str(uuid4()), "fields": {"order_id": order["id"]}}
+    api = "/api/handlinger/pay"
+    assert client.post(api, auth=("oekonomi", "for-test-only"), json=payload).status_code == 409
     sale = login(client, "salg", sale.url.path)
     assert Forms(sale.text).values["/arbejde/dispatch"]["lot_id"] == lot.url.path.split("/")[-1]
     dispatched = act(client, sale, "dispatch", quantity="6")
     assert "Udleveret" in dispatched.text
     assert pay_url in dispatched.text
     assert sale.url.path in client.get("/Soeg?q=" + order["id"]).text
+    assert client.post(api, auth=("lager", "for-test-only"), json=payload).status_code == 403
     pay = login(client, "oekonomi", pay_url)
     paid = act(client, pay, "pay")
     assert "Betalt" in paid.text and sale.url.path in paid.text
@@ -333,8 +337,9 @@ def test_demo_keeps_location_and_status_when_correcting_the_lot(client, monkeypa
     assert 'name="location" value="Køl A3"' in wrong.text
     assert '<option selected>Til kontrol</option>' in wrong.text
     retry = Forms(wrong.text).values[path]
-    corrected = client.post(path, data=retry | {"location": "Køl A3", "status": "Klar til salg"})
+    corrected = client.post(path, data=retry | {"location": "køl a3", "status": "Klar til salg"})
     assert corrected.status_code == 200 and "Opgave løst" in corrected.text
+    assert "Køl A3" in corrected.text and "Først ved udlevering" in corrected.text
 
 
 def test_handoff_requires_a_new_login_outside_local_demo(client, monkeypatch):
