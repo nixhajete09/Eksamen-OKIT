@@ -1,0 +1,50 @@
+{# Hver side forklarer en konkret opgave og den beslutning, der ligger bag. #}
+{% if slide == 'login' %}
+  <h2>Hvor starter jeg?</h2>
+  <p>På login kan man følge 200 kasser fiskefilet fra indkøb til betaling. Den guidede demo tager cirka 5–8 minutter.</p>
+  <h3>To tydelige valg</h3>
+  <p>»Start demo« åbner en øvelse med egne data. Medarbejderlogin åbner det fælles lager, hvor ændringer bliver gemt.</p>
+  <h3>Hvorfor tilbage til login?</h3>
+  <p>Ved hvert skift ser man, hvem der tager over. På den fælles installation skal næste medarbejder selv logge ind.</p>
+  <p class="look">Vælg »Rolleskift« for at se, hvad varemodtageren får at vide efter indkøbet.</p>
+{% elif slide == 'indkoeb' %}
+  <h2>Hvorfor købe 200 kasser?</h2>
+  <p>Assistenten forventer et salg på 240 kasser fiskefilet i december. Der er 40 ledige på lager og ingen på vej.</p>
+  <h3>Først et forslag</h3>
+  <p>Indkøberen kan sammenligne månederne. Vi markerer fiskefileten i tabellen, så man kan finde den blandt de andre varer.</p>
+  <h3>Så en beslutning</h3>
+  <p>Vi viser regnestykket 240 − 40 = 200 før bestillingen. Prognosen bygger på ti års simuleret salg. Indkøberen godkender købet.</p>
+  <p class="look">Se efter den grønne indkøbsblok. Når der er bestilt, er kasserne stadig på vej.</p>
+{% elif slide == 'modtagelse' %}
+  <h2>Er det den rigtige levering?</h2>
+  <p>Varemodtageren sammenligner ordren med følgesedlen fra Nordhavn Fisk og tæller kasserne ved rampen.</p>
+  <h3>To oplysninger er nok</h3>
+  <p>Medarbejderen registrerer mærket FISK-02 og det modtagne antal. Systemet giver partiet nummer P50002.</p>
+  <h3>Fra skærm til rampe</h3>
+  <p>På computeren står ordre og følgeseddel ved siden af hinanden. På mobilen står de under hinanden, så der er plads til at læse tallene.</p>
+  <p class="look">Den blå lastbil markerer rolleskiftet. Varen og mærket står stadig over opgaven.</p>
+{% elif slide == 'lager' %}
+  <h2>Hvor står FISK-02?</h2>
+  <p>De 200 nye kasser står ved varemodtagelsen. Lageransvarlig flytter dem til Køl A3 og vælger »Klar til salg«.</p>
+  <h3>Plads og status</h3>
+  <p>Placeringen fortæller, hvor kasserne står. Status fortæller, om de må sælges. Flytningen ændrer ikke antallet.</p>
+  <h3>En synlig afslutning</h3>
+  <p>Reolen og den gyldne farve følger lagerrollen. Efter registreringen viser siden, at Salg kan tage over.</p>
+  <p class="look">Vælg »Resultat«. Samme partimærke følger kasserne fra rampen til kølerummet.</p>
+{% elif slide == 'salg' %}
+  <h2>Hvornår forlader varerne lageret?</h2>
+  <p>Havnekøkkenet vil købe 120 kasser. I øvelsen er fiskefilet valgt på forhånd, så varefeltet passer til kundens ønske.</p>
+  <h3>Reservér først</h3>
+  <p>På ordre O58330 reserverer Salg 120 kasser. Alle 240 står endnu på lageret, men kun 120 er ledige til andre kunder.</p>
+  <h3>Udlevér bagefter</h3>
+  <p>Ved udlevering vælger Salg det konkrete parti. Der er 80 kasser tilbage i FISK-02 og 40 fra den tidligere levering.</p>
+  <p class="look">Den lilla vogn viser rollen. De to handlinger gør forskellen på reservation og udlevering synlig.</p>
+{% else %}
+  <h2>Stemmer beløbet?</h2>
+  <p>Økonomi tjekker, at kunden har fået alle 120 kasser. Hver kasse koster 250 kr. Det giver 30.000 kr.</p>
+  <h3>Fra ordre til betaling</h3>
+  <p>Ordren og indbetalingen har samme reference, O58330. Først når pengene er gået ind, registrerer medarbejderen betalingen.</p>
+  <h3>Slut med hele handlen</h3>
+  <p>Kvitteringen og fluebenet markerer afslutningen. Opsummeringen viser både varerne og beløbet, så man kan kontrollere handlen.</p>
+  <p class="look">Vælg »Resultat«. 200 kasser modtaget, 120 udleveret, 80 tilbage i partiet og 30.000 kr. betalt.</p>
+{% endif %}

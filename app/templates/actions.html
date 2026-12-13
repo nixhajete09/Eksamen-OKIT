@@ -18,7 +18,12 @@
 
 {% elif k == 'parti' and role == 'lager' %}
   <section class="panel action">
-    <h2>Placér partiet</h2>
+    {% if not exercise and item.status == 'Klar til salg' %}
+      <h2>{{ item.title }} er klar til salg</h2>
+      <p>Salg kan nu reservere varerne. Du kan stadig ændre plads og status.</p>
+    {% else %}
+      <h2>Placér partiet</h2>
+    {% endif %}
     <form class="stack" action="{{ action_path }}/place" method="post">
       {{ inputs(csrf) }}
       <input type="hidden" name="lot_id" value="{{ item.id }}">
@@ -44,8 +49,9 @@
       <input type="hidden" name="customer_id" value="{{ item.id }}">
       <label>Vare
         <select required name="product_id">
+          {% if not exercise %}<option value="">Vælg vare</option>{% endif %}
           {% for v in data.lists.vare if v.available > 0 %}
-            <option value="{{ v.id }}">{{ v.title }} · {{ v.available }} ledige kasser</option>
+            <option value="{{ v.id }}"{% if exercise and v.id == 'V10001' %} selected{% endif %}>{{ v.title }} · {{ v.available }} ledige kasser</option>
           {% endfor %}
         </select>
       </label>
@@ -67,7 +73,7 @@
         <select name="lot_id" required>
           {% for l in data.lists.parti
              if l.product_id == item.product_id and l.quantity > 0 and l.status == 'Klar til salg' %}
-            <option value="{{ l.id }}">{{ l.title }} · {{ l.location }} · {{ l.quantity }} kasser</option>
+            <option value="{{ l.id }}"{% if exercise and l.id == 'P50002' %} selected{% endif %}>{{ l.title }} · {{ l.location }} · {{ l.quantity }} kasser</option>
           {% endfor %}
         </select>
       </label>
@@ -81,13 +87,20 @@
 
 {% elif k == 'betaling' and role == 'oekonomi' and not item.paid_at %}
   <section class="panel action">
-    <h2>Registrér kundens betaling</h2>
-    <p>{% if not exercise %}Åbn ordren nedenfor for at se udleveringen. {% endif %}Når alle kasser er udleveret og pengene er modtaget, kan du markere betalingen her.</p>
-    <form method="post" action="{{ action_path }}/pay">
-      {{ inputs(csrf) }}
-      <input type="hidden" name="order_id" value="{{ item.order_id }}">
-      <button class="primary">Markér som betalt</button>
-    </form>
+    {% set order = item.links|selectattr('kind','eq','ordre')|first %}
+    {% if not exercise and order and order.remaining %}
+      <h2>Afventer udlevering</h2>
+      <p>Salg mangler at udlevere {{ order.remaining }} af {{ order.ordered }} kasser.</p>
+      <a class="next" href="{{ order.path }}">Se ordre {{ order.id }} {{ icon('arrow') }}</a>
+    {% else %}
+      <h2>Registrér kundens betaling</h2>
+      <p>{% if not exercise %}Åbn ordren nedenfor for at se udleveringen. {% endif %}Når alle kasser er udleveret og pengene er modtaget, kan du markere betalingen her.</p>
+      <form method="post" action="{{ action_path }}/pay">
+        {{ inputs(csrf) }}
+        <input type="hidden" name="order_id" value="{{ item.order_id }}">
+        <button class="primary">Markér som betalt</button>
+      </form>
+    {% endif %}
   </section>
 
 {% elif not exercise %}

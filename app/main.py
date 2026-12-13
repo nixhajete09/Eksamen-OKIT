@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import Body, Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -98,7 +98,8 @@ def create_app(engine=None):
 
     app = FastAPI(title="MB FOOD · Lagerplatform", version="1.0", lifespan=lifespan,
                   responses={503: {"description": "Databasen svarer ikke. Oplys error_id til den driftsansvarlige."}},
-                  description="Log ind med en af de fem medarbejderkonti under Authorize. "
+                  description="[Åbn designgennemgangen](/design) uden login. "
+                              "Log ind med en af de fem medarbejderkonti under Authorize. "
                               "Adgangen til opslag og handlinger følger rollen.", redoc_url=None)
     hosts = ["127.0.0.1", "localhost", "testserver", "web"] + os.getenv("MBFOOD_HOSTS", "").split(",")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[h.strip() for h in hosts if h.strip()])
@@ -153,8 +154,10 @@ def create_app(engine=None):
         origin = request.headers.get("origin")
         if origin and origin != str(request.base_url).rstrip("/"):
             raise HTTPException(403, "Åbn formularen fra lagerplatformen.")
-        if not security.valid_csrf(session(request), csrf):
+        identity = session(request)
+        if not security.valid_csrf(identity, csrf):
             raise HTTPException(403, "Formularen er udløbet. Genåbn siden.")
+        return identity[0]
 
     def page(request, template, status=200, **values):
         identity = session(request)
@@ -180,14 +183,16 @@ def create_app(engine=None):
                 return value
         return "/"
 
-    def login_page(request, error=None, next_path=""):
+    def login_page(request, error=None, next_path="", selected=""):
         identity = session(request)
         cookie = None
         if not identity:
             cookie = security.new_session("guest")
             identity = security.read_session(cookie)
+        # Valget på loginsiden er kun en vejviser. Det giver aldrig adgang.
+        selected = selected if selected in security.ROLES else "indkoeb"
         response = page(request, "login.html", 403 if error else 200, csrf=identity[1],
-                        demo=local_demo(request), error=error, next_path=next_card(next_path))
+                        demo=local_demo(request), error=error, selected=selected, next_path=next_card(next_path))
         if cookie:
             set_cookie(response, cookie)
         return response
@@ -255,9 +260,19 @@ def create_app(engine=None):
         fields["request_id"] = body.request_id
         return backend.act(app.state.db, role, handling, **fields)
 
+    @app.get("/design", tags=["Design"], response_class=HTMLResponse,
+             summary="Se designet fra login til betaling",
+             description="[Åbn gennemgangen i browseren](/design). Seks sider med appens skærmbilleder "
+                         "og vores valg for hver rolle. Viser kun øvedata og kræver ingen konto.")
+    def design(request: Request, side: int = Query(1, ge=1, le=6, description="Login er side 1, Økonomi er side 6")):
+        slides = ["login", *security.ROLES]
+        return pages.TemplateResponse(request=request, name="design.html",
+                                      context={"slide": slides[side - 1], "side": side, "slides": slides})
+
     @app.get("/login", include_in_schema=False)
     def login(request: Request):
-        return login_page(request, next_path=request.query_params.get("next", ""))
+        return login_page(request, next_path=request.query_params.get("next", ""),
+                          selected=request.query_params.get("rolle", ""))
 
     @app.post("/login", include_in_schema=False)
     def sign_in(request: Request, role: str = Form(), csrf: str = Form(), password: str = Form(""),
@@ -265,7 +280,7 @@ def create_app(engine=None):
         verify_form(request, csrf)
         demo_login = demo == "1" and local_demo(request) and role in security.ROLES
         if not demo_login and not verify_login(request, role, password):
-            return login_page(request, "Konto og adgangskode passer ikke sammen.", next_path)
+            return login_page(request, "Konto og adgangskode passer ikke sammen.", next_path, role)
         response = redirect(next_card(next_path, role))
         set_cookie(response, security.new_session(role))
         return response
@@ -293,6 +308,18 @@ def create_app(engine=None):
             return redirect("/login?next=/Demo")
         return page(request, "demo.html", **demo.exercise(app.state.db, identity[0]))
 
+    @app.post("/Demo/videre", include_in_schema=False)
+    def handoff(request: Request, csrf: str = Form()):
+        current = verify_form(request, csrf)
+        if current not in security.ROLES:
+            raise HTTPException(403, "Log ind for at starte demoen.")
+        # Afslut den gamle session i browseren, før den næste medarbejder logger ind.
+        roles = list(security.ROLES)
+        following = roles[(roles.index(current) + 1) % len(roles)]
+        response = redirect("/login?next=/Demo&rolle=" + following)
+        response.delete_cookie(COOKIE)
+        return response
+
     @app.post("/Demo/{action}", include_in_schema=False)
     async def try_action(request: Request, action: str):
         identity = session(request)
@@ -302,8 +329,7 @@ def create_app(engine=None):
         verify_form(request, form.pop("csrf", ""))
         form.pop("request_id", None)
         result = await run_in_threadpool(demo.exercise, app.state.db, identity[0], action, form)
-        return page(request, "demo.html", 422 if result["error"] else 200,
-                    quick_login=local_demo(request), **result)
+        return page(request, "demo.html", 422 if result["error"] else 200, **result)
 
     @app.get("/Soeg", include_in_schema=False)
     def search(request: Request, q: str = ""):

@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% from 'ui.html' import brand, icon %}
+{% block title %}Design og UI · {{ roles.get(slide, 'Login') }}{% endblock %}
+{% block styles %}<link href="/static/design.css" rel="stylesheet">{% endblock %}
+{% block body %}
+  <header class="design-head">
+    <div>
+      {{ brand() }}
+      <a href="/login">Til login {{ icon('arrow') }}</a>
+    </div>
+    <div>
+      <h1>Fem roller, én handel</h1>
+      <p>Design og UI · {{ side }} af {{ slides|length }}</p>
+    </div>
+  </header>
+  <div class="guide role-{{ slide }}">
+    <div class="slide-links" aria-label="Vælg en side">
+      {% for key in slides %}
+        <a class="role-{{ key }}" href="/design?side={{ loop.index }}" {% if key == slide %}aria-current="page"{% endif %}>
+          {{ icon('home' if key == 'login' else 'role-' ~ key) }} {{ roles.get(key, 'Login') }}
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="spread">
+      <article>
+        <p class="eyebrow">{{ roles.get(slide, 'Login') }} · FISK-02</p>
+        {% include 'design_text.html' %}
+      </article>
+      <figure>
+        <div class="choices">
+          <fieldset>
+            <legend class="sr">Trin i demoen</legend>
+            <label><input type="radio" name="step" checked>Start</label>
+            <label><input type="radio" name="step" id="result">{{ 'Rolleskift' if slide == 'login' else 'Resultat' }}</label>
+          </fieldset>
+          <fieldset>
+            <legend class="sr">Skærm</legend>
+            <label><input type="radio" name="size" checked>Computer</label>
+            <label><input type="radio" name="size" id="mobile">Mobil</label>
+          </fieldset>
+        </div>
+        {% for suffix in ['', '-slut'] %}
+          {% for size in ['computer', 'mobil'] %}
+            {% set path = '/static/design/' ~ slide ~ suffix ~ '-' ~ size ~ '.jpg' %}
+            <a class="preview {{ size }} {{ 'end' if suffix else 'start' }}" href="{{ path }}" target="_blank" rel="noopener">
+              <img src="{{ path }}" loading="lazy"
+                   alt="{{ roles.get(slide, 'Login') }} på {{ size }}, {{ 'efter opgaven' if suffix else 'ved start' }}">
+            </a>
+          {% endfor %}
+        {% endfor %}
+        <figcaption>Billeder fra demoen med prøvedata. Tryk på billedet for at se hele siden i en ny fane.</figcaption>
+      </figure>
+    </div>
+
+    <div class="browse">
+      {% if side > 1 %}<a class="next" href="/design?side={{ side - 1 }}">‹ Forrige</a>{% endif %}
+      {% if side < slides|length %}
+        <a class="primary" href="/design?side={{ side + 1 }}">{{ roles[slides[side]] }} {{ icon('arrow') }}</a>
+      {% else %}
+        <a class="primary" href="/login">Prøv demoen {{ icon('play') }}</a>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

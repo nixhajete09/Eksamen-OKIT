@@ -66,10 +66,14 @@ def test_five_logins_share_a_purchase_lot_sale_and_payment(client, db, monkeypat
     customer = login(client, "salg", "/Kunder/K28475")
     assert '/Ordre/O58329' in customer.text
     sale = act(client, customer, "sell", product_id="V10001", quantity="6")
-    dispatched = act(client, sale, "dispatch", lot_id=lot.url.path.split("/")[-1], quantity="6")
-    assert "Udleveret" in dispatched.text
     order = backend.detail(db, "salg", sale.url.path.split("/")[-1])
     pay_url = "/Betalinger/" + order["payment_id"]
+    waiting = login(client, "oekonomi", pay_url)
+    assert "Afventer udlevering" in waiting.text
+    assert "/arbejde/pay" not in Forms(waiting.text).values
+    sale = login(client, "salg", sale.url.path)
+    dispatched = act(client, sale, "dispatch", lot_id=lot.url.path.split("/")[-1], quantity="6")
+    assert "Udleveret" in dispatched.text
     assert pay_url in dispatched.text
     assert sale.url.path in client.get("/Soeg?q=" + order["id"]).text
     pay = login(client, "oekonomi", pay_url)
@@ -102,7 +106,7 @@ def test_database_outage_has_a_safe_error_number_and_recovers(client, db, monkey
         assert second != code and f"fejl={second} GET /api/soeg status=503" in caplog.text
         post = client.post("/arbejde/note", data=note | {"text": "privat besked"})
         assert post.status_code == 503 and "Tjek historikken" in post.text
-        exercise = client.post("/Demo/sell", data={"csrf": note["csrf"], "product_id": "V10001", "quantity": "6"})
+        exercise = client.post("/Demo/sell", data={"csrf": note["csrf"], "product_id": "V10001", "quantity": "120"})
         assert exercise.status_code == 503 and "Tjek historikken" not in exercise.text
         assert client.get("/health").status_code == 503
         assert client.get("/metrics").status_code == 403
@@ -245,10 +249,10 @@ def test_each_role_can_repeat_the_exercise_without_changing_shared_data(client, 
 
     steps = {
         "indkoeb": [("forslag", {}), ("buy", {})],
-        "modtagelse": [("levering", {}), ("receive", {"lot": "FISK-02", "quantity": "20"})],
+        "modtagelse": [("levering", {}), ("receive", {"lot": "FISK-02", "quantity": "200"})],
         "lager": [("placering", {}), ("place", {"location": "Køl A3", "status": "Klar til salg"})],
-        "salg": [("sell", {"product_id": "V10001", "quantity": "6"}),
-                 ("dispatch", {"lot_id": "P50002", "quantity": "6"})],
+        "salg": [("sell", {"product_id": "V10001", "quantity": "120"}),
+                 ("dispatch", {"lot_id": "P50002", "quantity": "120"})],
         "oekonomi": [("betaling", {}), ("pay", {})],
     }
     for role in steps:
@@ -296,7 +300,7 @@ def test_exercise_requires_login_role_and_csrf_and_allows_correcting_a_mistake(c
     wrong = client.post(path, data=form | {"lot": "FISK-02", "quantity": "19"})
     assert wrong.status_code == 422 and "Opgave løst" not in wrong.text
     retry = Forms(wrong.text).values[path]
-    corrected = client.post(path, data=retry | {"lot": "FISK-02", "quantity": "20"})
+    corrected = client.post(path, data=retry | {"lot": "FISK-02", "quantity": "200"})
     assert corrected.status_code == 200 and "Opgave løst" in corrected.text
 
 
@@ -308,14 +312,71 @@ def test_handoff_requires_a_new_login_outside_local_demo(client, monkeypatch):
     plan = client.post("/Demo/forslag", data=form)
     buy = Forms(plan.text).values["/Demo/buy"]
     result = client.post("/Demo/buy", data=buy)
-    next_login = Forms(result.text).values["/login"]
+    change = Forms(result.text).values["/Demo/videre"]
+    assert client.post("/Demo/videre", data={}).status_code == 422
+    assert client.post("/Demo/videre", data={"csrf": "forkert"}).status_code == 403
+    target = client.post("/Demo/videre", data=change)
+    assert target.url.path == "/login" and target.url.params["rolle"] == "modtagelse"
+    assert client.get("/").url.path == "/login"
+    next_login = Forms(target.text).values["/login"]
     assert next_login["role"] == "modtagelse" and next_login["next_path"] == "/Demo"
 
     monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "0")
-    shared = client.post("/Demo/buy", data=buy)
-    assert 'href="/login?next=/Demo"' in shared.text and "/login" not in Forms(shared.text).values
-    assert client.post("/login", data=next_login).status_code == 403
-    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
-    receipt = client.post("/login", data=next_login)
+    refused = client.post("/login", data=next_login)
+    assert refused.status_code == 403
+    assert Forms(refused.text).values["/login"]["role"] == "modtagelse"
+    assert client.post("/login", data=next_login | {"password": "for-test-only"}).status_code == 403
+    monkeypatch.setenv("MBFOOD_PASSWORD_MODTAGELSE", "egen-kode")
+    receipt = client.post("/login", data=next_login | {"password": "egen-kode"})
     assert receipt.url.path == "/Demo" and "I40002" in receipt.text
-    assert client.post("/Demo/buy", data=buy).status_code == 403
+    form = Forms(receipt.text).values["/Demo/levering"]
+    assert client.post("/Demo/buy", data=form).status_code == 403
+
+
+def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, monkeypatch):
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
+    page = client.get("/login")
+    assert "Start demo" in page.text and "5–8 min" in page.text
+    for role, first, second, values in [
+        ("indkoeb", "forslag", "buy", {}),
+        ("modtagelse", "levering", "receive", {"lot": "FISK-02", "quantity": "200"}),
+        ("lager", "placering", "place", {"location": "Køl A3", "status": "Klar til salg"}),
+        ("salg", "sell", "dispatch", {"lot_id": "P50002", "quantity": "120"}),
+        ("oekonomi", "betaling", "pay", {}),
+    ]:
+        assert page.url.path == "/login"
+        if role == "indkoeb":
+            form = Forms(page.text.split("</form>", 1)[0]).values["/login"]
+        else:
+            form = Forms(page.text).values["/login"]
+        assert form["role"] == role and form["next_path"] == "/Demo"
+        page = client.post("/login", data=form)
+        assert page.url.path == "/Demo" and "FISK-02" in page.text
+        assert f'body class="role-{role}"' in page.text
+        extra = {"product_id": "V10001", "quantity": "120"} if role == "salg" else {}
+        for task, fields in [(first, extra), (second, values)]:
+            path = "/Demo/" + task
+            page = client.post(path, data=Forms(page.text).values[path] | fields)
+            assert page.status_code == 200 and "FISK-02" in page.text
+        assert "Opgave løst" in page.text
+        if role == "oekonomi":
+            assert "30.000 kr." in page.text and "80 kasser" in page.text
+        page = client.post("/Demo/videre", data=Forms(page.text).values["/Demo/videre"])
+    assert page.url.params["rolle"] == "indkoeb"
+
+
+def test_public_design_slides_and_swagger_do_not_need_a_login(client):
+    assert 'href="/design"' in client.get("/login").text
+    spec = client.get("/openapi.json").json()["paths"]["/design"]["get"]
+    assert "text/html" in spec["responses"]["200"]["content"]
+    assert not spec.get("security")
+    for number, name in enumerate(["login", *backend.ROLES], 1):
+        slide = client.get("/design", params={"side": number})
+        assert slide.status_code == 200 and 'name="csrf"' not in slide.text
+        for size in ["computer", "mobil"]:
+            for suffix in ["", "-slut"]:
+                picture = f"/static/design/{name}{suffix}-{size}.jpg"
+                assert picture in slide.text
+                assert client.get(picture).headers["content-type"] == "image/jpeg"
+    for side in [0, 7]:
+        assert client.get("/design", params={"side": side}).status_code == 422

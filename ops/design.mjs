@@ -1,0 +1,73 @@
+// Kør fra repoets rod efter ./ops/start.sh. Se README for den midlertidige installation af Playwright.
+import { strict as assert } from 'node:assert'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+
+const folder = 'app/static/design'
+const origin = 'http://127.0.0.1:8200'
+const browser = await chromium.launch({ channel: 'chrome' })
+try {
+  const page = await browser.newPage({ locale: 'da-DK', reducedMotion: 'reduce' })
+  // Kun den lokale øvelse. Ingen adgangskoder, fælles kort eller eksterne billeder.
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    const allowed = /^\/(login$|Demo(\/|$)|static\/)/
+    return url.origin === origin && allowed.test(url.pathname) ? route.continue() : route.abort()
+  })
+  page.setDefaultTimeout(5000)
+  const click = action => page.locator('form[action="/Demo/' + action + '"] button').click()
+  const images = new Map()
+  async function capture(name) {
+    await page.waitForLoadState('load')
+    await page.locator('.demo-start, .handover, .demo-work').waitFor()
+    console.log(name)
+    assert.equal(await page.locator('input[type=password]:visible, .notice').count(), 0)
+    for (const [view, width] of [['computer', 1366], ['mobil', 390]]) {
+      await page.setViewportSize({ width, height: 840 })
+      const height = await page.evaluate(() => document.documentElement.scrollHeight)
+      await page.setViewportSize({ width, height })
+      await page.evaluate(async () => {
+        window.scrollTo(0, 0)
+        await document.fonts.ready
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, name)
+      const image = await page.screenshot({ type: 'jpeg', quality: 87, animations: 'disabled' })
+      images.set(name + '-' + view + '.jpg', image)
+    }
+  }
+
+  await page.goto(origin + '/login')
+  await capture('login')
+  await page.locator('.demo-start button').click()
+  for (const [role, first, second] of [
+    ['indkoeb', 'forslag', 'buy'], ['modtagelse', 'levering', 'receive'],
+    ['lager', 'placering', 'place'], ['salg', 'sell', 'dispatch'], ['oekonomi', 'betaling', 'pay'],
+  ]) {
+    await page.locator('body.role-' + role + ' .demo-work').waitFor()
+    await capture(role)
+    if (role === 'salg') {
+      assert.equal(await page.locator('[name=product_id]').inputValue(), 'V10001')
+      await page.fill('[name=quantity]', '120')
+    }
+    await click(first)
+    if (role === 'modtagelse') await page.fill('[name=lot]', 'FISK-02')
+    if (role === 'lager') {
+      await page.fill('[name=location]', 'Køl A3')
+      await page.selectOption('[name=status]', { label: 'Klar til salg' })
+    }
+    await click(second)
+    await page.locator('.demo-done').waitFor()
+    await capture(role + '-slut')
+    if (role === 'oekonomi') break
+    await click('videre')
+    await page.locator('.demo-login').waitFor()
+    if (role === 'indkoeb') await capture('login-slut')
+    await page.locator('.demo-login button').click()
+  }
+  await mkdir(folder, { recursive: true })
+  for (const [name, image] of images) await writeFile(folder + '/' + name, image)
+  console.log(images.size + ' billeder af den lokale øvelse er gemt i ' + folder)
+} finally {
+  await browser.close()
+}
