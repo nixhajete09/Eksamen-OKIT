@@ -40,4 +40,4 @@ Codex tilføjede [en gendannelsesprøve og et adgangstjek](https://github.com/ni
 
 ## Fem roller i én handel
 
-Codex byggede [den guidede demo og designgennemgangen](https://github.com/nixhajete09/Eksamen-OKIT/issues/54). Alle fem roller blev prøvet i Chrome både med hurtiglogin og med hver sin adgangskode. En afskåret rolle på login og afbrudte overgange blev rettet og prøvet igen. De 29 lokale Docker-prøver bestod. Swagger åbnede den offentlige gennemgang med 24 billeder fra øvelsen. Tiden på 5–8 minutter er et oplæg til fremlæggelsen, som gruppen kan prøve af.
+Codex byggede [den guidede demo og designgennemgangen](https://github.com/nixhajete09/Eksamen-OKIT/issues/54). Alle fem roller blev prøvet i Chrome både med hurtiglogin og med hver sin adgangskode. En afskåret rolle på login og afbrudte overgange blev rettet og prøvet igen. De 29 lokale Docker-prøver bestod. Swagger åbnede den offentlige gennemgang med 24 billeder fra øvelsen. Tiden på 5–8 minutter er et oplæg til fremlæggelsen, som gruppen kan prøve af. Første GitHub-prøve stoppede ved en lang importlinje. Ruff delte linjen op, og både Ruff og Bandit godkendte rettelsen lokalt.
