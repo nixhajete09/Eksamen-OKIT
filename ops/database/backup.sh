@@ -2,22 +2,61 @@
 # Tag en privat kopi. Kun en ny, isoleret container må modtage gendannelsen.
 set -euo pipefail
 umask 077
-if [[ ${1:-} == azure ]]; then
+root=private
+docker_cmd() { docker "$@"; }
+source_cmd() { docker_cmd exec -i "$source_db" "$@"; }
+
+if [[ ${1:-} == hent ]]; then
+    cd "$(dirname "$0")/../.."
+    # Kun driftscomputeren gemmer og gendanner den hentede kopi.
+    root=${MBFOOD_BACKUP_DIR:-}
+    if [[ -z $root && $OSTYPE == darwin* && $(fdesetup isactive) == true ]]; then
+        root="$HOME/MB-FOOD-backup"
+    fi
+    if [[ $root != /* ]]; then
+        echo "Angiv MBFOOD_BACKUP_DIR som en fuld sti på et privat, krypteret drev." >&2
+        exit 1
+    fi
+    mkdir -p "$root"
+    if git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        echo "Vælg en mappe uden for Git til den separate kopi." >&2
+        exit 1
+    fi
+    if [[ $(docker context inspect --format '{{.Endpoints.docker.Host}}') != unix://* ]]; then
+        echo "Vælg den lokale Docker-forbindelse til gendannelsen." >&2
+        exit 1
+    fi
+    docker info >/dev/null
+    image=$(docker compose -f compose.db.yaml config --no-interpolate --images)
+    source_cmd() {
+        ssh -T -F "${MBFOOD_SSH_CONFIG:-.platform-secrets/azure/ssh_config}" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 \
+            mbfood-db sudo -n docker exec -i mbfood-platform-azure-db-1 "$@"
+    }
+elif [[ ${1:-} == azure ]]; then
     cd "$HOME/mbfood-platform"
     docker_cmd() { sudo -n docker "$@"; }
     source_db=mbfood-platform-azure-db-1
 elif [[ $# == 0 ]]; then
     cd "$(dirname "$0")/../.."
-    docker_cmd() { docker "$@"; }
     source_db=$(docker compose --env-file .env.platform ps -q db)
 else
     echo "Kør ./ops/database/backup.sh lokalt eller ./ops/azure/installer.sh backup til Azure." >&2
     exit 2
 fi
-image=$(docker_cmd inspect --format '{{.Image}}' "$source_db")
-mkdir -p private
-folder=$(mktemp -d "private/backup-$(date +%Y%m%d-%H%M%S).XXXXXX")
-trap 'rm -f "$folder/kopi.tmp"' EXIT
+if [[ ${1:-} != hent ]]; then
+    image=$(docker_cmd inspect --format '{{.Image}}' "$source_db")
+    mkdir -p "$root"
+fi
+folder=$(mktemp -d "$root/backup-$(date +%Y%m%d-%H%M%S).XXXXXX")
+cleanup() {
+    if [[ ! -f $folder/mbfood.dump ]]; then
+        rm -f "$folder/kopi.tmp"
+        rmdir "$folder"
+        echo "Kopien blev ikke godkendt. Tjek forbindelsen og Docker. Tidligere kopier er bevaret." >&2
+    fi
+}
+trap cleanup EXIT
 
 # Sammenlign indholdet i alle ni tabeller uden at udskrive en eneste række.
 sql="SELECT 'Kasser ' || coalesce(sum(quantity), 0) ||
@@ -29,8 +68,9 @@ for table in mb_customers mb_products mb_purchases mb_lots mb_shipments mb_sales
     sql+="SELECT sha256(convert_to(coalesce(json_agg(t ORDER BY $key)::text, '[]'), 'UTF8')) FROM $table t;"
 done
 
-before=$(docker_cmd exec "$source_db" psql -XAt -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood -c "$sql")
-docker_cmd exec "$source_db" pg_dump -U mbfood_owner -Fc mbfood > "$folder/kopi.tmp"
+before=$(source_cmd psql -XqAt -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood \
+    <<< "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; $sql COMMIT;")
+source_cmd pg_dump -U mbfood_owner -Fc mbfood </dev/null > "$folder/kopi.tmp"
 
 # Samme PostgreSQL-version som originalen. Testen har ingen netadgang eller fælles disk.
 after=$(docker_cmd run --rm -i --network none --user postgres --tmpfs /tmp:size=256m \
