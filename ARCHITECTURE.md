@@ -53,4 +53,6 @@ Ved første start opretter appen tabellen `mb_history` ved siden af de eksistere
 
 Lokalt starter Docker app, database, Prometheus og Grafana. På Azure kører appen og monitoreringen på gruppens app-VM. PostgreSQL kører på en særskilt VM og tilgås over det private net. Swagger har adresse `/docs` på appen. Prometheus henter tællere gennem et beskyttet opslag, og Grafana viser målingerne. Drift og antal kasser kan følges uden at give Grafana adgang til kunde- og betalingskortene.
 
+Ved et minuts manglende kontakt sender Grafana en mail til Mailpit på appmaskinen. Mailpit er en lokal testindbakke. Den sender intet videre, så vi kan demonstrere både fejl og normal drift uden en ekstern mailtjeneste. Et stop af hele appmaskinen kræver overvågning udefra.
+
 [Start lokalt](README.md) · [Installér og kontrollér de to VM’er](ops/azure/README.md)

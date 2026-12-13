@@ -45,9 +45,20 @@ services:
       - ./.platform-secrets/metrics-token:/run/secrets/metrics-token:ro
       - platform-metrics:/prometheus
 
+  # Testindbakken modtager kun mail fra Docker og sender intet videre.
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:${MBFOOD_MAIL_PORT:-8025}:8025"]
+    environment:
+      MP_MAX_MESSAGES: 20
+      MP_DISABLE_VERSION_CHECK: "true"
+
   grafana:
     image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     restart: unless-stopped
+    depends_on: [mailpit]
     security_opt: ["no-new-privileges:true"]
     ports: ["127.0.0.1:${MBFOOD_GRAFANA_PORT:-3200}:3000"]
     environment:
@@ -57,6 +68,15 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/mbfood-dashboards/lager.json
+      GF_SERVER_ROOT_URL: ${MBFOOD_GRAFANA_URL:-http://127.0.0.1:${MBFOOD_GRAFANA_PORT:-3200}}
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: ${MBFOOD_SMTP_HOST:-mailpit:1025}
+      GF_SMTP_STARTTLS_POLICY: ${MBFOOD_SMTP_HOST:+MandatoryStartTLS}
+      GF_SMTP_USER: ${MBFOOD_SMTP_USER:-}
+      GF_SMTP_PASSWORD: ${MBFOOD_SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${MBFOOD_SMTP_FROM:-grafana@mbfood.invalid}
+      GF_SMTP_FROM_NAME: MB FOOD
+      MBFOOD_ALERT_EMAIL: ${MBFOOD_ALERT_EMAIL:-drift@mbfood.invalid}
     volumes:
       - ./ops/monitoring/provisioning:/etc/grafana/provisioning:ro
       - ./ops/monitoring/dashboards:/var/lib/mbfood-dashboards:ro

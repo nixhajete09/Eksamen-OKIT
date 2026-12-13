@@ -134,6 +134,26 @@ docker compose --env-file .env.platform logs --since 30m web | grep 'fejl=D97A1F
 
 Loggen viser tidspunkt, hvilken slags side der fejlede, status og fejltype. Ved `503` med `OperationalError` tjekker vi databaseforbindelsen. API’et giver også fejlnummeret i `error_id`. Hvis selve appen er stoppet, kan den ikke vise en fejlbesked. Se da først, hvilke tjenester der kører med `docker compose --env-file .env.platform ps`.
 
+## Hvornår sender Grafana en alarm?
+
+Åbn [testindbakken](http://127.0.0.1:8025) efter `./ops/start.sh`. Mailpit beholder beskederne lokalt. Ingen i gruppen får en rigtig mail.
+
+Prometheus henter tal fra appen hvert 10. sekund. Appen læser samtidig databasen. Hvis målingerne mangler i et minut, sender Grafana **MB FOOD mangler svar**. Når målingerne er tilbage, kommer **MB FOOD svarer igen**. Et kort udfald kan nå at farve Grafana rød uden at udløse mail.
+
+**Prøv det på din egen computer**, når ingen bruger den lokale app. Lad Grafana køre, og stop kun den lokale webapp.
+
+```sh
+docker compose --env-file .env.platform stop web
+```
+
+Vent på den første mail i testindbakken. Det tager normalt 1–2 minutter. Start appen igen, også hvis mailen udebliver.
+
+```sh
+docker compose --env-file .env.platform start web
+```
+
+Tjek den anden mail og [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift). Hvis hele appmaskinen stopper, stopper Grafana også. Den kan derfor ikke varsle om sit eget stop.
+
 ## Kan vi få en handel tilbage?
 
 Kør `./ops/database/backup.sh` på din lokale installation, når ingen registrerer nye handler. Du får en privat kopi og svar på, om lager, historik og betalinger stemmer efter gendannelse. Testdatabasen fjernes automatisk. Det fælles lager er uændret.

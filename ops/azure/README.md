@@ -6,7 +6,7 @@
 
 | Virtuel maskine i Sweden Central | Opgave |
 | --- | --- |
-| `vm-studiegruppe-linux` | Kører webappen, Prometheus og Grafana i Docker-projektet `mbfood-platform-azure`. Aeris har sine egne containere og bruger de offentlige webporte. MB FOODs porte 8200 og 3200 lytter på maskinens localhost. |
+| `vm-studiegruppe-linux` | Kører webappen, Prometheus, Grafana og testindbakken Mailpit i Docker-projektet `mbfood-platform-azure`. Aeris har sine egne containere og bruger de offentlige webporte. MB FOODs porte 8200, 3200 og 8025 lytter på maskinens localhost. |
 | `vm-mbfood-db` | Kører PostgreSQL med en vedvarende disk. Databasen lytter på maskinens private adresse, port 5432. Dens firewall tillader PostgreSQL og SSH fra appmaskinens private adresse. |
 
 ## Åbn forbindelsen fra gruppens computer
@@ -19,10 +19,19 @@ Begge maskiner har automatisk nedlukning kl. 00.00 dansk tid. Sluk altid selv ef
 az vm start -g vm-studiegruppe-linux_group -n vm-mbfood-db
 az vm start -g vm-studiegruppe-linux_group -n vm-studiegruppe-linux
 ssh -NT -F .platform-secrets/azure/ssh_config -o ExitOnForwardFailure=yes \
-  -L 127.0.0.1:18200:127.0.0.1:8200 -L 127.0.0.1:13200:127.0.0.1:3200 mbfood-app
+  -L 127.0.0.1:18200:127.0.0.1:8200 -L 127.0.0.1:13200:127.0.0.1:3200 \
+  -L 127.0.0.1:18025:127.0.0.1:8025 mbfood-app
 ```
 
 Lad terminalen være åben under demonstrationen. Ctrl+C lukker forbindelsen. Hvis adressen allerede er i brug, kan tunnelen være åben i forvejen. Åbn først platformen i browseren.
+
+## Hvem får alarmen?
+
+Efter installationen kan I åbne [testindbakken på appmaskinen](http://127.0.0.1:18025) gennem tunnelen ovenfor. Mailpit sender intet videre. [Afprøv alarmen lokalt](../../README.md#hvornår-sender-grafana-en-alarm), så I sparer Azure-kredit og undgår at afbryde fælles drift.
+
+Sæt `MBFOOD_GRAFANA_URL=http://localhost:13200` i appmaskinens private `settings.env` før installationen. Så peger links i mailen på [Grafana via tunnelen](http://localhost:13200). Ellers peger de på den lokale port 3200.
+
+**Rigtig mail senere.** Den driftsansvarlige kan angive `MBFOOD_SMTP_HOST` (server og port med STARTTLS), `MBFOOD_SMTP_USER`, `MBFOOD_SMTP_PASSWORD`, `MBFOOD_SMTP_FROM` og `MBFOOD_ALERT_EMAIL` (modtager) i samme private fil. Genskab Grafana med Docker Compose og afprøv leveringen med den aftalte modtager. Hold koderne ude af Git.
 
 ## Tag en sikkerhedskopi
 
@@ -50,7 +59,11 @@ Kør `./ops/azure/installer.sh backup` fra gruppens driftscomputer før database
 2. Scriptet sammenligner indholdet i alle ni tabeller og viser antal kasser, historikposter og betalte ordrer. Ved forskelle stopper prøven. Originalen er uændret.
 3. Testcontaineren fjernes. Ved succes viser scriptet stien til `mbfood.dump` under `~/mbfood-platform/private/` på databasemaskinen.
 
-Kopien ligger på samme maskine som lageret. Ved behov for beskyttelse mod tab af hele maskinen skal en kopi også ligge et andet beskyttet sted. Del aldrig kopien på GitHub.
+### Billig separat backup
+
+Kopien ligger på databasemaskinen. Mister vi den, kan vi også miste kopien. Til eksamen anbefaler vi at hente den kontrollerede `mbfood.dump` via den eksisterende SSH-forbindelse, mens maskinerne allerede kører. Gem den på et privat, krypteret drev, og afprøv gendannelse fra den hentede fil, før drevet frakobles. Det kræver ingen ny Azure-tjeneste. Hold kopien ude af Git og bilagsmappen.
+
+Et alternativ er en privat lagerkonto i Azure Blob Storage. Med [Microsofts listepriser i Sweden Central](https://prices.azure.com/api/retail/prices?currencyCode=%27DKK%27&%24filter=armRegionName%20eq%20%27swedencentral%27%20and%20serviceName%20eq%20%27Storage%27%20and%20skuName%20eq%20%27Hot%20LRS%27) koster 1 GB samlet i en måned, 100 skrivninger og 10 læsninger ca. 0,13 kr. (Hot LRS, december 2026). Det er et eksempel uden eventuel nettrafik og andre ydelser. Ingen af de to løsninger er sat op automatisk.
 
 ## Pas på rollekoderne
 
@@ -131,6 +144,8 @@ ssh -F .platform-secrets/azure/ssh_config mbfood-db 'sudo -n docker ps --filter 
 Ved en almindelig demo følger I [trin 3 i demoguiden](demo.md#3-sluk). Brug kun fremgangsmåden herunder, hvis Aeris skal køre videre.
 
 Hvis kun MB FOOD skal holde pause, kan den driftsansvarlige stoppe de tre MB FOOD-containere på appmaskinen og slukke den særskilte DB-maskine. Aeris kan blive ved med at køre. Undlad at stoppe hele den delte appmaskine, mens andre i gruppen bruger den.
+
+Kommandoen stopper også testindbakken. Skifter I tilbage til en version fra før Mailpit, så tjek med [oversigten ovenfor](#se-hvad-der-kører), om testindbakken stadig kører. Stop i så fald kun `mbfood-platform-azure-mailpit-1` på appmaskinen.
 
 ```sh
 ssh -F .platform-secrets/azure/ssh_config mbfood-app 'cd ~/mbfood-platform/aktiv && sudo -n docker compose -p mbfood-platform-azure --env-file ../../private/settings.env --env-file image.env -f compose.app.yaml stop'

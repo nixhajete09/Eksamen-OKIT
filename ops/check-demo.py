@@ -54,6 +54,9 @@ def grafana_api(path):
 
 
 def check_monitor(expected_stock):
+    alarm = grafana_api("/api/v1/provisioning/alert-rules/mbfood-kontakt")
+    assert not alarm["isPaused"] and alarm["for"] == "1m"
+    assert alarm["notification_settings"]["receiver"] == "MB FOOD drift"
     dashboards = {
         "mbfood-lager": ("Lager og handel", "/d/mbfood-drift/platformens-drift", {
             "Kasser på lager": expected_stock, "Åbne indkøbsordrer": 0,
