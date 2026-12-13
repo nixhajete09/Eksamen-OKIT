@@ -3,6 +3,9 @@ from sqlalchemy import text
 
 from . import backend, models
 
+# I øvelsen svarer hvert salgstal i modellen til ti kasser.
+SCALE = 10
+
 # Hver rolle har to handlinger og ser derefter resultatet på det tredje kort.
 STEPS = {
     "indkoeb": ("forslag", "buy"),
@@ -19,11 +22,11 @@ CARDS = {
     "oekonomi": ("O58330", "B60002", "B60002"),
 }
 TRADE = {
-    "buy": {"product_id": "V10001", "month": "12", "quantity": "20"},
-    "receive": {"purchase_id": "I40002", "lot": "FISK-02", "quantity": "20"},
+    "buy": {"product_id": "V10001", "month": "12", "quantity": "200"},
+    "receive": {"purchase_id": "I40002", "lot": "FISK-02", "quantity": "200"},
     "place": {"lot_id": "P50002", "location": "Køl A3", "status": "Klar til salg"},
-    "sell": {"customer_id": "K28475", "product_id": "V10001", "quantity": "6"},
-    "dispatch": {"order_id": "O58330", "lot_id": "P50002", "quantity": "6"},
+    "sell": {"customer_id": "K28475", "product_id": "V10001", "quantity": "120"},
+    "dispatch": {"order_id": "O58330", "lot_id": "P50002", "quantity": "120"},
     "pay": {"order_id": "O58330"},
 }
 
@@ -34,6 +37,7 @@ def exercise(engine, role, action=None, fields=None):
         raise backend.Problem(403, "Vælg en opgave til din egen rolle.")
     step = 0
     error = False
+    attempt = {}
     if action:
         step = steps.index(action)
         expected = TRADE.get(action, {})
@@ -41,15 +45,18 @@ def exercise(engine, role, action=None, fields=None):
             not isinstance(fields[k], str) or fields[k].strip().casefold() != v.casefold()
             for k, v in expected.items()
         )
-        if not error:
+        if error:
+            # Vis kun trinets egne felter igen, så brugeren kan rette én ting ad gangen.
+            attempt = {k: v for k, v in fields.items() if k in expected and isinstance(v, str) and len(v) <= 64}
+        else:
             step += 1
 
-    with engine.connect() as conn:
+    with engine.connect().execution_options(demo_scale=SCALE) as conn:
         # Kun forbindelsens egne, midlertidige tabeller er synlige. Ved lukning
         # rulles hele forsøget tilbage, også hvis en handling giver en fejl.
         conn.execute(text("SET LOCAL search_path TO pg_temp"))
         models.metadata.create_all(conn, checkfirst=False)
-        models.seed(conn)
+        models.seed(conn, scale=SCALE)
         for person, tasks in STEPS.items():
             # Genskab kun de aftalte trin. Ingen frie felter eller roller fra browseren.
             for task in (tasks[:step] if person == role else tasks):
@@ -65,6 +72,7 @@ def exercise(engine, role, action=None, fields=None):
     index = roles.index(role)
     return {
         "data": data, "item": item, "step": step, "error": error, "exercise": True, "position": index + 1,
+        "attempt": attempt,
         "action": steps[step] if step < 2 else None,
         "next_role": roles[index + 1] if index + 1 < len(roles) else None,
     }

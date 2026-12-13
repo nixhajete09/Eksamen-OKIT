@@ -1,7 +1,7 @@
 {% macro icon(name) -%}
   <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"
        stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-    <use href="/static/icons.svg#{{ name }}"></use>
+    <use href="#{{ name }}"></use>
   </svg>
 {%- endmacro %}
 
@@ -46,4 +46,34 @@
   {% else %}
     <p class="empty">Der er ingen poster at vise her endnu.</p>
   {% endif %}
+{%- endmacro %}
+
+{% macro illustration(key) -%}
+  <svg class="scene" viewBox="0 0 180 120" aria-hidden="true">
+    <use href="#scene-{{ key }}"></use>
+  </svg>
+{%- endmacro %}
+
+{% macro route(selected) -%}
+  <ol class="route" aria-label="Fra indkøb til betaling">
+    {% set position = roles.keys()|list %}
+    {% for key, name in roles.items() %}
+      {% set done = selected and loop.index0 < position.index(selected) %}
+      <li aria-label="{{ name }}{{ ', gennemført' if done }}" class="role-{{ key }}{% if done %} passed{% endif %}" {% if key == selected %}aria-current="step"{% endif %}>
+        <span>{{ icon('check' if done else 'role-' ~ key) }}</span>
+        <b>{{ name }}</b>
+      </li>
+    {% endfor %}
+  </ol>
+{%- endmacro %}
+
+{% macro role_banner(key, label, title) -%}
+  <section class="role-banner role-{{ key }}">
+    <div>
+      <p class="eyebrow">{{ icon('role-' ~ key) }} {{ label }}</p>
+      <h1>{{ roles[key] }}</h1>
+      <strong>{{ title }}</strong>
+    </div>
+    {{ illustration(key) }}
+  </section>
 {%- endmacro %}

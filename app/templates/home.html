@@ -1,34 +1,23 @@
 {% extends 'base.html' %}
-{% from 'ui.html' import rows, inputs, icon %}
+{% from 'ui.html' import rows, inputs, icon, role_banner %}
 {% block title %}Mit overblik{% endblock %}
 {% block styles %}
-  <link href="/static/demo.css" rel="stylesheet">
-  {% if role == 'indkoeb' %}<link href="/static/purchasing.css" rel="stylesheet">{% endif %}
+  <link href="{{ assets['demo.css'] }}" rel="stylesheet">
+  {% if role == 'indkoeb' %}<link href="{{ assets['purchasing.css'] }}" rel="stylesheet">{% endif %}
 {% endblock %}
 
 {% block body %}
-  <p class="eyebrow">Arbejdsplads · {{ roles[role] }}</p>
-  <h1>{{ {
-    'indkoeb': 'Indkøb til ' ~ months[plan_month - 1] if plan_month else 'Indkøb',
-    'modtagelse': 'Tag imod varer',
-    'lager': 'Placér varer på lageret',
-    'salg': 'Fra kundeordre til udlevering',
-    'oekonomi': 'Følg kundernes betalinger'
-  }[role] }}</h1>
-  <section class="demo-intro">
-    <div>
-      <p class="eyebrow">{{ icon(role_info[role][0]) }} Prøv din rolle · 1–2 min</p>
-      <strong>{{ {
-        'indkoeb': 'Brug salgsprognosen til at afgøre, hvor meget fiskefilet vi skal købe til december.',
-        'modtagelse': 'Tjek de 20 kasser fra Nordhavn Fisk og registrér partimærket.',
-        'lager': 'Find plads til FISK-02 i kølerummet og gør partiet klar til salg.',
-        'salg': 'Reservér seks kasser til Havnekøkkenet og udlevér dem fra det rigtige parti.',
-        'oekonomi': 'Tjek at kunden har fået sine varer, og registrér de 1.500 kr., der er gået ind.'
-      }[role] }}</strong>
-      <small>Vælg Start demo for at øve dig uden at ændre det fælles lager.</small>
-    </div>
-    <a class="primary" href="/Demo">{{ icon('play') }} Start demo</a>
-  </section>
+  {{ role_banner(role, 'Fælles lager', {
+    'indkoeb': 'Planlæg indkøb til ' ~ months[plan_month - 1] if plan_month else 'Planlæg indkøb',
+    'modtagelse': 'Tjek leveringen, og registrér partimærket',
+    'lager': 'Vælg lagerplads og status for partiet',
+    'salg': 'Find kunden, reservér varer og registrér udlevering',
+    'oekonomi': 'Afstem kundens betaling med ordren'
+  }[role]) }}
+  <div class="demo-intro">
+    <span>{{ icon('play') }} Øv med prøvedata · 1–2 min</span>
+    <a class="next" href="/Demo">Prøv min rolle {{ icon('arrow') }}</a>
+  </div>
   {% if role == 'indkoeb' %}
     {% include 'purchasing.html' %}
   {% endif %}

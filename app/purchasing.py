@@ -57,7 +57,7 @@ def models():
             for code, series in sales.items()}
 
 
-def plan(products, incoming, month):
+def plan(products, incoming, month, *, scale=1):
     """Næste måneds nye salg skal dækkes ud over det, som er lovet væk."""
     if not 1 <= month <= 12:
         raise ValueError("Vælg en måned fra januar til december.")
@@ -69,7 +69,8 @@ def plan(products, incoming, month):
         model = models().get(code)
         if not model:
             continue
-        predicted = model["forecast"]
+        # Regn i kasser uden at ændre den model, vi deler mellem alle brugere.
+        predicted = [count * scale for count in model["forecast"]]
         # Vis kun et gennemgående mønster, hvis vi har begge måneder i alle ti år.
         if month > 1 and all(year[month - 1] > year[month - 2] for year in model["sales"]):
             seasonal_rises.append(product["title"].lower())
@@ -82,8 +83,9 @@ def plan(products, incoming, month):
             "product_id": code, "product": product["title"], "supplier": product["supplier"],
             "stock": product["stock"], "reserved": product["reserved"], "held": product["held"],
             "incoming": on_order, "target": target, "quantity": max(0, needed),
-            "previous": predicted[month - 2] if month > 1 else model["sales"][-1][-1],
-            "history": [year[month - 1] for year in model["sales"]], "test": model["test"],
+            "previous": predicted[month - 2] if month > 1 else model["sales"][-1][-1] * scale,
+            "history": [year[month - 1] * scale for year in model["sales"]],
+            "test": {key: error * scale for key, error in model["test"].items()},
         })
     items.sort(key=lambda item: (-item["quantity"], item["product_id"]))
     return {"year": PLAN_YEAR, "month": month, "items": items, "totals": totals,

@@ -166,7 +166,9 @@ def _purchase_plan(conn, role, month):
     for order in _rows(conn, "indkoeb", "ordered > received"):
         product = order["product_id"]
         incoming[product] = incoming.get(product, 0) + order["remaining"]
-    return purchasing.plan(_rows(conn, "vare"), incoming, int(month))
+    # Kun øvelsens forbindelse bruger større mængder, både ved visning og ved køb.
+    scale = conn.get_execution_options().get("demo_scale", 1)
+    return purchasing.plan(_rows(conn, "vare"), incoming, int(month), scale=scale)
 
 
 def purchase_plan(engine, role, month):

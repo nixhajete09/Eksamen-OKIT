@@ -10,38 +10,58 @@ Du skal bruge Docker med Compose og OpenSSL. Åbn projektmappen og kør:
 ./ops/start.sh
 ```
 
-[Åbn MB FOOD](http://127.0.0.1:8200). Vælg **Indkøber** for at begynde. På egen computer kan du vælge en prøverolle med ét klik. Under **Skift rolle** kan du overtage næste medarbejders opgave. Den fælles installation kræver kontoens adgangskode. Kontonavnene står i tabellen. De fem individuelle koder findes ved `MBFOOD_PASSWORD_…` i den private indstillingsfil til den pågældende installation.
+## Følg ét parti gennem fem roller på 5–8 minutter
 
-## Prøv én rolle på 1–2 minutter
+Åbn [loginsiden](http://127.0.0.1:8200/login) og vælg **Start demo som indkøber**. De 5–8 minutter er med tid til at forklare, hvad der sker ved hvert trin. **Giv videre til …** logger dig ud og åbner loginsiden med næste rolle valgt. Lokalt er ét klik nok til at logge ind. På den fælles installation skal hver medarbejder bruge sin egen kode.
 
-Vælg **Start demo** på dit overblik, eller gå direkte til [Rolledemo](http://127.0.0.1:8200/Demo). Hver rolle har to trin og en side, der viser resultatet. Åbn **Hvad kan jeg fortælle undervejs?** for at få en kort forklaring til fremlæggelsen.
+| Rolle | Tid | Det gør du i øvelsen |
+| --- | --- | --- |
+| Indkøber | 1–2 min. | Sammenlign november og december. Vi forventer at sælge 240 kasser fiskefilet og har 40 på lager. Bestil de 200, vi mangler. |
+| Varemodtager | 1 min. | Tjek følgesedlen mod indkøb `I40002`. Modtag 200 kasser med mærket `FISK-02`. |
+| Lageransvarlig | 1 min. | Partiet er godkendt. Flyt `P50002` til `Køl A3` og vælg **Klar til salg**. |
+| Salg | 1–2 min. | De 240 ledige kasser er 200 fra `FISK-02` og 40 fra `FISK-01`. Reservér 120 til Havnekøkkenet og udlevér dem fra `FISK-02`. Der er 80 tilbage i partiet og 120 i alt. |
+| Økonomi | 1–2 min. | Tjek ordre `O58330` og indbetalingen på 30.000 kr. Markér betaling `B60002` som betalt. |
 
-| Rolle | Det kan du vise |
-| --- | --- |
-| Indkøber | Sammenlign november og december. Forklar, hvorfor vi køber 20 kasser, når vi forventer at sælge 24 og har 4 på lager. |
-| Varemodtager | Sammenlign følgesedlen med indkøbet. Registrér de 20 kasser med mærket `FISK-02`. |
-| Lageransvarlig | Find partiet, flyt det til `Køl A3` og vælg **Klar til salg**. |
-| Salg | Reservér 6 kasser fiskefilet til Havnekøkkenet. Udlevér fra `FISK-02`, så der er 18 tilbage på lageret. |
-| Økonomi | Følg ordren til betalingen og afstem de 1.500 kr. med indbetalingen. |
+Vil du kun øve din del? Log ind under **Fælles lager**, og vælg **Prøv min rolle** på overblikket. Øvelsen genskaber de foregående trin og ændrer aldrig det fælles lager.
 
-På egen computer kan du fortsætte direkte som næste rolle. På den fælles installation kræver rolleskift login. Du kan starte hvor som helst, fordi øvelsen genskaber de tidligere trin for dig. **Prøv rollen igen** gentager din del. **Afslut demo** fører tilbage til det almindelige overblik, hvor handlinger gemmes på det fælles lager.
+[Se designet fra login til betaling](http://127.0.0.1:8200/design) uden login. Du kan også vælge `GET /design` i [Swagger](http://127.0.0.1:8200/docs) og angive `side` fra 1 til 6. Siderne er offentlige og viser faste skærmbilleder med prøvedata, som gruppen kan opdatere.
 
-## Hvad skal vi købe inden december?
+<details>
+<summary>Sådan opdaterer vi designgennemgangen</summary>
+
+Ret forklaringerne i [design_text.html](app/templates/design_text.html). Hvis skærmene har ændret sig, kan [design.mjs](ops/design.mjs) tage nye billeder af øvelsen på computer og mobil. Brug Chrome, Node.js og den lokale app med hurtiglogin på port 8200. Kør fra projektmappen.
+
+```sh
+./ops/start.sh
+mappe=$(mktemp -d)
+npm install --prefix "$mappe" --ignore-scripts playwright-core@1.66.0
+cp ops/design.mjs "$mappe/"
+node "$mappe/design.mjs"
+./ops/start.sh
+```
+
+Gennemse [alle seks sider](http://127.0.0.1:8200/design) og medtag billederne i `app/static/design/` i samme PR. Siden er offentlig. Brug kun øvelsens opdigtede handel. På Azure ligger gennemgangen på samme adresse som appen med `/design` til sidst.
+
+</details>
+
+## Hvad skal vi købe til det fælles lager?
+
+Herfra gælder eksemplerne det almindelige overblik, hvor alle fem roller deler de gemte handler. Et nyt lager starter med **4 kasser fiskefilet**. I øvelsen starter vi med 40.
 
 Vælg **Indkøber** og skift mellem **november** og **december** i søjlediagrammet. I alle ti år med opdigtede salgstal stiger salget af svinekam og stegeflæsk op til jul. Assistenten lærer det mønster af salgstallene og giver et skøn for hver måned i 2026.
 
-| Vare | Forventet salg i november | Forventet salg i december | Købsforslag til december på en frisk demo |
+| Vare | Forventet salg i november | Forventet salg i december | Købsforslag til december |
 | --- | ---: | ---: | ---: |
 | Svinekam | 44 | 80 | 80 |
 | Stegeflæsk | 33 | 59 | 59 |
 | Fiskefilet | 22 | 24 | 20 |
 | Grønne ærter | 9 | 10 | 0 |
 
-Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 under **Hvordan er forslaget beregnet?** Vælg frit mellem månederne inden bestilling. De bruger samme lager. Et tryk på **Bestil** opretter en indkøbsordre i demoen. Ingen besked går til en virkelig leverandør.
+Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 under **Hvordan er forslaget beregnet?** Alle måneder bruger samme lager. **Bestil** gemmer en indkøbsordre på det fælles lager. Ingen besked går til en virkelig leverandør.
 
 ## Gennemfør en handel på det fælles lager
 
-På en frisk demo er 4 kasser fiskefilet tilbage. Følg numrene på dine egne kort, når du gør følgende.
+Log ind på [MB FOOD](http://127.0.0.1:8200) og følg numrene på dine egne kort. De fem koder står ved `MBFOOD_PASSWORD_…` i installationens private indstillingsfil.
 
 | Log ind som | Det gør du | Det kan den næste se |
 | --- | --- | --- |
@@ -51,7 +71,7 @@ På en frisk demo er 4 kasser fiskefilet tilbage. Følg numrene på dine egne ko
 | Salg · `salg` | Åbn kunden K28475, sælg 6 kasser fiskefilet og udlevér dem fra `FISK-02` på den nye salgsordre. | Den nye O-ordre er udleveret. Der er 14 kasser tilbage i partiet og 18 kasser fiskefilet på hele lageret. Ordren har et link til betalingen. |
 | Økonomi · `oekonomi` | Find samme O-nummer, åbn betalingen og markér den som betalt, når pengene er modtaget. | Betalingen på 1.500 kr. kan genfindes fra både kundeprofilen og ordren. |
 
-Hvis 18 af de 20 kasser kommer i dag, har vi 22 på lager og 2 på vej. Tilsammen dækker de de forventede 24. Efter en genstart fortsætter demoen med de gemte handler. [Sådan virker prognosen](ARCHITECTURE.md#hvordan-ved-vi-hvad-vi-skal-købe)
+Hvis 18 af de 20 kasser kommer i dag, har vi 22 på lager og 2 på vej. Tilsammen dækker de de forventede 24. Handlerne gemmes også efter en genstart. [Sådan virker prognosen](ARCHITECTURE.md#hvordan-ved-vi-hvad-vi-skal-købe)
 
 ## Giv en besked videre
 
