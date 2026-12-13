@@ -17,6 +17,38 @@
   <input type="hidden" name="request_id" value="{{ uuid4() }}">
 {%- endmacro %}
 
+{% macro date_dk(value) -%}
+  {{ (value|string).split('-')|reverse|join('.') if value else 'Mangler dato' }}
+{%- endmacro %}
+
+{% macro schedule(plan) -%}
+  <dl class="shipment-dates">
+    <div><dt>Bestil senest</dt><dd>{{ date_dk(plan.order_by) }}</dd></div>
+    <div><dt>Levering efter {{ plan.lead_days }} {{ 'dag' if plan.lead_days == 1 else 'dage' }}</dt><dd>{{ date_dk(plan.delivery_date) }}</dd></div>
+    <div><dt>Forventet udsolgt efter {{ plan.sale_days }} {{ 'dag' if plan.sale_days == 1 else 'dage' }}</dt><dd>{{ date_dk(plan.sale_date) }}</dd></div>
+    <div><dt>Holdbar til · {{ plan.storage }}</dt><dd>{{ date_dk(plan.expires_on) }}</dd></div>
+  </dl>
+  {% if plan.ahead %}<small>{{ plan.ahead }} kasser skal sælges før det nye parti.</small>{% endif %}
+{%- endmacro %}
+
+{% macro storage_info(item) -%}
+  {% if item.kind == 'indkoeb' %}
+    {% if item.sale_date %}<div><dt>Forventet udsolgt</dt><dd>{{ date_dk(item.sale_date) }}</dd></div>{% endif %}
+    {% if item.expires_on %}<div><dt>Lovet holdbarhed til</dt><dd>{{ date_dk(item.expires_on) }}</dd></div>{% endif %}
+  {% elif item.kind == 'parti' %}
+    <div><dt>Udløbsdato på varen</dt><dd>{{ date_dk(item.expires_on) }}</dd></div>
+  {% endif %}
+  {% if item.storage %}<div><dt>Opbevaring</dt><dd>{{ item.storage }}</dd></div>{% endif %}
+{%- endmacro %}
+
+{% macro status_tag(item) -%}
+  {% if item.kind == 'parti' and (item.expired or not item.expires_on) %}
+    <span class="tag caution">{{ 'Udløbet' if item.expired else 'Mangler dato' }}</span>
+  {% else %}
+    <span class="tag">{{ item.status }}</span>
+  {% endif %}
+{%- endmacro %}
+
 {% macro rows(items) -%}
   {% if items %}
     <div class="table-wrap">
@@ -33,8 +65,16 @@
           {% for i in items %}
             <tr>
               <td><a class="record" href="{{ i.path }}">{{ icon(kinds[i.kind][2]) }}{{ i.id }}</a></td>
-              <td>{{ i.title }}</td>
-              <td><span class="tag">{{ i.status }}</span></td>
+              <td>
+                {{ i.title }}
+                {% if i.kind == 'parti' %}
+                  <small class="lot-info">{{ i.location }}{% if i.expires_on %} · Udløb {{ date_dk(i.expires_on) }}{% endif %}</small>
+                {% endif %}
+              </td>
+              <td>
+                {{ status_tag(i) }}
+                {% if i.kind == 'parti' and i.fefo_first %}<small class="lot-info">Udlevér først</small>{% endif %}
+              </td>
               <td>
                 <a class="arrow" href="{{ i.path }}" aria-label="Åbn {{ i.id }}">{{ icon('arrow') }}</a>
               </td>

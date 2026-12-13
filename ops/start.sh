@@ -12,7 +12,7 @@ if [ ! -f "$settings" ]; then
     for name in POSTGRES_PASSWORD MBFOOD_DB_OWNER_PASSWORD MBFOOD_TEST_PASSWORD \
         MBFOOD_SESSION_KEY MBFOOD_PASSWORD_INDKOEB MBFOOD_PASSWORD_MODTAGELSE \
         MBFOOD_PASSWORD_LAGER MBFOOD_PASSWORD_SALG MBFOOD_PASSWORD_OEKONOMI \
-        MBFOOD_METRICS_TOKEN MBFOOD_GRAFANA_PASSWORD; do
+        MBFOOD_METRICS_TOKEN MBFOOD_GRAFANA_PASSWORD MBFOOD_BI_DB_PASSWORD MBFOOD_BI_PASSWORD; do
         printf '%s=%s\n' "$name" "$(openssl rand -hex 32)" >> "$draft"
     done
     printf 'MBFOOD_LOCAL_DEMO=1\n' >> "$draft"
@@ -21,6 +21,12 @@ if [ ! -f "$settings" ]; then
     trap - EXIT
 fi
 chmod 600 "$settings"
+# En eksisterende installation beholder sine koder og sit lager.
+for key in MBFOOD_BI_DB_PASSWORD MBFOOD_BI_PASSWORD; do
+    if ! grep -q "^${key}=" "$settings"; then
+        printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >> "$settings"
+    fi
+done
 mkdir -p .platform-secrets
 chmod 700 .platform-secrets
 token=${MBFOOD_METRICS_TOKEN:-$(sed -n 's/^MBFOOD_METRICS_TOKEN=//p' "$settings")}
@@ -50,8 +56,11 @@ compose() {
 compose up -d --wait db
 compose exec -T db psql -X -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood < "$project_dir/ops/database/demo.sql"
 compose up -d --build --wait web prometheus grafana
+python3 "$project_dir/ops/monitoring/indkoeb.py" "$project_dir/$settings"
 printf 'Åbn lagerplatformen på http://%s og Swagger på http://%s/docs\n' "$(compose port web 8000)" "$(compose port web 8000)"
 grafana_address=$(compose port grafana 3000)
 printf 'Lager og handel: http://%s/d/mbfood-lager/lager-og-handel\n' "$grafana_address"
 printf 'Platformens drift: http://%s/d/mbfood-drift/platformens-drift\n' "$grafana_address"
+printf 'Indkøb til december: http://%s/d/bi-december (indkoeb med MBFOOD_BI_PASSWORD fra .env.platform)\n' "$grafana_address"
+printf 'Åbn testindbakken til driftsalarmer på http://%s\n' "$(compose port mailpit 8025)"
 printf 'Log ind i Grafana som admin med koden ved MBFOOD_GRAFANA_PASSWORD i .env.platform.\n'

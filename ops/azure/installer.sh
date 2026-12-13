@@ -28,12 +28,47 @@ case "${1:-}" in
         remote 'bash -s -- azure' < ops/database/backup.sh
         exit
         ;;
+    hent-backup)
+        exec ./ops/database/backup.sh hent
+        ;;
+    indkoeb)
+        # Kun ved opgradering. Tilføj to koder. Eksisterende koder må aldrig overskrives.
+        umask 077
+        for file in app database; do test -s "$secrets/$file.env"; done
+        if ! grep -q '^MBFOOD_BI_DB_PASSWORD=' "$secrets/database.env"; then
+            printf 'MBFOOD_BI_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> "$secrets/database.env"
+        fi
+        if ! grep -q '^MBFOOD_BI_DB_PASSWORD=' "$secrets/app.env"; then
+            grep '^MBFOOD_BI_DB_PASSWORD=' "$secrets/database.env" >> "$secrets/app.env"
+        fi
+        if ! grep -q '^MBFOOD_BI_PASSWORD=' "$secrets/app.env"; then
+            printf 'MBFOOD_BI_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> "$secrets/app.env"
+        fi
+        db_key=$(grep -E '^MBFOOD_BI_DB_PASSWORD=[0-9a-f]{64}$' "$secrets/database.env")
+        [[ $db_key == "$(grep '^MBFOOD_BI_DB_PASSWORD=' "$secrets/app.env")" ]] || exit 1
+        for file in app database; do
+            if [[ $file == database ]]; then host=mbfood-db; fi
+            grep -E '^MBFOOD_BI_(DB_)?PASSWORD=[0-9a-f]{64}$' "$secrets/$file.env" | remote '
+                set -eu
+                cd mbfood-platform/private
+                test -s settings.env
+                while IFS= read -r line; do
+                    if old=$(grep "^${line%%=*}=" settings.env); then
+                        [ "$old" = "$line" ] || { echo "BI-koderne er forskellige. Tjek dem privat." >&2; exit 1; }
+                    else
+                        printf "%s\n" "$line" >> settings.env
+                    fi
+                done'
+        done
+        echo "Koderne til Indkøb er klar. Installér den valgte databaseversion før appen."
+        exit
+        ;;
     database)
         host=mbfood-db
         revision=$(git rev-parse --verify --end-of-options "${2:-HEAD}^{commit}")
         files=(compose.db.yaml ops/database ops/azure/compose.private-db.yaml)
         ;;
-    *) echo "Vælg app, rollback, tjek, backup eller database." >&2; exit 2 ;;
+    *) echo "Vælg app, rollback, tjek, hent-backup, backup, indkoeb eller database." >&2; exit 2 ;;
 esac
 
 # Hver maskine beholder sine egne koder. Kun første installation kræver en lokal adgangsfil.

@@ -18,7 +18,7 @@
       "id": 5,
       "type": "stat",
       "title": "Kan lagerplatformen svare?",
-      "description": "Prometheus henter tal fra appen og databasen hvert 10. sekund. Hvis mindst to målinger er mislykkedes og ingen er lykkedes de sidste 30 sekunder, skal I tjekke driften.",
+      "description": "Prometheus tjekker hvert 10. sekund. Efter 30 sekunder uden svar skal I tjekke driften. Hvis problemet varer et minut, sender Grafana en mail til testindbakken. Der kommer en ny, når målingerne er tilbage.",
       "datasource": {
         "type": "prometheus",
         "uid": "mbfood-prom"

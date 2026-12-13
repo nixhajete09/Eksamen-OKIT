@@ -2,9 +2,11 @@
 
 MB FOOD køber fiskefilet hos Nordhavn Fisk og sælger kasserne videre til Havnekøkkenet. I lagerplatformen kan fem medarbejdere følge samme vare. Et indkøb får et nummer, hver modtagelse bliver et lagerparti, og en udlevering knytter partiet til kundens ordre. Betalingen kan åbnes direkte fra ordren.
 
+**Skal I vise løsningen på Azure?** [Start, vis de fem roller og sluk igen](ops/azure/demo.md). Her finder I også beskeder til jeres AI.
+
 ## Åbn platformen lokalt
 
-Du skal bruge Docker med Compose og OpenSSL. Åbn projektmappen og kør:
+Du skal bruge Docker med Compose, Python 3 og OpenSSL. Åbn projektmappen og kør:
 
 ```sh
 ./ops/start.sh
@@ -16,10 +18,10 @@ Du skal bruge Docker med Compose og OpenSSL. Åbn projektmappen og kør:
 
 | Rolle | Tid | Det gør du i øvelsen |
 | --- | --- | --- |
-| Indkøber | 1–2 min. | Sammenlign november og december. Vi forventer at sælge 240 kasser fiskefilet og har 40 på lager. Bestil de 200, vi mangler. |
-| Varemodtager | 1 min. | Tjek følgesedlen mod indkøb `I40002`. Modtag 200 kasser med mærket `FISK-02`. |
-| Lageransvarlig | 1 min. | Partiet er godkendt. Flyt `P50002` til `Køl A3` og vælg **Klar til salg**. |
-| Salg | 1–2 min. | De 240 ledige kasser er 200 fra `FISK-02` og 40 fra `FISK-01`. Reservér 120 til Havnekøkkenet og udlevér dem fra `FISK-02`. Der er 80 tilbage i partiet og 120 i alt. |
+| Indkøber | 1–2 min. | Sammenlign november og december. Vi forventer at sælge 240 kasser fiskefilet og har 40 på lager. De 200 nye kasser forventes solgt senest 26. december og kan holde til 31. december. Godkend købet. |
+| Varemodtager | 1 min. | Tjek følgesedlen mod indkøb `I40002`. Læs mærket `FISK-02`, tæl 200 kasser og skriv udløbsdatoen **31.12.2026**. |
+| Lageransvarlig | 1 min. | Tjek dato og krav om køl. Flyt `P50002` til `Køl A3` og vælg **Klar til salg**. |
+| Salg | 1–2 min. | Reservér 120 kasser til Havnekøkkenet. Appen vælger `FISK-02`, fordi det udløber før `FISK-01`. Der er 80 tilbage i partiet og 120 i alt. |
 | Økonomi | 1–2 min. | Tjek ordre `O58330` og indbetalingen på 30.000 kr. Markér betaling `B60002` som betalt. |
 
 Vil du kun øve din del? Log ind under **Fælles lager**, og vælg **Prøv min rolle** på overblikket. Øvelsen genskaber de foregående trin og ændrer aldrig det fælles lager.
@@ -59,17 +61,31 @@ Vælg **Indkøber** og skift mellem **november** og **december** i søjlediagram
 
 Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 under **Hvordan er forslaget beregnet?** Alle måneder bruger samme lager. **Bestil** gemmer en indkøbsordre på det fælles lager. Ingen besked går til en virkelig leverandør.
 
+## Hvad bestiller vi først?
+
+1. Åbn [Indkøb til december i Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue. Log ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i den lokale `.env.platform`.
+2. På et nyt fælleslager viser Grafana **159 kasser**. Fiskefilet står først, fordi den har den tidligste bestillingsfrist. Ved samme frist kommer varen med længst leveringstid først.
+3. Åbn [indkøberens decemberplan i MB FOOD](http://127.0.0.1:8200/?maaned=12). Vælg **Se datoer** ved fiskefilet og bestil 20 kasser. Efter højst én opdatering i Grafana (15 sekunder) er der **139 kasser** tilbage at bestille. Nu står svinekam først.
+
+Søjlerne sammenligner salget i december 2025 med prognosen for 2026. Nederst kan du se, om varen kan holde, til den sidste kasse er solgt. Grafana viser den senest beregnede plan. Den guidede øvelse med 200 kasser bruger egne data og ændrer aldrig tallene her.
+
 ## Gennemfør en handel på det fælles lager
 
 Log ind på [MB FOOD](http://127.0.0.1:8200) og følg numrene på dine egne kort. De fem koder står ved `MBFOOD_PASSWORD_…` i installationens private indstillingsfil.
 
 | Log ind som | Det gør du | Det kan den næste se |
 | --- | --- | --- |
-| Indkøber · `indkoeb` | Vælg december. Find Fiskefilet hos Nordhavn Fisk og vælg **Bestil 20 kasser**. | En indkøbsordre med I-nummer. Bestillingen giver først lagerbeholdning, når kasserne bliver modtaget. |
-| Varemodtager · `modtagelse` | Åbn indkøbsordren, skriv partimærket `FISK-02` og modtag alle 20 kasser. | Et nyt P-nummer med 20 kasser. Der er nu 24 kasser fiskefilet på lageret, når de 4 fra før tælles med. |
+| Indkøber · `indkoeb` | Vælg december og **Bestil 20 kasser** fiskefilet. Spring dette trin over, hvis du allerede har bestilt dem ovenfor. | En indkøbsordre med I-nummer. Bestillingen giver først lagerbeholdning, når kasserne bliver modtaget. |
+| Varemodtager · `modtagelse` | Åbn indkøbsordren, skriv `FISK-02` og modtag 20 kasser. I denne prøve bruger du datoen under **Lovet holdbarhed til** som dato på varen. | Et nyt P-nummer med 20 kasser. Der er nu 24 kasser fiskefilet på lageret, når de 4 fra før tælles med. |
 | Lageransvarlig · `lager` | Åbn det nye parti, angiv `Køl A3` og vælg **Klar til salg**. | De 20 kasser kan nu sælges. Rollen kan ændre partiets lagerplads og status. |
 | Salg · `salg` | Åbn kunden K28475, sælg 6 kasser fiskefilet og udlevér dem fra `FISK-02` på den nye salgsordre. | Den nye O-ordre er udleveret. Der er 14 kasser tilbage i partiet og 18 kasser fiskefilet på hele lageret. Ordren har et link til betalingen. |
 | Økonomi · `oekonomi` | Find samme O-nummer, åbn betalingen og markér den som betalt, når pengene er modtaget. | Betalingen på 1.500 kr. kan genfindes fra både kundeprofilen og ordren. |
+
+Efter udleveringen er der 18 kasser fiskefilet tilbage. For at dække det forventede nye salg på 24 foreslår assistenten nu 6 kasser. Grafana viser **145 kasser** at bestille i alt.
+
+**Prøv også at lave en fejl.** Brug en dato før det forventede salg, eller forsøg at lægge fiskefileten på `Frost B2`. Begge dele bliver afvist. Salg får automatisk det godkendte parti med den tidligste gyldige udløbsdato. Hvis partiet ikke rækker, viser ordren det næste parti efter deludleveringen.
+
+**Har I allerede data fra en tidligere version?** Lageransvarlig skal åbne partier med **Mangler dato**, aflæse mærkningen og registrere udløbsdatoen én gang. De kasser tæller først med som salgsklare, når dato og opbevaring er i orden. Tallene i eksemplet gælder et nyt lager.
 
 Hvis 18 af de 20 kasser kommer i dag, har vi 22 på lager og 2 på vej. Tilsammen dækker de de forventede 24. Handlerne gemmes også efter en genstart. [Sådan virker prognosen](ARCHITECTURE.md#hvordan-ved-vi-hvad-vi-skal-købe)
 
@@ -100,15 +116,15 @@ Du møder samme adgangskontrol ved direkte links, søgning og handlinger. V stå
 
 1. **Kode.** Ruff finder fx stavefejl i variabelnavne. Bandit leder efter sikkerhedsproblemer i Python-koden. Et fund stopper prøven, når Bandit vurderer både alvoren og sikkerheden i vurderingen som mindst middel. Så sparer vi tiden til at starte Docker.
 2. **Pakker.** GitHub starter appen i Docker. pip-audit tjekker de installerede Python-pakker for kendte sårbarheder, også de pakker, som andre pakker har hentet.
-3. **En handel.** GitHub afprøver de fem roller og deres adgang. Prøven følger fiskefileten frem til betalingen og tjekker, at Grafana viser den rigtige lagerbeholdning.
-4. **Adgang og sikkerhedskopi.** GitHub tjekker, at Salg kan åbne kunden, mens Lager bliver afvist. Så gendannes en kopi af handlen i en tom testdatabase, og alle ni tabeller sammenlignes.
+3. **En handel.** GitHub afprøver de fem roller og deres adgang. Prøven læser Grafana før og efter et køb, tjekker holdbarhed og lagerplads og følger de først udløbende kasser frem til betaling.
+4. **Adgang og sikkerhedskopi.** GitHub tjekker, at Salg kan åbne kunden, mens Lager bliver afvist. Så gendannes en kopi af handlen i en tom testdatabase, og GitHub sammenligner de ni tabeller samt indkøbsudtrækket og dets læseadgang.
 
 Er prøven rød, så åbn det første røde trin under **Actions**. Ret fejlen og send ændringen igen. Ved push til `main` eller et versionsmærke som `v1.0` kører [udgivelsen](.github/workflows/udgiv-platformen.yml) den samme prøve én gang, før den gemmer Docker-imaget.
 
 ## Swagger, Grafana og Docker
 
 - [Swagger](http://127.0.0.1:8200/docs) viser appens indgange til andre programmer. Under **Authorize** bruger du fx salgskontoen til `GET /api/kort/K28475`. Skrivehandlinger bruger et unikt `request_id`. Genbrug det, hvis det samme forsøg skal gentages.
-- Grafana har to oversigter. **Lager og handel** viser kasser, åbne køb, åbne salg og ubetalte ordrer. **Platformens drift** viser om appen svarer, og om der har været serverfejl. Begge kræver login med `admin` og koden ved `MBFOOD_GRAFANA_PASSWORD` i `.env.platform`. [Lager og handel](http://127.0.0.1:3200/d/mbfood-lager/lager-og-handel) · [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift)
+- I Grafana kan `indkoeb` læse [decemberplanen](http://127.0.0.1:3200/d/bi-december). Driftskontoen har to andre oversigter. **Lager og handel** viser kasser, åbne køb, åbne salg og ubetalte ordrer. **Platformens drift** viser om appen svarer, og om der har været serverfejl. Begge kræver login med `admin` og koden ved `MBFOOD_GRAFANA_PASSWORD` i `.env.platform`. [Lager og handel](http://127.0.0.1:3200/d/mbfood-lager/lager-og-handel) · [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift)
 - Stop den lokale installation med `docker compose --env-file .env.platform stop`. Data ligger i Docker.
 - Kør prøverne efter opsætning med `docker compose --env-file .env.platform run --build --rm tests`. Prøverne bruger deres egen database.
 
@@ -132,11 +148,31 @@ docker compose --env-file .env.platform logs --since 30m web | grep 'fejl=D97A1F
 
 Loggen viser tidspunkt, hvilken slags side der fejlede, status og fejltype. Ved `503` med `OperationalError` tjekker vi databaseforbindelsen. API’et giver også fejlnummeret i `error_id`. Hvis selve appen er stoppet, kan den ikke vise en fejlbesked. Se da først, hvilke tjenester der kører med `docker compose --env-file .env.platform ps`.
 
+## Hvornår sender Grafana en alarm?
+
+Åbn [testindbakken](http://127.0.0.1:8025) efter `./ops/start.sh`. Mailpit beholder beskederne lokalt. Ingen i gruppen får en rigtig mail.
+
+Prometheus henter tal fra appen hvert 10. sekund. Appen læser samtidig databasen. Hvis målingerne mangler i et minut, sender Grafana **MB FOOD mangler svar**. Når målingerne er tilbage, kommer **MB FOOD svarer igen**. Et kort udfald kan nå at farve Grafana rød uden at udløse mail.
+
+**Prøv det på din egen computer**, når ingen bruger den lokale app. Lad Grafana køre, og stop kun den lokale webapp.
+
+```sh
+docker compose --env-file .env.platform stop web
+```
+
+Vent på den første mail i testindbakken. Det tager normalt 1–2 minutter. Start appen igen, også hvis mailen udebliver.
+
+```sh
+docker compose --env-file .env.platform start web
+```
+
+Tjek den anden mail og [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift). Hvis hele appmaskinen stopper, stopper Grafana også. Den kan derfor ikke varsle om sit eget stop.
+
 ## Kan vi få en handel tilbage?
 
 Kør `./ops/database/backup.sh` på din lokale installation, når ingen registrerer nye handler. Du får en privat kopi og svar på, om lager, historik og betalinger stemmer efter gendannelse. Testdatabasen fjernes automatisk. Det fælles lager er uændret.
 
-[Sådan tager vi en kopi på Azure og passer på adgangskoderne](ops/azure/README.md#tag-en-sikkerhedskopi)
+**Fra Azure til din computer** kan du køre `./ops/azure/installer.sh hent-backup`, mens begge maskiner allerede er i gang. Kommandoen prøver kopien i en separat lokal database og gemmer den, når alle ni tabeller stemmer. [Det skal være klar på forhånd](ops/azure/README.md#tag-en-sikkerhedskopi).
 
 ## Hvordan får vi den nye version ud til MB FOOD?
 

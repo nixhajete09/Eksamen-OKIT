@@ -12,14 +12,14 @@
   <p>Assistenten forventer et salg på 240 kasser fiskefilet i december. Der er 40 ledige på lager og ingen på vej.</p>
   <h3>Først et forslag</h3>
   <p>Indkøberen kan sammenligne månederne. Den markerede række viser, at vi forventer at sælge 20 flere kasser fiskefilet i december end i november.</p>
-  <h3>Så en beslutning</h3>
-  <p>Vi viser regnestykket 240 − 40 = 200 før bestillingen. Prognosen bygger på ti års simuleret salg. Indkøberen godkender købet.</p>
+  <h3>Rækker holdbarheden?</h3>
+  <p>Under regnestykket 240 − 40 = 200 kan indkøberen tjekke datoerne. Vi forventer at sælge den sidste kasse den 26. december. Partiet holder til den 31. december.</p>
   <p class="look">Vælg »Resultat«. Vi har bestilt 200 kasser, men de tæller først med på lageret, når de er modtaget.</p>
 {% elif slide == 'modtagelse' %}
   <h2>Er det den rigtige levering?</h2>
   <p>Varemodtageren sammenligner ordren med følgesedlen fra Nordhavn Fisk og tæller kasserne ved rampen.</p>
-  <h3>To oplysninger er nok</h3>
-  <p>Medarbejderen registrerer mærket FISK-02 og det modtagne antal. Systemet giver partiet nummer P50002.</p>
+  <h3>Datoen kommer fra varen</h3>
+  <p>Medarbejderen registrerer mærket FISK-02, antallet og udløbsdatoen. Datofeltet står tomt fra start, så man tjekker kassen, selv om leverandøren har lovet en dato.</p>
   <h3>Fra skærm til rampe</h3>
   <p>På computeren står ordre og følgeseddel ved siden af hinanden. På mobilen står de under hinanden, så der er plads til at læse tallene.</p>
   <p class="look">Den blå lastbil markerer rolleskiftet. Varen og mærket står stadig over opgaven.</p>
@@ -27,7 +27,7 @@
   <h2>Hvor står FISK-02?</h2>
   <p>De 200 nye kasser står ved varemodtagelsen. Lageransvarlig flytter dem til Køl A3 og vælger »Klar til salg«.</p>
   <h3>Plads og status</h3>
-  <p>Placeringen fortæller, hvor kasserne står. Status fortæller, om de må sælges. Flytningen ændrer ikke antallet.</p>
+  <p>Partikortet viser datoen og kravet om køl. Det hjælper medarbejderen med at finde en egnet plads. Status fortæller, om kasserne må sælges.</p>
   <h3>En synlig afslutning</h3>
   <p>Reolen og den gyldne farve følger lagerrollen. Efter registreringen viser siden, at Salg kan tage over.</p>
   <p class="look">Vælg »Resultat«. Samme partimærke følger kasserne fra rampen til kølerummet.</p>
@@ -36,8 +36,8 @@
   <p>Havnekøkkenet vil købe 120 kasser. Kundekortet viser, hvor de 240 ledige kasser kommer fra. Der er 200 i FISK-02 og 40 i FISK-01.</p>
   <h3>Reservér først</h3>
   <p>På ordre O58330 reserverer Salg 120 kasser. Alle 240 står endnu på lageret, men kun 120 er ledige til andre kunder.</p>
-  <h3>Udlevér bagefter</h3>
-  <p>Ved udlevering vælger Salg det konkrete parti. Der er 80 kasser tilbage i FISK-02 og 40 fra den tidligere levering.</p>
+  <h3>Hvorfor FISK-02 først?</h3>
+  <p>Systemet vælger det parti, der udløber først (FEFO). Salg ser begge datoer og kan se, hvorfor FISK-02 skal ud først, selv om det kom sidst.</p>
   <p class="look">Den lilla vogn viser rollen. De to handlinger gør forskellen på reservation og udlevering synlig.</p>
 {% else %}
   <h2>Stemmer beløbet?</h2>

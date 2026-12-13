@@ -18,6 +18,10 @@ Codex ændrede [udgivelsen](https://github.com/nixhajete09/Eksamen-OKIT/issues/4
 
 Codex ændrede [Grafana og appens fejlbeskeder](https://github.com/nixhajete09/Eksamen-OKIT/issues/50) og tilføjede to prøver. I en separat lokal kopi stoppede Codex databasen efter handlen. Grafana viste **Intet svar** og **Ingen data**. Salg fik et fejlnummer, der kunne findes i loggen uden kundenummer eller søgetekst. Efter genstart var alle 30 kasser der stadig, betalingen var registreret, og Lager blev fortsat afvist på kundekortet.
 
+## Alarm ved mistet kontakt
+
+Codex satte [alarmen i Grafana](../../ops/monitoring/provisioning/alerting/drift.yml) op til [opgave #60](https://github.com/nixhajete09/Eksamen-OKIT/issues/60). Et kort stop af webappen gav ingen mail. Da testdatabasen blev stoppet, kom der én alarm og efter genstart én raskmelding i den lokale testindbakke. Alle 31 tests bestod, og alle ni tabeller stemte efter gendannelse. Muligheder for separat backup blev undersøgt uden at oprette Azure-ressourcer.
+
 ## Historik og noter
 
 Codex tilføjede [historik på seks slags kort](https://github.com/nixhajete09/Eksamen-OKIT/issues/35) samt prøver i Docker og GitHub Actions. I en særskilt browserprøve modtog varemodtagelsen 18 af 20 kasser og skrev, at de sidste to kom næste dag. Indkøberen kunne læse noten og se, at der stadig manglede to kasser. Økonomi blev afvist på samme link.
@@ -38,6 +42,10 @@ Codex tilføjede [tre kontroller i GitHub Actions](https://github.com/nixhajete0
 
 Codex tilføjede [en gendannelsesprøve og et adgangstjek](https://github.com/nixhajete09/Eksamen-OKIT/issues/52). I en separat testdatabase stemte alle ni tabeller med originalen, både lokalt med 30 kasser og på Azure med 16. Salg kunne se kunden, og Lager blev afvist. En lokal prøve med hurtiglogin slået til stoppede som forventet. Azure beholdt sin appversion.
 
+## En kopi uden for Azure
+
+Codex tilføjede [én kommando til at hente og afprøve en kopi](https://github.com/nixhajete09/Eksamen-OKIT/issues/62). I prøven fra Azure stemte alle ni tabeller efter lokal gendannelse. Begge maskiner blev deallokeret igen. Lokalt blev en afbrudt overførsel, en ødelagt fil og ændrede kontroltal afvist. GitHub prøver også en afbrydelse med lokale prøvedata.
+
 ## Fem roller i én handel
 
 Codex byggede [den guidede demo og designgennemgangen](https://github.com/nixhajete09/Eksamen-OKIT/issues/54). Alle fem roller blev prøvet i Chrome både med hurtiglogin og med hver sin adgangskode. En afskåret rolle på login og afbrudte overgange blev rettet og prøvet igen. De 29 lokale Docker-prøver bestod. Swagger åbnede den offentlige gennemgang med 24 billeder fra øvelsen. Tiden på 5–8 minutter er et oplæg til fremlæggelsen, som gruppen kan prøve af. Første GitHub-prøve stoppede ved en lang importlinje. Ruff delte linjen op, og både Ruff og Bandit godkendte rettelsen lokalt.
@@ -45,3 +53,13 @@ Codex byggede [den guidede demo og designgennemgangen](https://github.com/nixhaj
 Efter gruppens gennemgang genskabte Codex de tomme rolleikoner i Brave med gamle filer. Ikonerne følger nu med selve siden. Når et stilark eller billede ændrer sig, får det en ny adresse. Rollefarverne er dæmpet, og alle 24 billeder i designgennemgangen er opdateret. Hele demoen blev prøvet i Brave, og alle 30 lokale Docker-prøver bestod.
 
 Efter demoprøven i Brave gjorde Codex det tydeligere, hvorfor indkøberen bestiller 200 kasser, og hvorfor Salg har 240 til rådighed. Ved en fejl kan medarbejderen rette et felt uden at skrive resten igen. Alle 31 Docker-prøver bestod. Codex gennemførte handlen i Brave ved fem skærmstørrelser og kontrollerede, at hele knappen var synlig på en projektor ved 1280 × 720. Billederne blev opdateret med prøvedata. En tidsprøve med syntetisk tale erstatter ikke gruppens brugertest i #32.
+
+## Vis demoen på Azure
+
+Codex skrev [gruppens guide](../../ops/azure/demo.md) til [opgave #58](https://github.com/nixhajete09/Eksamen-OKIT/issues/58). Knapper og tal blev tjekket mod appen. Alle 31 lokale prøver bestod. En forespørgsel i Azure viste begge maskiner som `VM deallocated`. Guiden blev lavet uden at starte dem.
+
+## Følg indkøb og holdbarhed
+
+I [opgave #64](https://github.com/nixhajete09/Eksamen-OKIT/issues/64) koblede Codex Grafana til fælleslagerets decemberplan og tilføjede datoer fra indkøb til udlevering. Salgsdatoen er et skøn ud fra prognosen og jævnt salg. Leverandørens vilkår er opdigtede. Salg skal tage det salgsklare parti, der udløber først.
+
+Codex prøvede de fem roller i Brave og opdaterede billederne i designgennemgangen. Alle 41 lokale Docker-prøver bestod. Med indkøberens læseadgang viste Grafana 159 kasser før købet, 139 efter bestilling og 145 efter salget. Den automatiske prøve afviste også en udløbet levering, forkert opbevaring og forkert rækkefølge ved udlevering. Den lokale gendannelse omfattede indkøbstallene og læseadgangen.

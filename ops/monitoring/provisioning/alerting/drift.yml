@@ -1,0 +1,54 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: MB FOOD drift
+    receivers:
+      - uid: mbfood-mail
+        type: email
+        disableResolveMessage: false
+        settings:
+          addresses: $MBFOOD_ALERT_EMAIL
+          subject: '{{ if eq .Status "firing" }}MB FOOD mangler svar{{ else }}MB FOOD svarer igen{{ end }}'
+          message: >-
+            {{ if eq .Status "firing" }}Grafana har manglet kontakt i et minut.
+            Åbn Platformens drift og tjek appen, databasen og Prometheus.
+            {{ else }}Målingerne er tilbage. Tjek historikken, før du gentager en bestilling.{{ end }}
+
+groups:
+  - orgId: 1
+    name: Kontakt til lageret
+    folder: MB FOOD
+    interval: 10s
+    rules:
+      - uid: mbfood-kontakt
+        title: Kontakt til lagerplatformen
+        for: 1m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          __dashboardUid__: mbfood-drift
+          __panelId__: "5"
+          summary: Tjek forbindelsen mellem Prometheus, appen og databasen.
+        condition: B
+        data:
+          # Appen læser databasen ved hver måling. Et manglende svar giver 0.
+          - refId: A
+            datasourceUid: mbfood-prom
+            relativeTimeRange: {from: 60, to: 0}
+            model:
+              refId: A
+              expr: 'min(up{job="mbfood"}) or vector(0)'
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: math
+              expression: $A < 1
+        notification_settings:
+          receiver: MB FOOD drift
+          group_wait: 5s
+          group_interval: 15s
+          repeat_interval: 4h

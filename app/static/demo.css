@@ -75,6 +75,8 @@
   .demo-context { margin: 10px 0 6px; }
   .demo-work .panel { padding-block: 14px; }
   .demo-work .facts > div { padding-block: 7px; }
+  .demo-sum { padding-block: 8px; margin-bottom: 8px; }
+  .demo-work .shipment-dates { margin-block: 6px; }
 }
 @media (max-width: 950px) {
   .demo-work { grid-template-columns: minmax(0, 1fr); gap: 12px; }

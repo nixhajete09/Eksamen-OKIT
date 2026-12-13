@@ -1,10 +1,11 @@
 # Én app, én handel og to maskiner
 
-Medarbejderne bruger samme FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gemmer handlen. Ét køb kan blive modtaget ad flere omgange. Hver modtagelse opretter et parti. Salgsordren reserverer kasser af en vare. Ved udlevering vælger salg det fysiske parti, og kasserne trækkes fra lageret. Betalingen hører til salgsordren og kan registreres efter fuld udlevering.
+Medarbejderne bruger samme FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gemmer handlen. Ét køb kan blive modtaget ad flere omgange. Hver modtagelse opretter et parti. Salgsordren reserverer kasser af en vare. Appen vælger det salgsklare parti, der udløber først. Når Salg bekræfter udleveringen, trækkes kasserne fra lageret. Betalingen hører til salgsordren og kan registreres efter fuld udlevering.
 
 ```mermaid
 flowchart LR
    F[Salgsprognose og lager] --> G[Indkøber godkender]
+   F --> D[Decemberplan i Grafana]
    G --> I
    I[Indkøbsordre] --> P[Lagerparti]
    P --> U[Udlevering]
@@ -15,7 +16,7 @@ flowchart LR
 
 ## Hvordan ved vi, hvad vi skal købe?
 
-Indkøbsassistenten er en [domæneservice i appen](app/purchasing.py). Den besvarer to spørgsmål. Hvor meget regner vi med at sælge i den valgte måned? Hvor meget mangler vi på lageret for at kunne levere det?
+Indkøbsassistenten er en [domæneservice i appen](app/purchasing.py). Den besvarer tre spørgsmål. Hvor meget regner vi med at sælge i den valgte måned? Hvor meget mangler vi på lageret for at kunne levere det? Kan varerne holde til forventet salg?
 
 **Først beregner vi salget.** [Demofilen](app/demosalg.csv) indeholder 480 simulerede månedstal for fire varer fra 2016 til 2025. De er lavet med forskellige sæsoner, årlig udvikling og tilfældige udsving. Hver vare skal have tolv tal pr. år. En manglende måned kan betyde noget andet end nul solgte kasser.
 
@@ -25,7 +26,21 @@ For hver vare bruger vi [lineær regression](https://docs.python.org/3/library/s
 
 **Hvordan klarede modellen sig?** Vi trænede på 2016–2024 og [holdt hele 2025 ude af træningen](https://otexts.com/fpp3/toolbox.html). De 48 skøn for 2025 ramte i gennemsnit 1,42 kasser ved siden af pr. vare pr. måned. Hvis vi blot gentog samme måned i 2024, var fejlen 2,67. Vi tog den absolutte forskel hver gang, så for høje og for lave skøn ikke udlignede hinanden. Til forslagene for 2026 bruger vi alle ti år.
 
-**Hvad kan vi ikke konkludere?** Resultatet siger noget om demodataene. Inden drift skal modellen afprøves på MB FOODs egne salgstal. Vi antager, at åbne indkøb kommer i tide. Når vi skifter måned, sammenligner vi forskellige behov med samme lager. Vi fremskriver hverken leverancer, tidligere måneders forbrug eller udløbsdatoer. Nye handler på det fælles lager ændrer ikke træningsfilen.
+**Hvad kan vi ikke konkludere?** Resultatet siger noget om demodataene. Inden drift skal modellen afprøves på MB FOODs egne salgstal. Vi antager, at åbne indkøb kommer i tide. Når vi skifter måned, sammenligner vi forskellige behov med samme lager. Vi beregner ingen daglige udsving, og vi fremskriver ikke forbruget mellem måneder. Leveringsdatoer følger kalenderen, mens salgsprognosen bruger det samme øveår. Nye handler på det fælles lager ændrer ikke træningsfilen.
+
+## Kan varen holde længe nok?
+
+Modellen skønner salget. Assistenten fordeler det jævnt over måneden og tæller fra leveringsdagen. I øvelsen giver 240 kasser på 31 dage knap 8 om dagen. Så tager det 26 dage at sælge 200 kasser. Levering 1. december giver forventet sidste salg 26. december. [Leverandørens opdigtede vilkår](app/levering.csv) giver udløb 31. december. Kasser med tidligere eller samme dato, som står foran i køen, tæller også med i tiden.
+
+Indkøberen kan kun bestille, når datoen rækker. Varemodtageren sammenligner med mærkningen. Ved forsinkelse flyttes kravet lige så mange dage. Lageret skal vælge en plads til køl eller frost. Systemet kontrollerer pladsens navn. Den fysiske opbevaring skal medarbejderen selv tjekke.
+
+Vi bruger **FEFO**. Blandt salgsklare partier med kasser tilbage går det med tidligst udløb først. Ved samme dato går det først registrerede parti først. Udløbsdagen tæller med i øvelsen og på fælleslageret. Udløbne partier, varer til kontrol og partier uden dato bliver på lagerkortet, men kan ikke sælges. Serveren kontrollerer dette igen ved udlevering.
+
+## Hvor får Grafana indkøbstallene fra?
+
+Appen beregner decemberplanen ved start og ved køb, modtagelse, placering, reservation og udlevering. Den gemmer [én række pr. vare](app/analytics.py) i PostgreSQL sammen med ændringen. Ved fejl rulles begge dele tilbage. Grafana læser de fire rækker hvert 15. sekund. En genindlæsning alene beregner ingen nye tal. Tidspunktet står i tabellen.
+
+Indkøberen kan kun se sin egen oversigt. En separat databasekonto kan kun læse udtrækket. Det indeholder ingen kunder, noter eller betalinger. Driftstallene kommer fortsat fra Prometheus. Der er ingen ekstra server.
 
 ## Hvem kan gøre hvad?
 
@@ -52,5 +67,7 @@ Ved første start opretter appen tabellen `mb_history` ved siden af de eksistere
 ## Hvor kører det?
 
 Lokalt starter Docker app, database, Prometheus og Grafana. På Azure kører appen og monitoreringen på gruppens app-VM. PostgreSQL kører på en særskilt VM og tilgås over det private net. Swagger har adresse `/docs` på appen. Prometheus henter tællere gennem et beskyttet opslag, og Grafana viser målingerne. Drift og antal kasser kan følges uden at give Grafana adgang til kunde- og betalingskortene.
+
+Ved et minuts manglende kontakt sender Grafana en mail til Mailpit på appmaskinen. Mailpit er en lokal testindbakke. Den sender intet videre, så vi kan demonstrere både fejl og normal drift uden en ekstern mailtjeneste. Et stop af hele appmaskinen kræver overvågning udefra.
 
 [Start lokalt](README.md) · [Installér og kontrollér de to VM’er](ops/azure/README.md)

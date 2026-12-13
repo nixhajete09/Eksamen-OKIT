@@ -5,7 +5,10 @@ from uuid import uuid4
 
 from sqlalchemy.exc import OperationalError
 
-from app import backend
+from app import backend, purchasing
+from app.api_inputs import ACTION_EXAMPLES
+
+FISH_EXPIRY = ACTION_EXAMPLES["receive"]["value"]["fields"]["expires_on"]
 
 
 class Forms(HTMLParser):
@@ -59,7 +62,7 @@ def test_five_logins_share_a_purchase_lot_sale_and_payment(client, db, monkeypat
     assert (fish["month"], fish["quantity"]) == ("12", "20")
     bought = act(client, home, "buy", product_id="V10001")
     receipt = login(client, "modtagelse", bought.url.path)
-    lot = act(client, receipt, "receive", quantity="20", lot="FISK-DEMO")
+    lot = act(client, receipt, "receive", expires_on=FISH_EXPIRY, quantity="20", lot="FISK-DEMO")
     stock = login(client, "lager", lot.url.path)
     act(client, stock, "place", location="Køl A3", status="Klar til salg")
     assert client.get("/Kunder/K28475").status_code == 403
@@ -72,7 +75,8 @@ def test_five_logins_share_a_purchase_lot_sale_and_payment(client, db, monkeypat
     assert "Afventer udlevering" in waiting.text
     assert "/arbejde/pay" not in Forms(waiting.text).values
     sale = login(client, "salg", sale.url.path)
-    dispatched = act(client, sale, "dispatch", lot_id=lot.url.path.split("/")[-1], quantity="6")
+    assert Forms(sale.text).values["/arbejde/dispatch"]["lot_id"] == lot.url.path.split("/")[-1]
+    dispatched = act(client, sale, "dispatch", quantity="6")
     assert "Udleveret" in dispatched.text
     assert pay_url in dispatched.text
     assert sale.url.path in client.get("/Soeg?q=" + order["id"]).text
@@ -213,7 +217,7 @@ def test_receiving_can_leave_a_note_for_purchasing_but_finance_cannot_access_it(
     login(client, "indkoeb")
     purchase = act(client, client.get("/?maaned=12"), "buy", product_id="V10001")
     receipt = login(client, "modtagelse", purchase.url.path)
-    act(client, receipt, "receive", quantity="18", lot="FISK-02")
+    act(client, receipt, "receive", expires_on=FISH_EXPIRY, quantity="18", lot="FISK-02")
     form = Forms(client.get(purchase.url.path).text).values["/arbejde/note"]
     fields = form | {"text": "De sidste 2 kommer <i morgen>."}
     assert client.post("/arbejde/note", data=fields | {"csrf": "forkert"}).status_code == 403
@@ -249,7 +253,7 @@ def test_each_role_can_repeat_the_exercise_without_changing_shared_data(client, 
 
     steps = {
         "indkoeb": [("forslag", {}), ("buy", {})],
-        "modtagelse": [("levering", {}), ("receive", {"lot": "FISK-02", "quantity": "200"})],
+        "modtagelse": [("levering", {}), ("receive", {"lot": "FISK-02", "quantity": "200", "expires_on": "2026-12-31"})],
         "lager": [("placering", {}), ("place", {"location": "Køl A3", "status": "Klar til salg"})],
         "salg": [("sell", {"product_id": "V10001", "quantity": "120"}),
                  ("dispatch", {"lot_id": "P50002", "quantity": "120"})],
@@ -262,7 +266,7 @@ def test_each_role_can_repeat_the_exercise_without_changing_shared_data(client, 
     login(client, "indkoeb")
     purchase = act(client, client.get("/?maaned=12"), "buy", product_id="V10001")
     receipt = login(client, "modtagelse", purchase.url.path)
-    act(client, receipt, "receive", lot="FÆLLES", quantity="20")
+    act(client, receipt, "receive", expires_on=FISH_EXPIRY, lot="FÆLLES", quantity="20")
     assert backend.detail(db, "lager", "V10001")["stock"] == 24
     before = shared_data()
 
@@ -301,8 +305,20 @@ def test_exercise_requires_login_role_and_csrf_and_allows_correcting_a_mistake(c
     assert wrong.status_code == 422 and "Opgave løst" not in wrong.text
     assert 'name="lot" value="FISK-02"' in wrong.text and 'value="19"' in wrong.text
     retry = Forms(wrong.text).values[path]
-    corrected = client.post(path, data=retry | {"lot": "FISK-02", "quantity": "200"})
+    corrected = client.post(path, data=retry | {"lot": "FISK-02", "quantity": "200", "expires_on": "2026-12-31"})
     assert corrected.status_code == 200 and "Opgave løst" in corrected.text
+
+
+def test_short_shelf_life_stops_both_purchase_form_and_api(client, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    original = purchasing.delivery_terms
+    monkeypatch.setattr(purchasing, "delivery_terms", lambda code: original(code) | {"shelf_days": 1})
+    login(client, "indkoeb")
+    screen = client.get("/?maaned=12").text
+    assert "For kort holdbarhed" in screen and "V10001" not in Forms(screen).purchases
+    response = client.post("/api/handlinger/buy", auth=("indkoeb", "for-test-only"),
+                           json=ACTION_EXAMPLES["buy"]["value"])
+    assert response.status_code == 409
 
 
 def test_demo_keeps_location_and_status_when_correcting_the_lot(client, monkeypatch):
@@ -356,7 +372,7 @@ def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, monkey
     assert "Start demo som indkøber" in page.text and "5–8 min" in page.text
     for role, first, second, values in [
         ("indkoeb", "forslag", "buy", {}),
-        ("modtagelse", "levering", "receive", {"lot": "FISK-02", "quantity": "200"}),
+        ("modtagelse", "levering", "receive", {"lot": "FISK-02", "quantity": "200", "expires_on": "2026-12-31"}),
         ("lager", "placering", "place", {"location": "Køl A3", "status": "Klar til salg"}),
         ("salg", "sell", "dispatch", {"lot_id": "P50002", "quantity": "120"}),
         ("oekonomi", "betaling", "pay", {}),
