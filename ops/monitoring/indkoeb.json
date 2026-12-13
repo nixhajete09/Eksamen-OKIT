@@ -1,0 +1,61 @@
+{
+  "uid": "bi-december",
+  "title": "Indkøb til december",
+  "description": "Fælleslagerets plan for december med simulerede salgstal. Godkend købet i MB FOOD. Den guidede øvelse ændrer ikke tallene.",
+  "tags": ["MB FOOD", "Indkøb"],
+  "schemaVersion": 40,
+  "editable": false,
+  "refresh": "15s",
+  "timepicker": {"hidden": true},
+  "panels": [
+    {
+      "id": 1, "type": "table", "title": "Bestil først",
+      "description": "Først den tidligste frist. Er fristerne ens, kommer længste leveringstid først. Godkend i MB FOOD. Varer uden behov eller med for kort holdbarhed er udeladt.",
+      "gridPos": {"x": 0, "y": 0, "w": 18, "h": 7},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
+      "targets": [{
+        "refId": "A", "format": "table", "rawQuery": true,
+        "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
+        "rawSql": "SELECT product AS \"Vare\", quantity AS \"Kasser\", lead_days AS \"Levering i dage\", to_char(order_by,'DD.MM.YYYY') AS \"Bestil senest\" FROM mb_indkoeb_bi WHERE quantity > 0 AND can_buy ORDER BY order_by, lead_days DESC, quantity DESC, product"
+      }],
+      "fieldConfig": {"defaults": {"noValue": "Intet at bestille"}, "overrides": []}
+    },
+    {
+      "id": 2, "type": "stat", "title": "Kasser at bestille",
+      "description": "Det samlede behov for varer, der kan bestilles. Kasser på vej er allerede trukket fra.",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 7},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
+      "targets": [{
+        "refId": "A", "format": "table", "rawQuery": true,
+        "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
+        "rawSql": "SELECT sum(CASE WHEN can_buy THEN quantity ELSE 0 END)::bigint AS \"Kasser\" FROM mb_indkoeb_bi"
+      }],
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "Mangler data", "color": {"mode": "fixed", "fixedColor": "green"}}, "overrides": []}
+    },
+    {
+      "id": 3, "type": "barchart", "title": "Salg i december · 2025 og prognose for 2026 i kasser",
+      "description": "Sidste års simulerede salg sammenlignet med assistentens prognose på baggrund af ti års simuleret salg.",
+      "gridPos": {"x": 0, "y": 7, "w": 24, "h": 9},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
+      "targets": [{
+        "refId": "A", "format": "table", "rawQuery": true,
+        "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
+        "rawSql": "SELECT product AS \"Vare\", last_year AS \"Salg 2025\", target AS \"Prognose 2026\" FROM mb_indkoeb_bi ORDER BY target DESC, product"
+      }],
+      "fieldConfig": {"defaults": {"decimals": 0}, "overrides": []},
+      "options": {"showValue": "always", "legend": {"showLegend": true, "placement": "bottom", "displayMode": "list"}}
+    },
+    {
+      "id": 4, "type": "table", "title": "Fælleslager · kan varerne holde til salget?",
+      "description": "Datoerne gælder et nyt køb. Ved modtagelse tjekker vi datoen på varen. Planen opdateres ved start og når lager, salg eller indkøb ændres. Øvelsen bruger egne data.",
+      "gridPos": {"x": 0, "y": 16, "w": 24, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
+      "targets": [{
+        "refId": "A", "format": "table", "rawQuery": true,
+        "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
+        "rawSql": "SELECT product AS \"Vare\", stock AS \"Lager\", incoming AS \"På vej\", CASE WHEN quantity = 0 THEN 'Dækket' WHEN can_buy THEN 'Kan bestilles' ELSE 'Tjek holdbarhed' END AS \"Status\", CASE WHEN quantity > 0 THEN to_char(sale_date, 'DD.MM.YY') END AS \"Udsolgt ca.\", CASE WHEN quantity > 0 THEN to_char(expires_on, 'DD.MM.YY') END AS \"Holdbar til\", storage AS \"Opbevaring\", to_char(updated_at AT TIME ZONE 'Europe/Copenhagen','DD.MM. HH24:MI') AS \"Opdateret\" FROM mb_indkoeb_bi ORDER BY order_by, product"
+      }],
+      "fieldConfig": {"defaults": {"noValue": "–", "custom": {"minWidth": 88}}, "overrides": []}
+    }
+  ]
+}

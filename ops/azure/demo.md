@@ -31,14 +31,16 @@ Vælg **Start demo som indkøber**. Log ind med rollekoden. Tjek, at der står *
 | Rolle | Det gør du |
 | --- | --- |
 | Indkøber | Vælg **Se forslag til fiskefilet**. Vi forventer at sælge 240 og har 40. Vælg **Bestil 200 kasser**. |
-| Varemodtager | Vælg **Tjek leveringen**. Skriv `FISK-02`, tjek **200** kasser og vælg **Gem modtagelse**. |
+| Varemodtager | Vælg **Tjek leveringen**. Skriv `FISK-02`, tjek **200** kasser, og angiv udløbsdatoen **31.12.2026**. Vælg **Gem modtagelse**. |
 | Lageransvarlig | Vælg **Placér FISK-02**. Skriv `Køl A3`, vælg **Klar til salg** og **Opdatér lagerparti**. |
-| Salg | Skriv `120` og vælg **Opret ordre**. Tjek `FISK-02` og **120**. Vælg **Registrér udlevering**. |
+| Salg | Skriv `120` og vælg **Opret ordre**. Vis, at `FISK-02` udløber først. Tjek **120** kasser. Vælg **Registrér udlevering**. |
 | Økonomi | Tjek ordre `O58330`. Vælg **Åbn betalingen**, tjek **30.000 kr.** og vælg **Markér som betalt**. |
 
 Vælg **Giv videre til …** ved hvert rolleskift. Den næste logger ind på samme skærm. Har du brug for stikord, så åbn **Hvad kan jeg fortælle undervejs?** nederst på siden.
 
 **Slut med at vise tallene.** 200 kasser ind, 120 ud, 80 tilbage i partiet. Kunden har betalt 30.000 kr.
+
+**Vil I også vise indkøberens analyse?** Følg [vejledningen til Grafana](README.md#vis-indkøberens-tal) med den udvidede SSH-forbindelse i stedet for den korte forbindelse nedenfor. Indkøberen har sin egen kode til Grafana. Vælg fælleslageret, når I forklarer tallene. Øvelsen med 200 kasser påvirker dem ikke.
 
 ## 3. Sluk
 

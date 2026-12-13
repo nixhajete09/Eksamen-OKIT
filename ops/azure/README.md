@@ -2,7 +2,7 @@
 
 **Skal I vise den installerede app?** Følg [den korte guide til start, demo og nedlukning](demo.md). Resten af denne side er til den driftsansvarlige.
 
-Åbn [platformen](http://localhost:18200), [Swagger](http://localhost:18200/docs) eller [Grafana](http://localhost:13200) fra den computer, der har SSH-adgang. De tre adresser går gennem en krypteret forbindelse til Azure. Log ind med en af platformens fem roller. Grafana har sin egen driftskonto.
+Åbn [platformen](http://localhost:18200), [Swagger](http://localhost:18200/docs) eller [Grafana](http://localhost:13200) fra den computer, der har SSH-adgang. De tre adresser går gennem en krypteret forbindelse til Azure. Log ind med en af platformens fem roller. Grafana har separate login til drift og indkøb.
 
 | Virtuel maskine i Sweden Central | Opgave |
 | --- | --- |
@@ -11,7 +11,7 @@
 
 ## Åbn forbindelsen fra gruppens computer
 
-Den private mappe `.platform-secrets/azure` indeholder SSH-konfigurationen og demoens adgangsfiler på den computer, der blev brugt til installationen. Bevar mappen privat. I `rollelogins` ligger én fil pr. rolle med dens navn og kode. Medarbejderen vælger rollen på login-siden. En driftsansvarlig kan genskabe filerne med `./ops/azure/rollekort.sh` og dele den enkelte rolles kode privat med dens bruger. Adgangsfiler og SSH-nøgler hører til på driftscomputerne. Grafanas bruger er `admin`. Dens kode står ved `MBFOOD_GRAFANA_PASSWORD` i den private `app.env`.
+Den private mappe `.platform-secrets/azure` indeholder SSH-konfigurationen og demoens adgangsfiler på den computer, der blev brugt til installationen. Bevar mappen privat. I `rollelogins` ligger én fil pr. rolle med dens navn og kode. Medarbejderen vælger rollen på login-siden. En driftsansvarlig kan genskabe filerne med `./ops/azure/rollekort.sh` og dele den enkelte rolles kode privat med dens bruger. Adgangsfiler og SSH-nøgler hører til på driftscomputerne. Grafanas driftsbruger er `admin`. Dens kode står ved `MBFOOD_GRAFANA_PASSWORD` i den private `app.env`.
 
 Begge maskiner har automatisk nedlukning kl. 00.00 dansk tid. Sluk altid selv efter brug. Hvis maskinerne er stoppet, skal en person med adgang til gruppens Azure-abonnement starte dem. Vent til begge er i gang, før tunnelen åbnes.
 
@@ -24,6 +24,12 @@ ssh -NT -F .platform-secrets/azure/ssh_config -o ExitOnForwardFailure=yes \
 ```
 
 Lad terminalen være åben under demonstrationen. Ctrl+C lukker forbindelsen. Hvis adressen allerede er i brug, kan tunnelen være åben i forvejen. Åbn først platformen i browseren.
+
+## Vis indkøberens tal
+
+Åbn [Indkøb til december](http://127.0.0.1:13200/d/bi-december) gennem tunnelen ovenfor. Log ind med `indkoeb` og koden ved `MBFOOD_BI_PASSWORD` i den private `app.env`. Indkøberen har sin egen organisation i Grafana med én datakilde. Databasen giver kun læseadgang til tabellen `mb_indkoeb_bi`. Grafana og appen bruger den eksisterende private forbindelse til databasen.
+
+Den tidligste bestillingsfrist står øverst. Hvis fristerne er ens, kommer varen med længst leveringstid først. Brug fælleslageret til et køb, og vent 15 sekunder på, at Grafana genindlæser tallene. Se opdateringstidspunktet i nederste tabel. Appen fornyer tallene ved start og ved lagerændringer. Den guidede øvelse har egne data og ændrer aldrig indkøbsoversigten.
 
 ## Hvem får alarmen?
 
@@ -44,7 +50,7 @@ Brug driftscomputeren med lokal Docker og SSH-adgang til `mbfood-db` via `mbfood
 ```
 
 1. Computeren henter en ny kopi gennem SSH. Kommandoen starter ingen VM’er og ændrer ingen handler.
-2. Docker gendanner filen i en tom lokal database uden netadgang. Vi sammenligner indholdet i alle ni tabeller med Azure. Testdatabasen fjernes bagefter.
+2. Docker gendanner filen i en tom lokal database uden netadgang. Vi sammenligner de ni handelstabeller med Azure og tjekker også indkøbsudtrækket, når det findes. Testdatabasen fjernes bagefter.
 3. Vent på **Alle ni tabeller stemmer efter gendannelse** og stien til `mbfood.dump`. Ved fejl fjernes den ufærdige fil. Behold den seneste godkendte kopi, og prøv igen, når forbindelsen er stabil, og lageret er i ro.
 
 På en Mac med FileVault ligger hver kopi i sin egen mappe under `~/MB-FOOD-backup`. Selve filen har ingen adgangskode. På andre computere skal du først sætte `MBFOOD_BACKUP_DIR` til en fuld sti på et privat, krypteret drev. Vælg en mappe uden synkronisering, uden for Git og Drev. Del aldrig filen i en chat.
@@ -56,7 +62,7 @@ Kør kommandoen igen efter vigtige ændringer. Den seneste kopi indeholder kun d
 Kør `./ops/azure/installer.sh backup` fra gruppens driftscomputer før databaseændringer. Vælg et tidspunkt, hvor ingen registrerer handler.
 
 1. Databasemaskinen gemmer en kopi og gendanner den i en tom PostgreSQL-container uden netadgang.
-2. Scriptet sammenligner indholdet i alle ni tabeller og viser antal kasser, historikposter og betalte ordrer. Ved forskelle stopper prøven. Originalen er uændret.
+2. Scriptet sammenligner indholdet i de ni handelstabeller og et eventuelt indkøbsudtræk og viser antal kasser, historikposter og betalte ordrer. Ved forskelle stopper prøven. Originalen er uændret.
 3. Testcontaineren fjernes. Ved succes viser scriptet stien til `mbfood.dump` under `~/mbfood-platform/private/` på databasemaskinen.
 
 ### Billig separat backup
@@ -76,6 +82,15 @@ cd ~/mbfood-platform/aktiv
 sudo -n docker compose -p mbfood-platform-azure --env-file ../../private/settings.env \
   --env-file image.env -f compose.app.yaml up -d --no-deps --no-build --wait web
 ```
+
+## Aktivér Indkøb på en ældre installation
+
+Gør dette én gang efter godkendelse af udgivelsen. Nyinstallationer får koderne ved første opsætning. Appmaskinen skal have Python 3 til den lokale Grafana-opsætning.
+
+1. Hent en sikkerhedskopi med `./ops/azure/installer.sh hent-backup`.
+2. Kør `./ops/azure/installer.sh indkoeb` på driftscomputeren med de oprindelige adgangsfiler. Det tilføjer to tilfældige koder. Databasekoden sendes til begge maskiner via SSH. Grafana-brugerens kode sendes kun til appmaskinen.
+3. Kør `./ops/azure/installer.sh database GITNUMMER` med Git-nummeret fra CD. Databasen får en særskilt læsekonto. Det kan kort afbryde forbindelsen til databasen.
+4. Installér appen som beskrevet nedenfor. Kontrollér både rollelogin og indkøbsoversigten. Ved tilbageførsel til en app uden BI skal I se bort fra oversigten, da den gamle app ikke opdaterer den.
 
 ## Installér den godkendte app
 

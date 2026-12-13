@@ -53,6 +53,44 @@ def grafana_api(path):
     return json.loads(request(grafana + path, user="admin", password=settings["MBFOOD_GRAFANA_PASSWORD"]))
 
 
+def check_purchasing(*, boxes, first, on_hand, incoming):
+    """Prøv selve dashboardets SQL gennem indkøberens login, også efter købet."""
+    def buyer(path, data=None):
+        return json.loads(request(grafana + path, data, "indkoeb", settings["MBFOOD_BI_PASSWORD"]))
+
+    def query(target):
+        data = {"queries": [target], "from": "now-1h", "to": "now"}
+        result = buyer("/api/ds/query", data)["results"]["A"]
+        assert not result.get("error")
+        return result["frames"][0]["data"]["values"]
+
+    orgs = buyer("/api/user/orgs")
+    assert [org["role"] for org in orgs] == ["Viewer"]
+    assert not buyer("/api/user")["isGrafanaAdmin"]
+    assert [source["uid"] for source in buyer("/api/datasources")] == ["bi-indkoeb"]
+    namespace = f'org-{orgs[0]["orgId"]}'
+    path = f"/apis/dashboard.grafana.app/v1/namespaces/{namespace}/dashboards/bi-december"
+    denied(lambda: request(grafana + path), 401)
+    dashboard = buyer(path)["spec"]
+    targets = [panel["targets"][0] for panel in dashboard["panels"]]
+    grants = query(dict(targets[0], rawSql="""
+        SELECT relname::text AS navn,
+               has_any_column_privilege(oid, 'SELECT') AS kan_læse,
+               has_any_column_privilege(oid, 'INSERT, UPDATE, REFERENCES')
+               OR has_table_privilege(oid, 'DELETE, TRUNCATE, TRIGGER') AS kan_ændre
+        FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p', 'v', 'm', 'f')
+    """))
+    assert [name for name, allowed in zip(grants[0], grants[1]) if allowed] == ["mb_indkoeb_bi"]
+    assert not any(grants[2])
+    priority, total, comparison, stock = [query(target) for target in targets]
+    assert priority[0][0] == first and int(total[0][0]) == boxes
+    assert ("Fiskefilet" in priority[0]) == (on_hand + incoming < 24)
+    assert len(comparison[0]) == 4 and comparison[2][comparison[0].index("Fiskefilet")] == 24
+    fish = stock[0].index("Fiskefilet")
+    assert (stock[1][fish], stock[2][fish]) == (on_hand, incoming)
+    print(f"Indkøb i Grafana: {boxes} kasser at bestille. {first} står først.")
+
+
 def check_monitor(expected_stock):
     alarm = grafana_api("/api/v1/provisioning/alert-rules/mbfood-kontakt")
     assert not alarm["isPaused"] and alarm["for"] == "1m"
@@ -115,17 +153,25 @@ def main():
     for code in ("V10003", "V10004"):
         assert december[code]["target"] > november[code]["target"]
     assert december["V10001"]["quantity"] == 20
+    check_purchasing(boxes=159, first="Fiskefilet", on_hand=4, incoming=0)
     order = act("indkoeb", "buy", product_id="V10001", month=12, quantity=20)
     assert forecast(12)["V10001"]["quantity"] == 0
-    batch = act("modtagelse", "receive", purchase_id=order, quantity=20, lot="PRØVE-FISK")
+    check_purchasing(boxes=139, first="Svinekam", on_hand=4, incoming=20)
+    expiry = api("modtagelse", "/api/kort/" + order)["expires_on"]
+    denied(lambda: act("modtagelse", "receive", purchase_id=order, quantity=20,
+                       lot="UDLØBET", expires_on="2000-01-01"), 409)
+    batch = act("modtagelse", "receive", purchase_id=order, quantity=20, lot="PRØVE-FISK", expires_on=expiry)
     note = "Alle 20 kasser er talt ved rampen."
     act("modtagelse", "note", card_id=order, text=note)
     history = api("indkoeb", "/api/kort/" + order)["history"]
     assert history[0]["text"] == note and history[0]["role"] == "modtagelse"
     assert history[1]["kind"] == "event"
     denied(lambda: api("oekonomi", "/api/kort/" + order), 403)
+    denied(lambda: act("lager", "place", lot_id=batch, location="Frost C1", status="Klar til salg"), 422)
     act("lager", "place", lot_id=batch, location="Køl C1", status="Klar til salg")
     sale = act("salg", "sell", customer_id="K28475", product_id="V10001", quantity=6)
+    assert api("salg", "/api/kort/" + sale)["next_lot_id"] == batch
+    denied(lambda: act("salg", "dispatch", order_id=sale, lot_id="P50001", quantity=1), 409)
     act("salg", "dispatch", order_id=sale, lot_id=batch, quantity=6)
     payment = act("oekonomi", "pay", order_id=sale)
     customer = api("salg", "/api/kort/K28475")
@@ -135,6 +181,7 @@ def main():
     assert (receipt["status"], receipt["amount_ore"]) == ("Betalt", 150000)
     assert api("lager", "/api/kort/" + batch)["quantity"] == 14
     assert api("lager", "/api/kort/V10001")["stock"] == 18
+    check_purchasing(boxes=145, first="Fiskefilet", on_hand=18, incoming=0)
     check_monitor(expected_stock=30)
     print(f"{order}: 20 modtaget. {sale}: 6 udleveret. {payment}: 1.500 kr. betalt. Grafana viser 30 kasser på hele lageret.")
 

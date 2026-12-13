@@ -9,9 +9,9 @@
 {% block body %}
   {{ role_banner(role, 'Fælles lager', {
     'indkoeb': 'Planlæg indkøb til ' ~ months[plan_month - 1] if plan_month else 'Planlæg indkøb',
-    'modtagelse': 'Tjek leveringen, og registrér partimærket',
-    'lager': 'Vælg lagerplads og status for partiet',
-    'salg': 'Find kunden, reservér varer og registrér udlevering',
+    'modtagelse': 'Tæl kasserne, og aflæs partimærke og udløbsdato',
+    'lager': 'Tjek datoen, og vælg plads på køl eller frost',
+    'salg': 'Reservér varer, og udlevér det parti, der udløber først',
     'oekonomi': 'Afstem kundens betaling med ordren'
   }[role]) }}
   <div class="demo-intro">

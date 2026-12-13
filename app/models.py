@@ -1,9 +1,12 @@
 """Tabeller og opdigtede startdata til den samlede platform."""
+from datetime import date, timedelta
+
 from sqlalchemy import (
     JSON,
     BigInteger,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
@@ -17,6 +20,8 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import insert
+
+from . import purchasing
 
 metadata = MetaData()
 
@@ -39,6 +44,9 @@ purchases = Table(
     "mb_purchases", metadata, primary(40002),
     Column("product_id", ForeignKey(products.c.id), nullable=False),
     Column("ordered", Integer, CheckConstraint("ordered > 0"), nullable=False),
+    Column("delivery_date", Date),
+    Column("sale_date", Date),
+    Column("expires_on", Date),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 lots = Table(
@@ -46,6 +54,7 @@ lots = Table(
     Column("purchase_id", ForeignKey(purchases.c.id), nullable=False),
     Column("label", String(64), nullable=False),
     Column("location", String(64), nullable=False),
+    Column("expires_on", Date),
     Column("status", String(30), nullable=False),
     Column("received", Integer, CheckConstraint("received > 0"), nullable=False),
     Column("quantity", Integer, CheckConstraint("quantity >= 0 AND quantity <= received"), nullable=False),
@@ -94,6 +103,11 @@ def initialize(engine):
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('mbfood.platform.setup'))"))
         metadata.create_all(conn)
+        # Bevar gamle partier uden at opfinde en udløbsdato. Lageret skal se mærkningen først.
+        conn.execute(text("ALTER TABLE mb_purchases ADD COLUMN IF NOT EXISTS delivery_date date, "
+                          "ADD COLUMN IF NOT EXISTS sale_date date, "
+                          "ADD COLUMN IF NOT EXISTS expires_on date"))
+        conn.execute(text("ALTER TABLE mb_lots ADD COLUMN IF NOT EXISTS expires_on date"))
         seed(conn)
 
 
@@ -114,17 +128,21 @@ def seed(conn, *, scale=1):
     ])
     conn.execute(customers.insert().values(id=28475, name="Havnekøkkenet"))
     peas, fish, sold = 12 * scale, 6 * scale, 2 * scale
+    today = purchasing.DEMO_TODAY if scale > 1 else purchasing.today_dk()
+    december = purchasing.delivery_plan("V10001", 12, today, 20, 24)
     conn.execute(purchases.insert(), [
         {"id": 40000, "product_id": 10002, "ordered": peas},
         {"id": 40001, "product_id": 10001, "ordered": fish},
     ])
     conn.execute(lots.insert().values(
         id=50000, purchase_id=40000, label="ÆRT-01", location="Frost B2",
-        status="Klar til salg", received=peas, quantity=peas,
+        status="Klar til salg", received=peas, quantity=peas, expires_on=today + timedelta(days=180),
     ))
     conn.execute(lots.insert().values(
         id=50001, purchase_id=40001, label="FISK-01", location="Køl A1",
+        # I prøvehandlen udløber det nye parti før det gamle.
         status="Klar til salg", received=fish, quantity=fish - sold,
+        expires_on=date.fromisoformat(december["expires_on"]) + timedelta(days=7),
     ))
     conn.execute(orders.insert().values(
         id=58329, customer_id=28475, product_id=10001, ordered=sold, price_ore=25000,

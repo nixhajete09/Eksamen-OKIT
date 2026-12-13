@@ -57,3 +57,9 @@ Efter demoprøven i Brave gjorde Codex det tydeligere, hvorfor indkøberen besti
 ## Vis demoen på Azure
 
 Codex skrev [gruppens guide](../../ops/azure/demo.md) til [opgave #58](https://github.com/nixhajete09/Eksamen-OKIT/issues/58). Knapper og tal blev tjekket mod appen. Alle 31 lokale prøver bestod. En forespørgsel i Azure viste begge maskiner som `VM deallocated`. Guiden blev lavet uden at starte dem.
+
+## Følg indkøb og holdbarhed
+
+I [opgave #64](https://github.com/nixhajete09/Eksamen-OKIT/issues/64) koblede Codex Grafana til fælleslagerets decemberplan og tilføjede datoer fra indkøb til udlevering. Salgsdatoen er et skøn ud fra prognosen og jævnt salg. Leverandørens vilkår er opdigtede. Salg skal tage det salgsklare parti, der udløber først.
+
+Codex prøvede de fem roller i Brave og opdaterede billederne i designgennemgangen. Alle 41 lokale Docker-prøver bestod. Med indkøberens læseadgang viste Grafana 159 kasser før købet, 139 efter bestilling og 145 efter salget. Den automatiske prøve afviste også en udløbet levering, forkert opbevaring og forkert rækkefølge ved udlevering. Den lokale gendannelse omfattede indkøbstallene og læseadgangen.

@@ -23,7 +23,7 @@ CARDS = {
 }
 TRADE = {
     "buy": {"product_id": "V10001", "month": "12", "quantity": "200"},
-    "receive": {"purchase_id": "I40002", "lot": "FISK-02", "quantity": "200"},
+    "receive": {"purchase_id": "I40002", "lot": "FISK-02", "quantity": "200", "expires_on": "2026-12-31"},
     "place": {"lot_id": "P50002", "location": "Køl A3", "status": "Klar til salg"},
     "sell": {"customer_id": "K28475", "product_id": "V10001", "quantity": "120"},
     "dispatch": {"order_id": "O58330", "lot_id": "P50002", "quantity": "120"},
@@ -73,6 +73,7 @@ def exercise(engine, role, action=None, fields=None):
     return {
         "data": data, "item": item, "step": step, "error": error, "exercise": True, "position": index + 1,
         "attempt": attempt,
+        "label_date": TRADE["receive"]["expires_on"],
         "action": steps[step] if step < 2 else None,
         "next_role": roles[index + 1] if index + 1 < len(roles) else None,
     }

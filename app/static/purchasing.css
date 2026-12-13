@@ -108,6 +108,21 @@
   color: var(--dim);
 }
 
+.order-window {
+  margin-top: 5px;
+  color: var(--pine2);
+  font-size: .82rem;
+}
+
+.order-window summary { font-weight: 650; }
+.order-window .shipment-dates { font-size: .8rem; }
+.recommendations form + small { margin-top: 4px; }
+.recommendations .too-short {
+  max-width: 22ch;
+  margin-left: auto;
+  color: #82440f;
+}
+
 .recommendations > table :is(td, th):not(:first-child) {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -137,7 +152,7 @@
   margin-bottom: 8px;
 }
 
-@media (max-width: 1030px) {
+@media (max-width: 1150px) {
   .forecast-body {
     grid-template-columns: 1fr;
   }
@@ -168,6 +183,8 @@
   .recommendations > table td:last-child {
     grid-area: 1 / 2;
   }
+  .recommendations > table td { min-width: 0; }
+  .recommendations .primary, .recommendations .tag { white-space: normal; }
 }
 
 @media (max-width: 530px) {

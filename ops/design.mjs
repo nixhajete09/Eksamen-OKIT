@@ -64,7 +64,10 @@ try {
       await page.fill('[name=quantity]', '120')
     }
     await click(first)
-    if (role === 'modtagelse') await page.fill('[name=lot]', 'FISK-02')
+    if (role === 'modtagelse') {
+      await page.fill('[name=lot]', 'FISK-02')
+      await page.fill('[name=expires_on]', '2026-12-31')
+    }
     if (role === 'lager') {
       await page.fill('[name=location]', 'Køl A3')
       await page.selectOption('[name=status]', { label: 'Klar til salg' })

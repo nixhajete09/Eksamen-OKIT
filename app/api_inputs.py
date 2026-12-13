@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import purchasing
+
 ActionName = Literal["buy", "receive", "place", "customer", "sell", "dispatch", "pay", "note"]
 Quantity = Annotated[int, Field(strict=True)] | str
 
@@ -22,12 +24,14 @@ class Receive(InputFields):
     purchase_id: str
     quantity: Quantity
     lot: str
+    expires_on: str = Field(description="Datoen på partiet i formatet ÅÅÅÅ-MM-DD.")
 
 
 class Place(InputFields):
     lot_id: str
     location: str
     status: Literal["Modtaget", "Klar til salg", "Til kontrol"]
+    expires_on: str | None = Field(default=None, description="Kun ved efterregistrering af en manglende dato.")
 
 
 class Customer(InputFields):
@@ -68,7 +72,9 @@ def example(number, summary, **fields):
 ACTION_EXAMPLES = {
     "buy": example(1, "buy · Indkøb godkender 20 kasser fiskefilet til december",
                    product_id="V10001", month=12, quantity=20),
-    "receive": example(2, "receive · Varemodtagelsen modtager alle 20 kasser", purchase_id="I40002", quantity=20, lot="FISK-02"),
+    "receive": example(2, "receive · Aflæs datoen og modtag alle 20 kasser", purchase_id="I40002",
+                       quantity=20, lot="FISK-02",
+                       expires_on=purchasing.delivery_plan("V10001", 12, purchasing.today_dk(), 20, 24)["expires_on"]),
     "place": example(3, "place · Lageret placerer partiet", lot_id="P50002", location="Køl A3", status="Klar til salg"),
     "sell": example(4, "sell · Salg sælger 6 kasser til Havnekøkkenet", customer_id="K28475", product_id="V10001", quantity=6),
     "dispatch": example(5, "dispatch · Salg udleverer de 6 kasser", order_id="O58330", lot_id="P50002", quantity=6),

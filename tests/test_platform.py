@@ -1,10 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from threading import Barrier
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 
-from app import backend, security
+from app import backend, purchasing, security
 
 
 def apply(db, role, action, **fields):
@@ -24,7 +26,7 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     assert (ordered["stock"], ordered["incoming"], ordered["quantity"]) == (4, 20, 0)
     shared = backend.detail(db, "lager", "V10001")["history"][0]["text"]
     assert "20 kasser" in shared and "24 kasser" not in shared
-    a = apply(db, "modtagelse", "receive", purchase_id=order, quantity=18, lot="FISK-A")["id"]
+    a = apply(db, "modtagelse", "receive", purchase_id=order, quantity=18, lot="FISK-A", expires_on=fish["expires_on"])["id"]
     assert backend.detail(db, "modtagelse", order)["remaining"] == 2
     partial = december_fish(db)
     assert (partial["stock"], partial["incoming"], partial["quantity"]) == (22, 2, 0)
@@ -64,6 +66,74 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     assert backend.metrics(db) == {"lagerkasser": 26, "aabne_koeb": 1, "aabne_salg": 0, "ubetalte_ordrer": 0}
     backend.initialize(db)
     assert backend.detail(db, "oekonomi", payment["id"])["paid_at"]
+
+
+def test_received_date_must_cover_sale_and_storage_must_match_product(db):
+    fish = december_fish(db)
+    order = apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)["id"]
+    sale = date.fromisoformat(fish["sale_date"])
+    fields = {"purchase_id": order, "quantity": 20, "lot": "FISK-A"}
+    for bad_date in ("", "2026-02-31", "20261231", "2000-01-01", (sale - timedelta(days=1)).isoformat()):
+        with pytest.raises(backend.Problem):
+            apply(db, "modtagelse", "receive", **fields, expires_on=bad_date)
+    assert backend.detail(db, "modtagelse", order)["received"] == 0
+    lot = apply(db, "modtagelse", "receive", **fields, expires_on=sale.isoformat())["id"]
+    with pytest.raises(backend.Problem, match="plads"):
+        apply(db, "lager", "place", lot_id=lot, location="Frost A1", status="Klar til salg")
+    assert backend.detail(db, "salg", "V10001")["available"] == 4
+    apply(db, "lager", "place", lot_id=lot, location="Køl A1", status="Klar til salg")
+    assert backend.detail(db, "salg", "V10001")["available"] == 24
+
+
+def test_delayed_delivery_still_needs_all_the_planned_selling_days(db, monkeypatch):
+    fish = december_fish(db)
+    order = apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)["id"]
+    late = date.fromisoformat(fish["delivery_date"]) + timedelta(days=7)
+    monkeypatch.setattr(purchasing, "today_dk", lambda: late)
+    delivery = backend.detail(db, "modtagelse", order)
+    assert delivery["required_until"] > fish["expires_on"]
+    with pytest.raises(backend.Problem, match="Holdbarheden"):
+        apply(db, "modtagelse", "receive", purchase_id=order, lot="FISK-A", quantity=20, expires_on=fish["expires_on"])
+
+
+def test_fefo_uses_earliest_expiry_then_oldest_lot_and_splits_order(db):
+    fish = december_fish(db)
+    order = apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)["id"]
+    lots = []
+    for label, expiry in [("A", fish["expires_on"]), ("B", fish["sale_date"]), ("C", fish["sale_date"])]:
+        lot = apply(db, "modtagelse", "receive", purchase_id=order, lot=label, quantity=5, expires_on=expiry)["id"]
+        apply(db, "lager", "place", lot_id=lot, location="Køl A1", status="Klar til salg")
+        lots.append(lot)
+    a, b, c = lots
+    sale = apply(db, "salg", "sell", customer_id="K28475", product_id="V10001", quantity=8)["id"]
+    for wrong in (a, c):
+        with pytest.raises(backend.Problem, match="tidligst"):
+            apply(db, "salg", "dispatch", order_id=sale, lot_id=wrong, quantity=1)
+    for lot, boxes in [(b, 5), (c, 3)]:
+        card = backend.detail(db, "salg", sale)
+        assert (card["next_lot_id"], card["next_lot_quantity"]) == (lot, boxes)
+        apply(db, "salg", "dispatch", order_id=sale, lot_id=lot, quantity=boxes)
+    assert backend.detail(db, "salg", sale)["next_lot"] is None
+
+
+def test_old_lot_needs_label_once_and_expiry_is_checked_again_at_dispatch(db, monkeypatch):
+    with db.begin() as conn:
+        conn.execute(text("ALTER TABLE mb_lots DROP COLUMN expires_on"))
+    backend.initialize(db)
+    assert december_fish(db)["held"] == 4
+    fields = {"lot_id": "P50001", "location": "Køl A1", "status": "Klar til salg"}
+    with pytest.raises(backend.Problem, match="gyldig"):
+        apply(db, "lager", "place", **fields)
+    today = purchasing.today_dk()
+    apply(db, "lager", "place", **fields, expires_on=today.isoformat())
+    with pytest.raises(backend.Problem, match="ændre"):
+        apply(db, "lager", "place", **fields, expires_on=(today + timedelta(days=5)).isoformat())
+    sale = apply(db, "salg", "sell", customer_id="K28475", product_id="V10001", quantity=1)["id"]
+    monkeypatch.setattr(purchasing, "today_dk", lambda: today + timedelta(days=1))
+    assert backend.detail(db, "salg", "V10001")["available"] == 0
+    assert backend.detail(db, "salg", sale)["next_lot"] is None
+    with pytest.raises(backend.Problem, match="salgsklart"):
+        apply(db, "salg", "dispatch", order_id=sale, lot_id="P50001", quantity=1)
 
 
 def test_new_customer_direct_addresses_and_visible_search_results(db):
@@ -115,7 +185,7 @@ def test_two_checks_cannot_order_or_sell_the_same_boxes_twice(db):
 
 def test_receipt_replay_and_new_dellevering_of_same_supplier_lot(db):
     buy = apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)["id"]
-    fields = {"purchase_id": buy, "quantity": 18, "lot": "FISK-A"}
+    fields = {"purchase_id": buy, "quantity": 18, "lot": "FISK-A", "expires_on": december_fish(db)["expires_on"]}
     key = str(uuid4())
     first = backend.act(db, "modtagelse", "receive", request_id=key, **fields)
     assert backend.act(db, "modtagelse", "receive", request_id=key, **fields) == first

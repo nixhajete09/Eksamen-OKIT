@@ -1,3 +1,4 @@
+{% from 'ui.html' import date_dk, schedule %}
 {% set plan = data.plan %}
 {% set month = months[plan.month - 1] %}
 {% set previous = months[plan.month - 2] %}
@@ -62,18 +63,26 @@
         <tr>
           <td>
             <a class="record" href="/Varer/{{ item.product_id }}">{{ item.product }}</a>
-            <small>{{ item.supplier }}</small>
+            <small>{{ item.supplier }} · {{ item.storage }}</small>
+            {% if item.quantity %}
+              <details class="order-window">
+                <summary>Se datoer<span class="sr"> for {{ item.product|lower }}</span></summary>
+                {{ schedule(item) }}
+              </details>
+            {% endif %}
           </td>
           <td data-label="{{ previous_label }}">{{ item.previous }}</td>
           <td data-label="Skøn i {{ month }}"><strong>{{ item.target }}</strong></td>
           <td data-label="På lager">
             {{ item.stock }}
             {% if item.reserved %}<small>{{ item.reserved }} lovet væk</small>{% endif %}
-            {% if item.held %}<small>{{ item.held }} til kontrol</small>{% endif %}
+            {% if item.held %}<small>{{ item.held }} holdt tilbage</small>{% endif %}
           </td>
           <td data-label="På vej">{{ item.incoming }}</td>
           <td>
-            {% if item.quantity %}
+            {% if not item.quantity %}
+              <span class="tag">{{ icon('check') }} Behov dækket</span>
+            {% elif item.can_buy %}
               <form action="/arbejde/buy" method="post">
                 {{ inputs(csrf) }}
                 <input type="hidden" name="product_id" value="{{ item.product_id }}">
@@ -84,8 +93,10 @@
                   <span class="sr">{{ item.product|lower }} hos {{ item.supplier }}</span>
                 </button>
               </form>
+              <small>Bestil senest {{ date_dk(item.order_by) }}</small>
             {% else %}
-              <span class="tag">{{ icon('check') }} Behov dækket</span>
+              <strong>{{ item.quantity }} kasser</strong>
+              <small class="too-short">For kort holdbarhed. Aftal en ny levering med leverandøren.</small>
             {% endif %}
           </td>
         </tr>
@@ -93,13 +104,17 @@
     </tbody>
   </table>
   <div class="plan-help">
-    <p>Alle måneder bruger samme lager. Et køb står som ”På vej”, indtil kasserne er modtaget.</p>
+    <p>Vælg »Se datoer« for at tjekke levering og holdbarhed. Du kan kun bestille, hvis partiet forventes solgt inden udløb.</p>
     <details>
       <summary>Hvordan er forslaget beregnet?</summary>
       <p>Vi bruger ti års opdigtede salgstal. Modellen lærer, hvordan salget udvikler sig fra år til år,
         og hvilke måneder der plejer at skille sig ud for hver vare.</p>
       <p>Vi lægger det forventede nye salg sammen med det, der er lovet væk. Vi trækker lageret og åbne indkøb fra.
-        Varer til kontrol tæller ikke med. Vi regner med, at åbne indkøb når frem i tide.</p>
+        Varer til kontrol, udløbne varer og partier uden dato tæller ikke med i det brugbare lager.
+        Alle måneder bruger samme lager. Vi regner med, at åbne indkøb når frem i tide.</p>
+      <p>Vi planlægger levering ved månedens start eller hurtigst muligt, hvis fristen er passeret.
+        Vi regner med jævnt salg. Kasser med tidligere eller samme udløbsdato skal sælges først.
+        Ved modtagelsen registrerer vi den faktiske dato på varen.</p>
       <div class="table-wrap">
         <table>
           <caption>Solgte kasser i {{ month }} gennem ti år</caption>
