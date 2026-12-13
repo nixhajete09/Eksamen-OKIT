@@ -18,6 +18,10 @@ Codex ændrede [udgivelsen](https://github.com/nixhajete09/Eksamen-OKIT/issues/4
 
 Codex ændrede [Grafana og appens fejlbeskeder](https://github.com/nixhajete09/Eksamen-OKIT/issues/50) og tilføjede to prøver. I en separat lokal kopi stoppede Codex databasen efter handlen. Grafana viste **Intet svar** og **Ingen data**. Salg fik et fejlnummer, der kunne findes i loggen uden kundenummer eller søgetekst. Efter genstart var alle 30 kasser der stadig, betalingen var registreret, og Lager blev fortsat afvist på kundekortet.
 
+## Alarm ved mistet kontakt
+
+Codex satte [alarmen i Grafana](../../ops/monitoring/provisioning/alerting/drift.yml) op til [opgave #60](https://github.com/nixhajete09/Eksamen-OKIT/issues/60). Et kort stop af webappen gav ingen mail. Da testdatabasen blev stoppet, kom der én alarm og efter genstart én raskmelding i den lokale testindbakke. Alle 31 tests bestod, og alle ni tabeller stemte efter gendannelse. Muligheder for separat backup blev undersøgt uden at oprette Azure-ressourcer.
+
 ## Historik og noter
 
 Codex tilføjede [historik på seks slags kort](https://github.com/nixhajete09/Eksamen-OKIT/issues/35) samt prøver i Docker og GitHub Actions. I en særskilt browserprøve modtog varemodtagelsen 18 af 20 kasser og skrev, at de sidste to kom næste dag. Indkøberen kunne læse noten og se, at der stadig manglede to kasser. Økonomi blev afvist på samme link.
