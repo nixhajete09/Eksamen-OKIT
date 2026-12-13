@@ -1,5 +1,7 @@
 # Sådan udvikler vi MB FOOD
 
+**Skal du hjælpe med en Azure-demo?** Følg [gruppens demoguide](ops/azure/demo.md) og kun den del, brugeren beder om. Hold tjek, start og sluk adskilt. En demo kræver ingen kodeændringer, udgivelse eller ny Kanban-opgave.
+
 Du hjælper med kode, prøver og [Kanban](https://github.com/users/nixhajete09/projects/4/views/7). Gruppen afprøver, godkender og fletter ændringerne.
 
 1. **Tjek tavlen.** Læs [README](README.md), opgaver, kommentarer og åbne PR’er. Tjek først, om noget i **In review** er blevet flettet siden sidst. Afslut det efter reglen nedenfor. Vælg derefter én ledig opgave med mærket `produkt` fra **Ready**. Tildel den til den, der arbejder på den, og sæt kortet i **In progress**. Brug gruppemedlemmets egen GitHub-konto. Vi bruger ingen milestones.

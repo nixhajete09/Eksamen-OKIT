@@ -1,5 +1,7 @@
 # MB FOOD på to maskiner i Azure
 
+**Skal I vise den installerede app?** Følg [den korte guide til start, demo og nedlukning](demo.md). Resten af denne side er til den driftsansvarlige.
+
 Åbn [platformen](http://localhost:18200), [Swagger](http://localhost:18200/docs) eller [Grafana](http://localhost:13200) fra den computer, der har SSH-adgang. De tre adresser går gennem en krypteret forbindelse til Azure. Log ind med en af platformens fem roller. Grafana har sin egen driftskonto.
 
 | Virtuel maskine i Sweden Central | Opgave |
@@ -11,7 +13,7 @@
 
 Den private mappe `.platform-secrets/azure` indeholder SSH-konfigurationen og demoens adgangsfiler på den computer, der blev brugt til installationen. Bevar mappen privat. I `rollelogins` ligger én fil pr. rolle med dens navn og kode. Medarbejderen vælger rollen på login-siden. En driftsansvarlig kan genskabe filerne med `./ops/azure/rollekort.sh` og dele den enkelte rolles kode privat med dens bruger. Adgangsfiler og SSH-nøgler hører til på driftscomputerne. Grafanas bruger er `admin`. Dens kode står ved `MBFOOD_GRAFANA_PASSWORD` i den private `app.env`.
 
-Hvis maskinerne er stoppet, skal en person med adgang til gruppens Azure-abonnement starte dem. Appmaskinen følger også gruppens eksisterende automatiske nedlukningsplan. Vent til begge er i gang, før tunnelen åbnes.
+Begge maskiner har automatisk nedlukning kl. 00.00 dansk tid. Sluk altid selv efter brug. Hvis maskinerne er stoppet, skal en person med adgang til gruppens Azure-abonnement starte dem. Vent til begge er i gang, før tunnelen åbnes.
 
 ```sh
 az vm start -g vm-studiegruppe-linux_group -n vm-mbfood-db
@@ -107,6 +109,8 @@ ssh -F .platform-secrets/azure/ssh_config mbfood-db 'sudo -n docker ps --filter 
 Åbn `~/mbfood-platform/aktiv/version.txt` på appmaskinen for at se Git-nummer og Docker-nummer. [Installationsscriptet](installer.sh) vælger versionen. [Scriptet på appmaskinen](skift.sh) kontrollerer og skifter den.
 
 ## Start, stop og udgifter
+
+Ved en almindelig demo følger I [trin 3 i demoguiden](demo.md#3-sluk). Brug kun fremgangsmåden herunder, hvis Aeris skal køre videre.
 
 Hvis kun MB FOOD skal holde pause, kan den driftsansvarlige stoppe de tre MB FOOD-containere på appmaskinen og slukke den særskilte DB-maskine. Aeris kan blive ved med at køre. Undlad at stoppe hele den delte appmaskine, mens andre i gruppen bruger den.
 

@@ -45,3 +45,7 @@ Codex byggede [den guidede demo og designgennemgangen](https://github.com/nixhaj
 Efter gruppens gennemgang genskabte Codex de tomme rolleikoner i Brave med gamle filer. Ikonerne følger nu med selve siden. Når et stilark eller billede ændrer sig, får det en ny adresse. Rollefarverne er dæmpet, og alle 24 billeder i designgennemgangen er opdateret. Hele demoen blev prøvet i Brave, og alle 30 lokale Docker-prøver bestod.
 
 Efter demoprøven i Brave gjorde Codex det tydeligere, hvorfor indkøberen bestiller 200 kasser, og hvorfor Salg har 240 til rådighed. Ved en fejl kan medarbejderen rette et felt uden at skrive resten igen. Alle 31 Docker-prøver bestod. Codex gennemførte handlen i Brave ved fem skærmstørrelser og kontrollerede, at hele knappen var synlig på en projektor ved 1280 × 720. Billederne blev opdateret med prøvedata. En tidsprøve med syntetisk tale erstatter ikke gruppens brugertest i #32.
+
+## Vis demoen på Azure
+
+Codex skrev [gruppens guide](../../ops/azure/demo.md) til [opgave #58](https://github.com/nixhajete09/Eksamen-OKIT/issues/58). Knapper og tal blev tjekket mod appen. Alle 31 lokale prøver bestod. En forespørgsel i Azure viste begge maskiner som `VM deallocated`. Guiden blev lavet uden at starte dem.

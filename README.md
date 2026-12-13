@@ -2,6 +2,8 @@
 
 MB FOOD køber fiskefilet hos Nordhavn Fisk og sælger kasserne videre til Havnekøkkenet. I lagerplatformen kan fem medarbejdere følge samme vare. Et indkøb får et nummer, hver modtagelse bliver et lagerparti, og en udlevering knytter partiet til kundens ordre. Betalingen kan åbnes direkte fra ordren.
 
+**Skal I vise løsningen på Azure?** [Start, vis de fem roller og sluk igen](ops/azure/demo.md). Her finder I også beskeder til jeres AI.
+
 ## Åbn platformen lokalt
 
 Du skal bruge Docker med Compose og OpenSSL. Åbn projektmappen og kør:
