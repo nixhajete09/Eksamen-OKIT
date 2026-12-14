@@ -8,6 +8,10 @@ I [opgave #83](https://github.com/nixhajete09/Eksamen-OKIT/issues/83) gjorde Cod
 
 Alle 77 lokale prøver bestod. Codex fulgte de fem roller i Brave, prøvede en forkert dato og sammenlignede de fire paneler i Grafana før og efter øvelsen. Fælleslageret var uændret. På den lokale installation fik de to gamle prøvepartier simulerede udløbsdatoer med en note i historikken. Datoerne gælder kun de to prøvepartier.
 
+## Fra C5-prøvefil til lagerapp
+
+I [opgave #82](https://github.com/nixhajete09/Eksamen-OKIT/issues/82) tegnede Codex [systemkortet](../../docs/systemkort.svg) og sammenholdt det med filkontrollen, øvelsen og Grafanas indkøbsdata. Kortet viser særskilt, hvordan en håndscanner og en webshop senere kunne indgå. Codex tjekkede visningen i Brave.
+
 ## Sådan brugte vi AI i udviklingen
 
 I [opgave #78](https://github.com/nixhajete09/Eksamen-OKIT/issues/78) samlede Codex gruppens beskrivelse af arbejdsdelingen og modellerne i [AI-deklarationen](../../docs/ai-deklaration.md). Codex kontrollerede forfattere og AI-mærkning i Git ved udgivelse #77. Eksemplerne nedenfor beskriver forskellige versioner af appen.

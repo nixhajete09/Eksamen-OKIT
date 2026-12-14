@@ -32,6 +32,8 @@ Du skal bruge Docker med Compose, Python 3 og OpenSSL. Åbn projektmappen og kø
 
 **Hvorfor C5?** I øvelsen er varerne allerede bestilt. Prøvefilen efterligner en eksport fra Microsoft Dynamics C5. Brug kun den manuelle bestilling, hvis du vil øve et nyt køb.
 
+[Se, hvordan C5-prøvefilen, lagerappen og Grafana hænger sammen](docs/systemkort.svg).
+
 **Slut i [Grafana](http://127.0.0.1:3200/d/bi-december).** Log ind som `indkoeb` i et privat vindue. Vis, hvad der skal bestilles først på fælleslageret. Tallene er de samme som før øvelsen, fordi de 200 kasser kun findes i demoen.
 
 Vil du kun øve din del? Log ind under **Fælles lager**, og vælg **Prøv min rolle** på overblikket. Øvelsen genskaber de foregående trin og ændrer aldrig det fælles lager.
