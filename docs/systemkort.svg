@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="714" viewBox="0 0 1180 714"
+     role="img" aria-labelledby="title description" font-family="Arial, Helvetica, sans-serif" fill="#172e29">
+  <title id="title">MB FOOD · Fra C5-prøvefil til lagerapp og indkøbsplan</title>
+  <desc id="description">En CSV-fil simulerer et åbent indkøb fra Microsoft Dynamics C5. Indkøberen godkender
+    filen i lagerappen. Der er ingen direkte forbindelse til C5. I øvelsen bliver C5-4711/1 til indkøb I40002.
+    Kun fælleslagerets indkøbsplan går videre til Grafana via et udtræk i PostgreSQL.
+    Integrationer med MCL og WooCommerce er forslag.</desc>
+  <rect width="1180" height="714" fill="#f6f7f3" rx="18"/>
+  <g fill="#123e35" font-weight="700">
+    <text x="32" y="39" font-size="17" letter-spacing="2">MB FOOD  /  SYSTEMKORT</text>
+    <text x="32" y="87" font-size="38">Hvordan passer lagerappen sammen med C5?</text>
+  </g>
+  <text x="32" y="123" font-size="21">Vi afprøver en import med en CSV-fil. Lagerappen har ingen direkte forbindelse til Microsoft Dynamics C5.</text>
+
+  <!-- Pilene viser data i den afprøvede løsning. -->
+  <g stroke="#225b4c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M371 284h37m-12-12 12 12-12 12"/>
+    <path d="M771 284h37m-12-12 12 12-12 12"/>
+  </g>
+  <rect x="32" y="154" width="328" height="260" rx="16" fill="white" stroke="#cbd8ce" stroke-width="2"/>
+  <rect x="420" y="154" width="340" height="260" rx="16" fill="#123e35"/>
+  <rect x="820" y="154" width="328" height="260" rx="16" fill="white" stroke="#cbd8ce" stroke-width="2"/>
+
+  <g stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <path stroke="#225b4c" d="M56 178h18l10 10v24H56z M74 178v10h10 M63 195h14m-14 8h14"/>
+    <path stroke="#eaf1bb" d="M444 186l17-9 17 9v18l-17 9-17-9z M444 186l17 9 17-9 M461 195v18 M453 181l17 9"/>
+    <path stroke="#225b4c" d="M844 178v33h35 M853 202v-8m10 8v-22m10 22v-14"/>
+  </g>
+  <g font-size="16" font-weight="700" letter-spacing="1.5" fill="#225b4c">
+    <text x="99" y="201">ÅBENT INDKØB</text>
+    <text x="493" y="201" fill="#eaf1bb">FEM ROLLER</text>
+    <text x="894" y="201">FÆLLESLAGER</text>
+  </g>
+  <g font-size="27" font-weight="700">
+    <text x="56" y="254">C5-prøvefil</text>
+    <text x="444" y="254" fill="white">MB FOODs lagerapp</text>
+    <text x="844" y="254">Grafana</text>
+  </g>
+  <g font-size="21">
+    <text x="56" y="294">
+      <tspan>Filen viser vare, antal,</tspan>
+      <tspan x="56" dy="29">leverandør og forventet</tspan>
+      <tspan x="56" dy="29">leveringsdato for hvert</tspan>
+      <tspan x="56" dy="29">åbent indkøb.</tspan>
+    </text>
+    <text x="444" y="294" fill="white">
+      <tspan>Indkøberen godkender</tspan>
+      <tspan x="444" dy="29">købet. Kasserne tæller</tspan>
+      <tspan x="444" dy="29">først med på lageret, når</tspan>
+      <tspan x="444" dy="29">de er modtaget.</tspan>
+    </text>
+    <text x="844" y="294">
+      <tspan>Grafana læser et udtræk</tspan>
+      <tspan x="844" dy="29">fra PostgreSQL og viser,</tspan>
+      <tspan x="844" dy="29">hvilke varer vi skal</tspan>
+      <tspan x="844" dy="29">bestille først.</tspan>
+    </text>
+  </g>
+
+  <rect x="32" y="435" width="1116" height="100" rx="14" fill="#e7f2e7"/>
+  <g fill="#123e35">
+    <text x="56" y="475" font-size="23" font-weight="700">I øvelsen bliver linjen C5-4711/1 til indkøb I40002 i lagerappen.</text>
+    <text x="56" y="509" font-size="21">De 200 kasser fiskefilet er prøvedata. Øvelsen ændrer hverken fælleslageret eller tallene i Grafana.</text>
+  </g>
+
+  <text x="32" y="580" font-size="23" font-weight="700">Mulige forbindelser, som endnu ikke er bygget</text>
+  <g stroke="#778da1" stroke-width="2" stroke-dasharray="7 6" fill="none">
+    <rect x="32" y="600" width="545" height="88" rx="14"/>
+    <rect x="603" y="600" width="545" height="88" rx="14"/>
+  </g>
+  <g font-size="21">
+    <text x="56" y="635" font-weight="700" fill="#395d7e">MCL · Håndscanner</text>
+    <text x="56" y="664">Scan partimærket direkte ind i lagerappen.</text>
+    <text x="627" y="635" font-weight="700" fill="#395d7e">WooCommerce · Webshop</text>
+    <text x="627" y="664">Hent kundens ordre, så Salg sparer indtastning.</text>
+  </g>
+</svg>
