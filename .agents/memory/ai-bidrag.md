@@ -2,6 +2,12 @@
 
 Gruppen bruger Codex til kode, prøver, vejledning og Kanban. Gruppemedlemmerne står for beslutninger, egen afprøvning og godkendelser.
 
+## Start demoen og find en gemt handel
+
+I forbindelse med [gruppens gennemgang i #32](https://github.com/nixhajete09/Eksamen-OKIT/issues/32) forkortede Codex forsiden og samlede eksemplerne om [fælleslageret](../../docs/faelles-lager.md) og [driften](../../docs/drift.md) i hver sin vejledning.
+
+De 79 lokale prøver bestod. Codex fulgte de fem roller i Brave og åbnede den gemte handel fra K28475 via O58329 til B60001 som både Salg og Økonomi. Lageransvarlig fik afvist adgang til kunden. Gruppens egen vurdering står på opgaven.
+
 ## Fra C5 til betaling
 
 I [opgave #83](https://github.com/nixhajete09/Eksamen-OKIT/issues/83) gjorde Codex C5-prøvefilen til første valg i øvelsen og opdaterede guiderne og designbillederne. Varemodtageren kan nu rette en forkert dato uden at miste C5-nummeret. Den manuelle bestilling kan stadig prøves separat.
