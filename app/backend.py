@@ -2,13 +2,14 @@
 import hashlib
 import json
 import re
+from calendar import monthrange
 from contextlib import nullcontext
 from datetime import date
 from uuid import UUID
 
 from sqlalchemy import Connection, func, select, text
 
-from . import analytics, purchasing
+from . import analytics, c5, purchasing
 from . import models as db
 from .domain import SalesOrder, StorageLocation
 from .security import ROLES
@@ -78,7 +79,7 @@ QUERIES = {
         ) s ON s.product_id = p.id""",
     "indkoeb": """
         SELECT i.id, p.name AS title, p.supplier, i.product_id, i.ordered, i.created_at,
-               i.delivery_date, i.sale_date, i.expires_on,
+               i.c5_reference, i.delivery_date, i.sale_date, i.expires_on,
                i.sale_date + greatest(0, :today - i.delivery_date) AS required_until,
                coalesce(l.received, 0) AS received
         FROM mb_purchases i JOIN mb_products p ON p.id = i.product_id
@@ -208,19 +209,25 @@ def _purchase_plan(conn, role, month):
         raise Problem(403, "Kun indkøberen kan se og godkende indkøbsforslag.")
     if not re.fullmatch(r"[1-9]|1[0-2]", str(month)):
         raise Problem(422, "Vælg en måned fra januar til december.")
-    incoming, batches = {}, {}
     today = _today(conn)
+    incoming, batches = _supply(conn, lambda code: purchasing.delivery_date(code, int(month), today))
+    # Kun øvelsens forbindelse bruger større mængder, både ved visning og ved køb.
+    scale = conn.get_execution_options().get("demo_scale", 1)
+    return purchasing.plan(_rows(conn, "vare"), incoming, int(month), scale=scale, today=today, batches=batches)
+
+
+def _supply(conn, delivery):
+    """Hvilke partier og åbne indkøb er til rådighed ved næste levering?"""
+    incoming, batches = {}, {}
     for lot in _rows(conn, "parti", "quantity > 0 AND status <> 'Til kontrol' AND expires_on >= :today"):
         batches.setdefault(lot["product_id"], []).append((lot["expires_on"], lot["quantity"]))
     for order in _rows(conn, "indkoeb", "ordered > received"):
         product = order["product_id"]
         incoming[product] = incoming.get(product, 0) + order["remaining"]
-        start = purchasing.delivery_date(product, int(month), today)
+        start = delivery(product)
         if order["expires_on"] and order["delivery_date"] and order["delivery_date"] <= start.isoformat():
             batches.setdefault(product, []).append((order["expires_on"], order["remaining"]))
-    # Kun øvelsens forbindelse bruger større mængder, både ved visning og ved køb.
-    scale = conn.get_execution_options().get("demo_scale", 1)
-    return purchasing.plan(_rows(conn, "vare"), incoming, int(month), scale=scale, today=today, batches=batches)
+    return incoming, batches
 
 
 def purchase_plan(engine, role, month):
@@ -262,7 +269,7 @@ def search(engine, role, query=""):
     with engine.connect() as conn:
         for kind in kinds:
             columns = {
-                "vare": "supplier", "indkoeb": "supplier", "parti": "product, location, status",
+                "vare": "supplier", "indkoeb": "supplier, c5_reference", "parti": "product, location, status",
                 "ordre": "customer", "betaling": "'B' || id", "kunde": "title",
             }[kind]
             condition = f"position(lower(:q) in lower(concat_ws(' ', :prefix || CAST(id AS text), title, {columns}))) > 0"
@@ -409,17 +416,111 @@ def _buy(conn, role, fields):
         raise Problem(409, "Antallet passer ikke længere til forslaget. Åbn overblikket igen før køb.")
     if not proposal["can_buy"]:
         raise Problem(409, "Købet er stoppet. Varen kan ikke forventes solgt inden udløb.")
-    number = conn.scalar(db.purchases.insert().values(
-        product_id=_number("vare", proposal["product_id"]), ordered=proposal["quantity"],
-        delivery_date=date.fromisoformat(proposal["delivery_date"]),
-        sale_date=date.fromisoformat(proposal["sale_date"]), expires_on=date.fromisoformat(proposal["expires_on"]),
-    ).returning(db.purchases.c.id))
     month = purchasing.MONTHS[plan["month"] - 1]
     # Andre roller må følge købet på kortet. Prognosen er kun til indkøberen.
     message = (f'Bestilte {_boxes(proposal["quantity"])} {proposal["product"].lower()} hos {proposal["supplier"]} '
                f'til {month} {plan["year"]} efter indkøbsassistentens forslag.')
+    return _save_purchase(conn, role, proposal, message)
+
+
+def _save_purchase(conn, role, proposal, message, *, reference=None):
+    number = conn.scalar(db.purchases.insert().values(
+        product_id=_number("vare", proposal["product_id"]), ordered=proposal["quantity"],
+        delivery_date=date.fromisoformat(proposal["delivery_date"]), c5_reference=reference,
+        sale_date=date.fromisoformat(proposal["sale_date"]), expires_on=date.fromisoformat(proposal["expires_on"]),
+    ).returning(db.purchases.c.id))
     _record(conn, role, message, _id("indkoeb", number), proposal["product_id"])
     return _result("indkoeb", number, message)
+
+
+def c5_sample(engine):
+    """Et realistisk eksempel fra dagens plan. Samme prøvefil kan vises igen efter gem."""
+    today = purchasing.today_dk()
+    order = f"C5-{today:%Y%m%d}"
+    with engine.connect() as conn:
+        prior = _rows(conn, "indkoeb", "c5_reference = :ref", ref=order + "/1")
+        if prior:
+            item = prior[0]
+            return c5.Line(order, 1, item["product_id"], item["supplier"], item["ordered"],
+                           date.fromisoformat(item["delivery_date"]))
+        # Brug den måned, hvor varerne faktisk kommer, også ved levering efter nytår.
+        for product in reversed(_rows(conn, "vare")):
+            code = product["id"]
+            day = purchasing.delivery_date(code, 12, today)
+            _, batches = _supply(conn, lambda _, day=day: day)
+            _, _, needed = _c5_need(conn, product, day, batches.get(code, []))
+            if needed:
+                return c5.Line(order, 1, code, product["supplier"], needed, day)
+    raise Problem(409, "Behovet er dækket. Vælg øvelsen med 200 kasser i stedet.")
+
+
+def _c5_need(conn, product, day, batches):
+    target = purchasing.models(day.year)[product["id"]]["forecast"][day.month - 1]
+    target *= conn.get_execution_options().get("demo_scale", 1)
+    usable, _, needed = purchasing.coverage(batches, day, monthrange(day.year, day.month)[1],
+                                            target, product["reserved"])
+    return target, usable, needed
+
+
+def _c5_purchase(conn, line, product, batches):
+    """C5 oplyser leveringsdatoen. Assistenten vurderer holdbarhed ved netop den levering."""
+    day = line.delivery
+    if not 0 <= (day - _today(conn)).days <= 365:
+        raise Problem(422, f"{line.reference}. Vælg en levering fra i dag og højst 365 dage frem.")
+    code = line.product_id
+    target, usable, needed = _c5_need(conn, product, day, batches)
+    if line.quantity > needed:
+        raise Problem(409, f"{line.reference}. Vi mangler kun {needed} kasser. Tjek antal og enhed i filen.")
+    dates = purchasing.delivery_plan(code, day.month, day, line.quantity, target, delivery=day,
+                                     batches=usable, reserved=product["reserved"])
+    if not dates["can_buy"]:
+        raise Problem(409, f"{line.reference}. Varen kan ikke forventes solgt inden udløb. Tjek antal og dato.")
+    return {"product_id": code, "product": product["title"], "quantity": line.quantity, **dates}
+
+
+def c5_dates(rows):
+    return ",".join(f'{row["sale_date"]}/{row["expires_on"]}' for row in rows)
+
+
+def c5_orders(conn, role, lines, *, save=False, expected_dates=None):
+    """Tjek igen ved godkendelse. Gem alle nye linjer samlet eller ingen af dem."""
+    if role != WRITE["buy"]:
+        raise Problem(403, "Kun indkøberen må læse C5-filer.")
+    if save:
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('mbfood.platform.write'))"))
+    products = {p["id"]: p for p in _rows(conn, "vare")}
+    rows = []
+    pending = {}
+    for line in sorted(lines, key=lambda row: row.delivery):
+        product = products.get(line.product_id)
+        if not product or product["supplier"] != line.supplier:
+            raise Problem(422, f"{line.reference}. Varenummer og leverandør skal passe til samme vare i appen.")
+        prior = _rows(conn, "indkoeb", "c5_reference = :ref", ref=line.reference)
+        if prior:
+            order = prior[0]
+            if (order["product_id"], order["ordered"], order["delivery_date"]) != (
+                    line.product_id, line.quantity, line.delivery.isoformat()):
+                raise Problem(409, f"{line.reference} findes med andre oplysninger. Tjek det oprindelige indkøb.")
+            rows.append({"line": line, "product": order["title"], "path": order["path"], "id": order["id"],
+                         "sale_date": order["sale_date"], "expires_on": order["expires_on"], "existing": True})
+            continue
+        _, batches = _supply(conn, lambda _, day=line.delivery: day)
+        before = pending.setdefault(line.product_id, [])
+        proposal = _c5_purchase(conn, line, product, batches.get(line.product_id, []) + before)
+        before.append((proposal["expires_on"], line.quantity))
+        rows.append({"line": line, "existing": False, **proposal})
+
+    if save:
+        if expected_dates is not None and c5_dates(rows) != expected_dates:
+            raise Problem(409, "Datoerne har ændret sig. Vis filen igen, og tjek holdbarheden.")
+        for row in rows:
+            if not row["existing"]:
+                ref = row["line"].reference
+                message = f'Indlæste {_boxes(row["quantity"])} fra {ref} i en simuleret C5-fil.'
+                row.update(_save_purchase(conn, role, row, message, reference=ref))
+        if not conn.get_execution_options().get("demo_scale"):
+            analytics.refresh(conn, _purchase_plan(conn, role, 12))
+    return rows
 
 
 def _expiry(value):

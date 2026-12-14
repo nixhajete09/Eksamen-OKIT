@@ -29,6 +29,9 @@
           <a href="/{% if plan_month and role == 'indkoeb' %}?maaned={{ plan_month }}{% endif %}"
              class="{{ 'on' if active == 'start' }}">{{ icon('home') }}Overblik</a>
           <a href="/Demo">{{ icon('play') }}Prøv min rolle</a>
+          {% if role == 'indkoeb' %}
+            <a href="/C5" class="{{ 'on' if active == 'c5' }}">{{ icon('receipt') }}Indlæs fra C5</a>
+          {% endif %}
           {% for k in access[role] %}
             <a href="/{{ kinds[k][0] }}" class="{{ 'on' if active == k }}">{{ icon(kinds[k][2]) }}{{ plural[k] }}</a>
           {% endfor %}

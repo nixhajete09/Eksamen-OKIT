@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% from 'ui.html' import icon, brand, illustration, route %}
 {% set login_screen = true %}
-{% set journey = next_path == '/Demo' %}
+{% set journey = next_path in ['/Demo', '/Demo?c5=1'] %}
 {% set number = (roles.keys()|list).index(selected) + 1 %}
 {% block title %}{{ roles[selected] if journey else 'Vælg arbejdsplads' }}{% endblock %}
 
@@ -43,7 +43,7 @@
         </div>
         {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
         <form class="stack demo-login" action="/login" method="post">
-          {{ fields(selected, '/Demo') }}
+          {{ fields(selected, next_path) }}
           {% if not demo %}
             <label>Adgangskode til {{ roles[selected] }}
               <input type="password" name="password" autocomplete="current-password" required>

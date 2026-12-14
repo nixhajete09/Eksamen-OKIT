@@ -24,6 +24,8 @@ Du skal bruge Docker med Compose, Python 3 og OpenSSL. Åbn projektmappen og kø
 | Salg | 1–2 min. | Reservér 120 kasser fiskefilet til Havnekøkkenet. Ved udlevering foreslår appen `FISK-02`, fordi det udløber før `FISK-01`. Udlevér kasserne. Der er 80 tilbage i partiet og 120 i alt. |
 | Økonomi | 1–2 min. | Tjek, at alle 120 kasser på `O58330` er udleveret, og at indbetalingen er på 30.000 kr. Markér betaling `B60002` som betalt. |
 
+**Hvis indkøbet allerede findes i C5**, så vælg **Eller indlæs 200 kasser fra en C5-fil** ved indkøberens forslag. Klik på **Vis prøvefil** og **Godkend i øvelsen**. Varemodtageren kan nu genkende `C5-4711/1` på indkøb `I40002`. Fortsæt med samme følgeseddel og de øvrige fire roller.
+
 Vil du kun øve din del? Log ind under **Fælles lager**, og vælg **Prøv min rolle** på overblikket. Øvelsen genskaber de foregående trin og ændrer aldrig det fælles lager.
 
 [Se designet fra login til betaling](http://127.0.0.1:8200/design) uden login. Du kan også vælge `GET /design` i [Swagger](http://127.0.0.1:8200/docs) og angive `side` fra 1 til 6. Siderne er offentlige og viser faste skærmbilleder med prøvedata, som gruppen kan opdatere.
@@ -45,6 +47,14 @@ node "$mappe/design.mjs"
 Gennemse [alle seks sider](http://127.0.0.1:8200/design) og medtag billederne i `app/static/design/` i samme PR. Siden er offentlig. Brug kun øvelsens opdigtede handel. På Azure ligger gennemgangen på samme adresse som appen med `/design` til sidst.
 
 </details>
+
+## Prøv et åbent indkøb fra C5 på fælleslageret
+
+Vi simulerer en eksport fra Microsoft Dynamics C5 med en CSV-fil. Brug kun opdigtede oplysninger. Der er ingen direkte forbindelse til C5, og appen sender ingen bestilling til leverandøren.
+
+1. Log ind som **Indkøber** under **Fælles lager**. Vælg **Indlæs fra C5** og **Hent prøvefilen som CSV**. Antallet følger lagerets behov og kan derfor afvige fra øvelsens 200 kasser.
+2. Vælg filen og tryk på **Vis indhold**. Sammenlign vare, antal, levering, forventet salg og holdbarhed. Først når du trykker **Gem**, ser varemodtageren købet. Kasserne er nu på vej. De tæller først med på lageret, når varemodtageren registrerer dem.
+3. Vælg samme fil igen. Appen viser det eksisterende indkøb. Hvis du ændrer enheden fra `BOX` til `KG`, stopper appen hele filen, så du kan rette den.
 
 ## Hvad skal vi købe til det fælles lager?
 

@@ -113,10 +113,17 @@ def usable_batches(batches, delivery, days, target, reserved):
     return usable
 
 
-def delivery_plan(code, month, today, quantity, target, *, batches=(), reserved=0):
+def coverage(batches, delivery, days, target, reserved):
+    """Samme behov for nye kasser i appen og ved kontrol af en C5-linje."""
+    usable = usable_batches(batches, delivery, days, target, reserved)
+    covered = sum(boxes for _, boxes in usable)
+    return usable, covered, max(0, target + reserved - covered)
+
+
+def delivery_plan(code, month, today, quantity, target, *, batches=(), reserved=0, delivery=None):
     terms = delivery_terms(code)
     lead = timedelta(days=terms["lead_days"])
-    delivery = delivery_date(code, month, today)
+    delivery = delivery or delivery_date(code, month, today)
     expires = delivery + timedelta(days=terms["shelf_days"])
 
     # Kasser med kortere eller samme holdbarhed står først i køen. Allerede
@@ -158,10 +165,8 @@ def plan(products, incoming, month, *, batches, scale=1, today=None):
             december = model["sales"][-1] if today.year - 1 == YEARS[-1] else models(today.year - 1)[code]["forecast"]
             previous = december[-1] * scale
         on_order = incoming.get(code, 0)
-        usable = usable_batches(batches.get(code, ()), delivery_date(code, month, today),
-                                monthrange(today.year, month)[1], target, product["reserved"])
-        covered = sum(boxes for _, boxes in usable)
-        needed = max(0, target + product["reserved"] - covered)
+        usable, covered, needed = coverage(batches.get(code, ()), delivery_date(code, month, today),
+                                           monthrange(today.year, month)[1], target, product["reserved"])
         items.append({
             "product_id": code, "product": product["title"], "supplier": product["supplier"],
             "stock": product["stock"], "reserved": product["reserved"], "held": product["held"],

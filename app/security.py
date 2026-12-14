@@ -1,4 +1,5 @@
 """De fem lokale prøvekonti og deres tidsbegrænsede login."""
+import base64
 import hashlib
 import hmac
 import os
@@ -27,6 +28,21 @@ def _signature(body: str) -> str:
     if len(key) < 32:
         raise RuntimeError("Start løsningen med en MBFOOD_SESSION_KEY på mindst 32 tegn.")
     return hmac.new(key.encode(), body.encode("ascii"), hashlib.sha256).hexdigest()
+
+
+def seal_preview(content: bytes, csrf: str, exercise: bool, dates: str) -> str:
+    """Bind de viste C5-linjer til samme login og samme lager uden at gemme filen."""
+    data = base64.urlsafe_b64encode(content).decode("ascii")
+    body = f"{data}.{dates}"
+    return body + "." + _signature(f"c5.{csrf}.{exercise}.{body}")
+
+
+def open_preview(value: str, csrf: str, exercise: bool) -> tuple[bytes, str]:
+    body, _, signature = value.rpartition(".")
+    if not value.isascii() or not hmac.compare_digest(signature, _signature(f"c5.{csrf}.{exercise}.{body}")):
+        raise ValueError("Vis filen igen, før du godkender den.")
+    data, _, dates = body.partition(".")
+    return base64.urlsafe_b64decode(data), dates
 
 
 def new_session(role: str) -> str:
