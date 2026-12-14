@@ -4,6 +4,12 @@ MB FOOD køber fiskefilet hos Nordhavn Fisk og sælger kasserne videre til Havne
 
 **Skal I vise løsningen på Azure?** [Start, vis de fem roller og sluk igen](ops/azure/demo.md). Her finder I også beskeder til jeres AI.
 
+## Sådan brugte vi AI til at udvikle MB FOOD
+
+Vi brugte Codex-appen til at skrive størstedelen af koden. Vi beskrev en opgave, og Codex kunne selv læse og ændre flere filer, køre tests og rette fejl. Det kaldes agentisk udvikling. Vi valgte, hvad appen skulle kunne, afprøvede løsningen og tog stilling til ændringerne på GitHub.
+
+Vi arbejdede primært fra Johans computer for at bevare sammenhængen i samtaler, beslutninger og fejlrettelser. [AI-deklarationen](docs/ai-deklaration.md) forklarer arbejdsdelingen, modellerne og værktøjerne. [AI-loggen](.agents/memory/ai-bidrag.md) viser konkrete ændringer og prøver.
+
 ## Åbn platformen lokalt
 
 Du skal bruge Docker med Compose, Python 3 og OpenSSL. Åbn projektmappen og kør:
