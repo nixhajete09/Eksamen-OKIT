@@ -73,3 +73,9 @@ Alle 51 lokale Docker-prøver bestod. Vi prøvede blandt andet samme plads med s
 I [opgave #72](https://github.com/nixhajete09/Eksamen-OKIT/issues/72) rettede Codex prognosen, købsforslaget, Swagger og Grafana. Fælleslageret følger nu det danske kalenderår. Øvelsen bruger stadig 200 kasser og faste datoer i 2026.
 
 Alle 56 lokale Docker-prøver bestod. I en separat lokal prøve med simuleret dato og rigtige Grafana-paneler viste decemberplanen 139 kasser efter bestillingen i 2026 og 176 til december 2027 efter nytår. De 16 kasser på lager og 20 på vej udløb før den nye salgsperiode. En gammel formular blev afvist. Prøven ændrede ingen data i Azure.
+
+## Åbne indkøb fra en simuleret C5-fil
+
+I [opgave #74](https://github.com/nixhajete09/Eksamen-OKIT/issues/74) tilføjede Codex en CSV-import til indkøberen. Indkøberen ser varen, antallet og datoerne før godkendelse. Varemodtageren kan se C5-nummeret på det nye indkøb. Filformatet er et eksempel med opdigtede data.
+
+Alle 76 lokale Docker-prøver bestod. De dækker blandt andet dubletter, forkerte enheder, ændrede salgsdatoer og afvist adgang for lageransvarlig. I Brave fulgte Codex øvelsens 200 kasser fra C5-4711/1 gennem de fem roller. Salg udleverede 120 kasser fra FISK-02, og Økonomi registrerede 30.000 kr. Øvelsen holdt handlen adskilt fra fælleslageret.

@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% from 'ui.html' import date_dk, icon %}
+{% set mode = '?oevelse=1' if exercise else '' %}
+{% block title %}Indlæs fra C5{% endblock %}
+{% block styles %}<link href="{{ assets['demo.css'] }}" rel="stylesheet">{% endblock %}
+{% block body %}
+  <div class="demo-intro">
+    <a class="next" href="{{ '/Demo' if exercise else '/' }}">‹ {{ 'Start øvelsen forfra' if exercise else 'Mit overblik' }}</a>
+    <span>{{ icon('role-indkoeb') }} Indkøber · {{ 'Øvelse med 200 kasser' if exercise else 'Fælles lager' }}</span>
+  </div>
+  <div class="recordhead">
+    <span class="bigicon">{{ icon('receipt') }}</span>
+    <div>
+      <p class="eyebrow">Simuleret C5 · Åbne indkøb</p>
+      <h1>{{ ('Indkøb gemt' if new_count else 'Allerede indlæst') if saved else
+             ('Tjek indkøbet' if rows else 'Indlæs fra C5') }}</h1>
+    </div>
+  </div>
+  {% if error %}<p role="alert" class="notice">{{ error }} Ingen nye indkøb er gemt.</p>{% endif %}
+  {% if not rows %}
+    <p>Her kan du hente køb, der allerede er bestilt. Du ser indholdet, før du godkender.
+       Ingen oplysninger sendes til C5 eller leverandøren.</p>
+    <div class="split">
+      <section class="panel action">
+        <h2>{{ icon('play') }} Brug prøvefilen</h2>
+        {% if exercise %}
+          <p>Nordhavn Fisk leverer 200 kasser fiskefilet den 1. december 2026. Øvelsen ændrer ikke fælleslageret.</p>
+        {% else %}
+          <p>Prøv et indkøb fra decemberplanen. Når du godkender, kan varemodtageren se indkøbet på fælleslageret.</p>
+        {% endif %}
+        <form action="/C5/vis{{ mode }}" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button name="eksempel" value="1" class="primary">Vis prøvefil {{ icon('arrow') }}</button>
+        </form>
+        <p class="demo-intro"><a href="/C5/eksempel.csv{{ mode }}" download>Hent prøvefilen som CSV</a></p>
+      </section>
+      <section class="panel">
+        <h2>Vælg en fil fra computeren</h2>
+        <p class="muted">{{ 'Vælg filen med de 200 kasser fra øvelsen.' if exercise else 'Brug kun opdigtede data og samme kolonner som i prøvefilen.' }}</p>
+        <form class="stack" action="/C5/vis{{ mode }}" method="post" enctype="multipart/form-data">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label>CSV-fil · højst 16 KB og 20 linjer
+            <input type="file" name="fil" accept=".csv,text/csv" required>
+          </label>
+          <button class="primary">Vis indhold {{ icon('arrow') }}</button>
+        </form>
+      </section>
+    </div>
+    {% if not exercise %}<a class="next" href="/C5?oevelse=1">{{ icon('play') }} Prøv med 200 kasser uden at ændre fælleslageret</a>{% endif %}
+  {% else %}
+    {% if saved or not new_count %}
+      <p class="saved" role="status">{{ icon('check') }}
+        {% if new_count %}Varemodtageren kan nu se de nye indkøb. Varerne er på vej. De tæller først på lageret ved modtagelse.
+        {% else %}Alle linjer findes allerede. Du kan åbne det oprindelige indkøb nedenfor.{% endif %}</p>
+    {% else %}
+      <p>{{ 'Du øver dig med prøvedata.' if exercise else 'Tjek antal og datoer, før du gemmer på fælleslageret.' }}
+         Ingen kasser lægges på lager ved godkendelse.</p>
+    {% endif %}
+    {% for row in rows %}
+      <section class="panel">
+        <div class="sectionhead">
+          <h2>{{ row.product }} · {{ row.line.quantity }} {{ 'kasse' if row.line.quantity == 1 else 'kasser' }}</h2>
+          <span class="tag">{{ 'Findes allerede' if row.existing else ('Gemt' if saved else 'Nyt indkøb') }}</span>
+        </div>
+        <p class="muted">{{ row.line.supplier }} · {{ row.line.product_id }} · {{ row.line.reference }}</p>
+        <dl class="facts">
+          <div><dt>Forventet levering</dt><dd>{{ date_dk(row.line.delivery.isoformat()) }}</dd></div>
+          <div><dt>Forventet udsolgt</dt><dd>{{ date_dk(row.sale_date) }}</dd></div>
+          <div><dt>Lovet holdbarhed til</dt><dd>{{ date_dk(row.expires_on) }}</dd></div>
+        </dl>
+        {% if row.path %}<a class="next" href="{{ row.path }}">Åbn indkøb {{ row.id }} {{ icon('arrow') }}</a>{% endif %}
+      </section>
+    {% endfor %}
+    <div class="demo-intro">
+      {% if not saved and new_count %}
+        <form action="/C5/godkend{{ mode }}" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="visning" value="{{ preview }}">
+          <button class="primary">{{ icon('check') }}
+            {{ 'Godkend i øvelsen' if exercise else 'Gem ' ~ new_count ~ (' nyt indkøb' if new_count == 1 else ' nye indkøb') }}
+          </button>
+        </form>
+      {% endif %}
+      <a class="next" href="/C5{{ mode }}">Vælg en anden fil</a>
+    </div>
+  {% endif %}
+{% endblock %}

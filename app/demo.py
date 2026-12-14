@@ -1,10 +1,14 @@
 """En fast øvehandel. Hvert trin kan vises igen, også midt i forløbet."""
+from contextlib import contextmanager
+from datetime import date
+
 from sqlalchemy import text
 
-from . import backend, models
+from . import backend, c5, models
 
 # I øvelsen svarer hvert salgstal i modellen til ti kasser.
 SCALE = 10
+C5_SAMPLE = c5.Line("C5-4711", 1, "V10001", "Nordhavn Fisk", 200, date(2026, 12, 1))
 
 # Hver rolle har to handlinger og ser derefter resultatet på det tredje kort.
 STEPS = {
@@ -31,7 +35,18 @@ TRADE = {
 }
 
 
-def exercise(engine, role, action=None, fields=None):
+@contextmanager
+def practice_stock(engine):
+    with engine.connect().execution_options(demo_scale=SCALE) as conn:
+        # Kun forbindelsens egne, midlertidige tabeller er synlige. Ved lukning
+        # rulles hele forsøget tilbage, også hvis en handling giver en fejl.
+        conn.execute(text("SET LOCAL search_path TO pg_temp"))
+        models.metadata.create_all(conn, checkfirst=False)
+        models.seed(conn, scale=SCALE)
+        yield conn
+
+
+def exercise(engine, role, action=None, fields=None, *, from_c5=False):
     steps = STEPS[role]
     if action is not None and action not in steps:
         raise backend.Problem(403, "Vælg en opgave til din egen rolle.")
@@ -51,16 +66,13 @@ def exercise(engine, role, action=None, fields=None):
         else:
             step += 1
 
-    with engine.connect().execution_options(demo_scale=SCALE) as conn:
-        # Kun forbindelsens egne, midlertidige tabeller er synlige. Ved lukning
-        # rulles hele forsøget tilbage, også hvis en handling giver en fejl.
-        conn.execute(text("SET LOCAL search_path TO pg_temp"))
-        models.metadata.create_all(conn, checkfirst=False)
-        models.seed(conn, scale=SCALE)
+    with practice_stock(engine) as conn:
         for person, tasks in STEPS.items():
             # Genskab kun de aftalte trin. Ingen frie felter eller roller fra browseren.
             for task in (tasks[:step] if person == role else tasks):
-                if task in TRADE:
+                if task == "buy" and from_c5:
+                    backend.c5_orders(conn, person, [C5_SAMPLE], save=True)
+                elif task in TRADE:
                     backend.HANDLERS[task](conn, person, TRADE[task])
             if person == role:
                 break
@@ -72,7 +84,7 @@ def exercise(engine, role, action=None, fields=None):
     index = roles.index(role)
     return {
         "data": data, "item": item, "step": step, "error": error, "exercise": True, "position": index + 1,
-        "attempt": attempt,
+        "attempt": attempt, "from_c5": from_c5,
         "label_date": TRADE["receive"]["expires_on"],
         "action": steps[step] if step < 2 else None,
         "next_role": roles[index + 1] if index + 1 < len(roles) else None,

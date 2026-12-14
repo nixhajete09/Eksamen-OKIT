@@ -5,6 +5,7 @@ Medarbejderne bruger samme FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gem
 ```mermaid
 flowchart LR
    F[Salgsprognose og lager] --> G[Indkøber godkender]
+   C[Simuleret C5-fil] --> G
    F --> D[Decemberplan i Grafana]
    G --> I
    I[Indkøbsordre] --> P[Lagerparti]
@@ -13,6 +14,8 @@ flowchart LR
    O --> U
    O --> B[Betaling]
 ```
+
+**Åbne indkøb fra C5.** Indkøberen kan indlæse et køb, der allerede er bestilt. [Filkontrollen](app/c5.py) læser højst 20 linjer i en CSV-fil på op til 16 KB. Hver linje bliver til ét indkøb. Ordrenummer og linjenummer danner en fælles nøgle, fx `C5-4711/1`, så samme linje kun kan gemmes én gang. Ved godkendelse tjekker appen behov og holdbarhed igen. Den gemmer alle nye køb, historik og indkøbstal samlet. Hvis én linje fejler, gemmer den ingen af dem.
 
 ## Hvor ligger ansvaret?
 

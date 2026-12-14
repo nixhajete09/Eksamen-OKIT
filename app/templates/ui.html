@@ -33,6 +33,10 @@
 
 {% macro storage_info(item) -%}
   {% if item.kind == 'indkoeb' %}
+    {% if item.c5_reference %}
+      <div><dt>C5-ordre og linje</dt><dd>{{ item.c5_reference }}</dd></div>
+      <div><dt>Forventet levering</dt><dd>{{ date_dk(item.delivery_date) }}</dd></div>
+    {% endif %}
     {% if item.sale_date %}<div><dt>Forventet udsolgt</dt><dd>{{ date_dk(item.sale_date) }}</dd></div>{% endif %}
     {% if item.expires_on %}<div><dt>Lovet holdbarhed til</dt><dd>{{ date_dk(item.expires_on) }}</dd></div>{% endif %}
   {% elif item.kind == 'parti' %}

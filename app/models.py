@@ -44,6 +44,7 @@ purchases = Table(
     "mb_purchases", metadata, primary(40002),
     Column("product_id", ForeignKey(products.c.id), nullable=False),
     Column("ordered", Integer, CheckConstraint("ordered > 0"), nullable=False),
+    Column("c5_reference", String(20)),
     Column("delivery_date", Date),
     Column("sale_date", Date),
     Column("expires_on", Date),
@@ -105,8 +106,11 @@ def initialize(engine):
         metadata.create_all(conn)
         # Bevar gamle partier uden at opfinde en udløbsdato. Lageret skal se mærkningen først.
         conn.execute(text("ALTER TABLE mb_purchases ADD COLUMN IF NOT EXISTS delivery_date date, "
+                          "ADD COLUMN IF NOT EXISTS c5_reference varchar(20), "
                           "ADD COLUMN IF NOT EXISTS sale_date date, "
                           "ADD COLUMN IF NOT EXISTS expires_on date"))
+        # Manuelle køb har ingen C5-nøgle. De eksisterende køb bevares.
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS mb_purchases_c5 ON mb_purchases (c5_reference)"))
         conn.execute(text("ALTER TABLE mb_lots ADD COLUMN IF NOT EXISTS expires_on date"))
         seed(conn)
 
