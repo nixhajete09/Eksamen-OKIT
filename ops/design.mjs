@@ -1,4 +1,4 @@
-// Kør fra repoets rod efter ./ops/start.sh. Se README for den midlertidige installation af Playwright.
+// Kør fra repoets rod efter ./ops/start.sh. Se docs/drift.md for den midlertidige installation af Playwright.
 import { strict as assert } from 'node:assert'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'

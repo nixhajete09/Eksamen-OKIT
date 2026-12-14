@@ -33,7 +33,7 @@ Den tidligste bestillingsfrist står øverst. Hvis fristerne er ens, kommer vare
 
 ## Hvem får alarmen?
 
-Efter installationen kan I åbne [testindbakken på appmaskinen](http://127.0.0.1:18025) gennem tunnelen ovenfor. Mailpit sender intet videre. [Afprøv alarmen lokalt](../../README.md#hvornår-sender-grafana-en-alarm), så I sparer Azure-kredit og undgår at afbryde fælles drift.
+Efter installationen kan I åbne [testindbakken på appmaskinen](http://127.0.0.1:18025) gennem tunnelen ovenfor. Mailpit sender intet videre. [Afprøv alarmen lokalt](../../docs/drift.md#hvornår-sender-grafana-en-alarm), så I sparer Azure-kredit og undgår at afbryde fælles drift.
 
 Sæt `MBFOOD_GRAFANA_URL=http://localhost:13200` i appmaskinens private `settings.env` før installationen. Så peger links i mailen på [Grafana via tunnelen](http://localhost:13200). Ellers peger de på den lokale port 3200.
 

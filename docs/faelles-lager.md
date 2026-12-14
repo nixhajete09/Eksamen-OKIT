@@ -1,0 +1,88 @@
+# Prøv det fælles lager
+
+[Start appen lokalt](../README.md#start-lokalt), og vælg en rolle under **Fælles lager**. Her arbejder de fem roller med de samme gemte oplysninger. Brug kun opdigtede data. Vil du prøve uden at gemme noget, så vælg **Start demo som indkøber** eller **Prøv min rolle**.
+
+**Se en handel uden at ændre noget.** Log ind som **Salg** eller **Økonomi**, søg efter `K28475`, og vælg kundens nummer. Under **Tilknyttede kort** kan du følge ordren til betalingen.
+
+[Kunde K28475](http://127.0.0.1:8200/Kunder/K28475) → [Ordre O58329](http://127.0.0.1:8200/Ordre/O58329) → [Betaling B60001](http://127.0.0.1:8200/Betalinger/B60001).
+
+Du møder samme adgangskontrol ved direkte links, søgning og handlinger. V står for vare, I for indkøbsordre og P for lagerparti.
+
+## Hvad skal vi købe?
+
+Et nyt lager starter med **4 kasser fiskefilet**. I øvelsen starter vi med 40.
+
+Log ind som **Indkøber** og skift mellem **november** og **december** i søjlediagrammet. I alle ti år med opdigtede salgstal stiger salget af svinekam og stegeflæsk op til jul. Assistenten bruger salgstallene fra 2016–2025 til at skønne salget i det aktuelle kalenderår. Ved nytår skifter både appen og Grafana år. Den guidede øvelse bliver i 2026.
+
+**Regneeksempel fra 13. december 2026.** Tallene her og i handlen nedenfor gælder et nyt fælleslager på den dato. Når I selv prøver, så følg årets forslag og datoerne på jeres egne kort.
+
+| Vare | Forventet salg i november | Forventet salg i december | Købsforslag til december |
+| --- | ---: | ---: | ---: |
+| Svinekam | 44 | 80 | 80 |
+| Stegeflæsk | 33 | 59 | 59 |
+| Fiskefilet | 22 | 24 | 20 |
+| Grønne ærter | 9 | 10 | 0 |
+
+Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 under **Hvordan er forslaget beregnet?** Alle måneder bruger samme lager. **Bestil** gemmer en indkøbsordre på det fælles lager. Ingen besked går til en virkelig leverandør.
+
+## Prøv et åbent indkøb fra C5 på fælleslageret
+
+Er købet allerede bestilt hos leverandøren, så brug prøvefilen. Vil du selv bestille i decemberplanen, så spring dette afsnit over.
+
+Vi simulerer en eksport fra Microsoft Dynamics C5 med en CSV-fil. Brug kun opdigtede oplysninger. Der er ingen direkte forbindelse til C5, og appen sender ingen bestilling til leverandøren.
+
+1. Log ind som **Indkøber** under **Fælles lager**. Vælg **Indlæs fra C5** og **Hent prøvefilen som CSV**. Antallet følger lagerets behov og kan derfor afvige fra øvelsens 200 kasser.
+2. Vælg filen og tryk på **Vis indhold**. Sammenlign vare, antal, levering, forventet salg og holdbarhed. Først når du trykker **Gem**, ser varemodtageren købet. Kasserne er nu på vej. De tæller først med på lageret, når varemodtageren registrerer dem.
+3. Vælg samme fil igen. Appen viser det eksisterende indkøb. Hvis du ændrer enheden fra `BOX` til `KG`, stopper appen hele filen, så du kan rette den.
+
+## Hvad bestiller vi først?
+
+1. Åbn [Indkøb til december i Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue. Log ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i den lokale `.env.platform`.
+2. Før købet viser Grafana **159 kasser** i regneeksemplet. Grafana viser den tidligste bestillingsfrist først. Her har alle tre varer samme frist. Fiskefilet står øverst, fordi den har længst leveringstid.
+3. Har du allerede gemt C5-købet på 20 kasser, så gå til trin 4. Ellers kan du åbne [decemberplanen i MB FOOD](http://127.0.0.1:8200/?maaned=12), vælge **Se datoer** ved fiskefilet og bestille de 20 kasser.
+4. Vent op til 15 sekunder. Nu er der **139 kasser** tilbage at bestille, og svinekam står først. En levering tæller kun med i beregningen, hvis den kan nå frem og blive solgt inden udløb.
+
+Søjlerne sammenligner salget i december 2025 med årets prognose. Året står ved varen. Nederst kan du se, om varen kan holde, til den sidste kasse er solgt. Grafana viser den senest beregnede plan. Den guidede øvelse med 200 kasser bruger egne data og ændrer aldrig tallene her.
+
+**Hvad sker der efter nytår?** I en prøve den 13. januar 2027 har vi stadig 4 kasser fiskefilet, 12 kasser ærter og 20 kasser fiskefilet på vej. Ingen af dem holder til december 2027. Derfor er forslaget hele månedens forventede salg på **176 kasser**. Heraf er 25 fiskefilet, 10 ærter, 81 svinekam og 60 stegeflæsk.
+
+## Hvad kommer til varemodtagelsen i dag?
+
+Log ind som **Varemodtager** på det fælles lager. **Dagens leveringer** viser, hvad der mangler i dag, andre åbne indkøb og de partier, du og dine kolleger har modtaget i dag. Tavlen følger dansk tid. Brug **Opdatér tavlen** for at hente kollegernes seneste registreringer.
+
+Åbn et indkøb for at registrere en levering. Modtager du fx 18 af 20 kasser, viser tavlen 18 modtaget og 2 i rest. Åbn partiet for at tjekke mærke og dato. Forsinkede indkøb og køb uden leveringsdato står under **Andre åbne indkøb**. Ældre partier findes under **Alle modtagne partier**.
+
+## Gennemfør en handel på det fælles lager
+
+Åbn [MB FOOD](http://127.0.0.1:8200). Følg numrene og antallet på dine egne kort. Tabellen viser eksemplet fra december 2026. Ved lokalt login med adgangskode finder du koderne ved `MBFOOD_PASSWORD_…` i din egen `.env.platform`. Hold filen privat.
+
+| Log ind som | Det gør du | Det kan den næste se |
+| --- | --- | --- |
+| Indkøber · `indkoeb` | Vælg december og **Bestil 20 kasser** fiskefilet. Spring dette trin over, hvis du har gemt købet fra C5 eller bestilt dem ovenfor. | En indkøbsordre med I-nummer. Bestillingen giver først lagerbeholdning, når kasserne bliver modtaget. |
+| Varemodtager · `modtagelse` | Åbn indkøbsordren på **Dagens leveringer**, skriv `FISK-02` og modtag 20 kasser. I denne prøve bruger du datoen under **Lovet holdbarhed til** som dato på varen. | Et nyt P-nummer med 20 kasser. Der er nu 24 kasser fiskefilet på lageret, når de 4 fra før tælles med. |
+| Lageransvarlig · `lager` | Åbn det nye parti, angiv `Køl A3` og vælg **Klar til salg**. | De 20 kasser kan nu sælges. Rollen kan ændre partiets lagerplads og status. |
+| Salg · `salg` | Åbn kunden K28475, sælg 6 kasser fiskefilet, og udlevér dem fra det parti, appen foreslår. I dette eksempel er det `FISK-02`. | Den nye O-ordre er udleveret. Der er 14 kasser tilbage i partiet og 18 kasser fiskefilet på hele lageret. Ordren har et link til betalingen. |
+| Økonomi · `oekonomi` | Find samme O-nummer, åbn betalingen og markér den som betalt, når pengene er modtaget. | Betalingen på 1.500 kr. kan genfindes fra både kundeprofilen og ordren. |
+
+Efter udleveringen er der 18 kasser fiskefilet tilbage. For at dække det forventede nye salg på 24 foreslår assistenten nu 6 kasser. Grafana viser **145 kasser** at bestille i alt.
+
+**Prøv også at lave en fejl.** Brug en dato før det forventede salg, eller forsøg at lægge fiskefileten på `Frost B2`. Begge dele bliver afvist. Salg får automatisk det godkendte parti med den tidligste gyldige udløbsdato. Hvis partiet ikke rækker, viser ordren det næste parti efter deludleveringen.
+
+**Har I allerede data fra en tidligere version?** Lageransvarlig skal åbne partier med **Mangler dato**, aflæse mærkningen og registrere udløbsdatoen én gang. Datoen låses, når du gemmer. Hvis I bruger simulerede datoer til fiktive prøvevarer, så skriv det i partiets historik. De kasser tæller først med som salgsklare, når dato og opbevaring er i orden. Tallene i eksemplet gælder et nyt lager.
+
+## Giv besked om en dellevering
+
+På et kunde-, vare-, indkøbs-, parti-, ordre- eller betalingskort kan du vælge **Historik og noter**. Her vises nye handlinger automatisk. En note bliver på det valgte kort og kan læses af alle med adgang til det. Du kan se rollen og tidspunktet på hver opdatering.
+
+Prøv dette på et åbent indkøb, før du modtager alle 20 kasser.
+
+1. Modtag 18 af de 20 kasser som **Varemodtager**. Vælg **Tilbage til dagens leveringer**. Åbn indkøbet, hvor der nu mangler 2 kasser.
+2. Skriv “De sidste to kasser kommer i morgen” under **Historik og noter** og vælg **Gem note**.
+3. Åbn indkøbet som **Indkøber**. Du kan se både modtagelsen og beskeden. Der mangler stadig 2 kasser.
+4. Prøv det samme link som **Økonomi**. Den rolle har ikke adgang til indkøbet.
+
+Du kan også sætte en note på [kunde K28475](http://127.0.0.1:8200/Kunder/K28475#historik) som **Salg**. Brug kun opdigtede oplysninger. Skriv en ny note, hvis en aftale ændrer sig. Historikken viser opdateringer fra det tidspunkt, hvor funktionen blev taget i brug.
+
+I regneeksemplet fra december 2026 kommer 18 af de 20 kasser i dag. Så har vi 22 på lager og 2 på vej. Tilsammen dækker de de forventede 24. Handlerne gemmes også efter en genstart. [Sådan virker prognosen](../ARCHITECTURE.md#hvordan-ved-vi-hvad-vi-skal-købe)
+
+[Til forsiden](../README.md) · [Se reglerne for holdbarhed og valg af parti](../ARCHITECTURE.md#kan-varen-holde-længe-nok)
