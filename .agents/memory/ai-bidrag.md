@@ -2,6 +2,10 @@
 
 Gruppen bruger Codex til kode, prøver, vejledning og Kanban. Gruppemedlemmerne står for beslutninger, egen afprøvning og godkendelser.
 
+## Sådan brugte vi AI i udviklingen
+
+I [opgave #78](https://github.com/nixhajete09/Eksamen-OKIT/issues/78) samlede Codex gruppens beskrivelse af arbejdsdelingen og modellerne i [AI-deklarationen](../../docs/ai-deklaration.md). Codex kontrollerede forfattere og AI-mærkning i Git ved udgivelse #77. Eksemplerne nedenfor beskriver forskellige versioner af appen.
+
 ## Fra gennemgang til Done
 
 Codex opdaterede [arbejdsgangen](https://github.com/nixhajete09/Eksamen-OKIT/issues/41) og tjekkede godkendelser, prøver og fletning i `dev` for PR #34, #36, #38 og #40. Seks opgaver fik et resultat med links til de beståede prøver. Den første Azure-installation og en ny udgivelse følges hver for sig. Brugertesten kræver stadig en observation fra en person, der ser appen for første gang.
