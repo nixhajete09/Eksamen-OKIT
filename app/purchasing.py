@@ -11,7 +11,6 @@ from zoneinfo import ZoneInfo
 MONTHS = ("januar", "februar", "marts", "april", "maj", "juni",
           "juli", "august", "september", "oktober", "november", "december")
 YEARS = tuple(range(2016, 2026))
-PLAN_YEAR = YEARS[-1] + 1
 DEMO_TODAY = date(2026, 11, 19)
 DELIVERY_FILE = Path(__file__).with_name("levering.csv")
 
@@ -37,15 +36,15 @@ def read_sales(path):
     return {product: [series[y] for y in YEARS] for product, series in sales.items()}
 
 
-def forecast(sales):
+def forecast(sales, *, years_ahead=1):
     """Lær én årlig tendens og et sæsonudsving for hver måned for én vare."""
     years = range(len(sales))
     levels = [mean(year) for year in sales]
     slope, intercept = linear_regression(years, levels)
-    next_level = intercept + slope * len(sales)
+    level = intercept + slope * (len(sales) - 1 + years_ahead)
     # Forskellen på fx en typisk december og en typisk måned læres af tallene.
     average = mean(levels)
-    return [max(0, round(next_level + mean(month) - average)) for month in zip(*sales, strict=True)]
+    return [max(0, round(level + mean(month) - average)) for month in zip(*sales, strict=True)]
 
 
 def evaluate(sales):
@@ -60,10 +59,11 @@ def evaluate(sales):
 
 
 @cache
-def models():
+def models(year):
     # Kun det uforanderlige demodatasæt og prognoserne genbruges mellem opslag.
     sales = read_sales(Path(__file__).with_name("demosalg.csv"))
-    return {code: {"test": evaluate(series), "forecast": forecast(series), "sales": series}
+    return {code: {"test": evaluate(series), "sales": series,
+                   "forecast": forecast(series, years_ahead=year - YEARS[-1])}
             for code, series in sales.items()}
 
 
@@ -81,7 +81,7 @@ def read_delivery_terms(path=DELIVERY_FILE):
             ):
                 raise ValueError(f"Tjek leverandørens vilkår for {code}.")
             terms[code] = {"lead_days": int(lead), "shelf_days": int(shelf), "storage": storage}
-    if terms.keys() != models().keys():
+    if terms.keys() != models(DEMO_TODAY.year).keys():
         raise ValueError("Hver vare i salgsprognosen skal have præcis én leverandøraftale.")
     return terms
 
@@ -90,19 +90,40 @@ def delivery_terms(product_id):
     return read_delivery_terms()[product_id]
 
 
+def delivery_date(code, month, today):
+    """Lever ved månedens start eller hurtigst muligt, hvis fristen er passeret."""
+    lead = timedelta(days=delivery_terms(code)["lead_days"])
+    return max(date(today.year, month, 1), today + lead)
+
+
+def usable_batches(batches, delivery, days, target, reserved):
+    """Tag korteste holdbarhed først. To partier kan ikke dække det samme salg."""
+    usable = []
+    counted = 0
+    for expiry, boxes in sorted(batches):
+        days_left = (date.fromisoformat(expiry) - delivery).days + 1
+        if days_left <= 0:
+            continue
+        if days_left < days:
+            # Varer til åbne ordrer er allerede lovet væk. Resten sælges jævnt.
+            capacity = reserved + target * days_left // days
+            boxes = min(boxes, max(0, capacity - counted))
+        usable.append((expiry, boxes))
+        counted += boxes
+    return usable
+
+
 def delivery_plan(code, month, today, quantity, target, *, batches=(), reserved=0):
-    """Planlæg levering til månedens start eller hurtigst muligt, hvis fristen er passeret."""
     terms = delivery_terms(code)
-    year = max(PLAN_YEAR, today.year)
     lead = timedelta(days=terms["lead_days"])
-    delivery = max(date(year, month, 1), today + lead)
+    delivery = delivery_date(code, month, today)
     expires = delivery + timedelta(days=terms["shelf_days"])
 
     # Kasser med kortere eller samme holdbarhed står først i køen. Allerede
     # lovede kasser går til eksisterende ordrer og tæller ikke som nye salg.
     ahead = sum(boxes for expiry, boxes in batches if delivery.isoformat() <= expiry <= expires.isoformat())
     ahead = max(0, ahead - reserved)
-    days_in_month = monthrange(year, month)[1]
+    days_in_month = monthrange(today.year, month)[1]
     sale_days = ceil((quantity + ahead) * days_in_month / target) if target and quantity else 0
     sale = delivery + timedelta(days=max(0, sale_days - 1))
     return {
@@ -112,8 +133,8 @@ def delivery_plan(code, month, today, quantity, target, *, batches=(), reserved=
     }
 
 
-def plan(products, incoming, month, *, scale=1, today=None, batches=None):
-    """Næste måneds nye salg skal dækkes ud over det, som er lovet væk."""
+def plan(products, incoming, month, *, batches, scale=1, today=None):
+    """Den valgte måneds nye salg skal dækkes ud over det, som er lovet væk."""
     if not 1 <= month <= 12:
         raise ValueError("Vælg en måned fra januar til december.")
     today = today or today_dk()
@@ -122,7 +143,7 @@ def plan(products, incoming, month, *, scale=1, today=None, batches=None):
     totals = [0] * 12
     for product in products:
         code = product["id"]
-        model = models().get(code)
+        model = models(today.year).get(code)
         if not model:
             continue
         # Regn i kasser uden at ændre den model, vi deler mellem alle brugere.
@@ -132,19 +153,26 @@ def plan(products, incoming, month, *, scale=1, today=None, batches=None):
             seasonal_rises.append(product["title"].lower())
         totals = [value + count for value, count in zip(totals, predicted, strict=True)]
         target = predicted[month - 1]
+        previous = predicted[month - 2]
+        if month == 1:
+            december = model["sales"][-1] if today.year - 1 == YEARS[-1] else models(today.year - 1)[code]["forecast"]
+            previous = december[-1] * scale
         on_order = incoming.get(code, 0)
-        usable = product["stock"] - product["held"]
-        needed = max(0, target + product["reserved"] - usable - on_order)
+        usable = usable_batches(batches.get(code, ()), delivery_date(code, month, today),
+                                monthrange(today.year, month)[1], target, product["reserved"])
+        covered = sum(boxes for _, boxes in usable)
+        needed = max(0, target + product["reserved"] - covered)
         items.append({
             "product_id": code, "product": product["title"], "supplier": product["supplier"],
             "stock": product["stock"], "reserved": product["reserved"], "held": product["held"],
+            "excluded": product["stock"] - product["held"] + on_order - covered,
             "incoming": on_order, "target": target, "quantity": needed,
             **delivery_plan(code, month, today, needed, target,
-                            batches=(batches or {}).get(code, ()), reserved=product["reserved"]),
-            "previous": predicted[month - 2] if month > 1 else model["sales"][-1][-1] * scale,
+                            batches=usable, reserved=product["reserved"]),
+            "previous": previous,
             "history": [year[month - 1] * scale for year in model["sales"]],
             "test": {key: error * scale for key, error in model["test"].items()},
         })
     items.sort(key=lambda item: (-item["quantity"], item["product_id"]))
-    return {"year": PLAN_YEAR, "month": month, "items": items, "totals": totals,
+    return {"year": today.year, "month": month, "items": items, "totals": totals,
             "seasonal_rises": sorted(seasonal_rises)}
