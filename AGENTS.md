@@ -7,7 +7,7 @@ Du hjælper med kode, prøver og [Kanban](https://github.com/users/nixhajete09/p
 1. **Tjek tavlen.** Læs [README](README.md), opgaver, kommentarer og åbne PR’er. Tjek først, om noget i **In review** er blevet flettet siden sidst. Afslut det efter reglen nedenfor. Vælg derefter én ledig opgave med mærket `produkt` fra **Ready**. Tildel den til den, der arbejder på den, og sæt kortet i **In progress**. Brug gruppemedlemmets egen GitHub-konto. Vi bruger ingen milestones.
 2. **Bevar andres arbejde.** Kør `git status -sb` og `git fetch origin`. Fortsæt på opgavens gren eller opret en fra `origin/dev`.
 3. **Gør det enkelt.** Skriv på dansk med medarbejderens handling og resultat først. Hold digital varemodtagelse, lageroverblik og AI-indkøbsassistenten i én app. Assistenten lærer af simuleret salg. Indkøberen godkender hvert køb. Brug opdigtede data. Hold hemmeligheder og rapportbilag ude af Git.
-4. **Prøv det.** Kør `./ops/start.sh` og `docker compose --env-file .env.platform run --build --rm tests`. Prøv den rette rolle og en rolle, der skal afvises. Gennemlæs alle ændringer og opdatér demovejledningen og [AI-loggen](.agents/memory/ai-bidrag.md) efter behov.
+4. **Prøv det.** Kør `./ops/start.sh` og `./ops/start.sh --test`. Prøv den rette rolle og en rolle, der skal afvises. Gennemlæs alle ændringer og opdatér demovejledningen og [AI-loggen](.agents/memory/ai-bidrag.md) efter behov.
 5. **Send til gennemgang.** Brug egen Git-identitet og `AI-assisted-by: OpenAI Codex` i commitbeskeden. Åbn én PR til `dev` med opgavenummer, prøvevejledning og resultat. Knyt opgaven til PR’en, sæt derefter kortet i **In review** og følg GitHub Actions.
 
 ## Hvornår er opgaven færdig?
