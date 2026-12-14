@@ -37,6 +37,12 @@ I øvelsen godkender indkøberen linjen `C5-4711/1`. Varemodtageren kan følge d
 - **Salgsordren styrer betalingen.** Ordren samler reglerne for restantal, beløb og betaling. Den er derfor indgangen til aggregatet. Efter 3 af 8 kasser mangler der 5, og Økonomi må vente.
 - **Betaling registreret er en domænehændelse.** Første registrering giver én besked på hvert af kortene for betaling, ordre og kunde. [Appen](app/backend.py) gemmer betalingen og historikken sammen. Hvis det ene fejler, rulles begge dele tilbage.
 
+## Hvad viser varemodtagerens tavle?
+
+Kun **Varemodtager** ser [Dagens leveringer](app/templates/receiving.html). Appen læser åbne indkøb og dagens modtagelser fra det fælles lager. En modtagelse på 18 af 20 kasser giver 18 modtaget og 2 i rest. En flytning eller et salg senere på dagen ændrer ikke, hvor mange kasser der kom ind.
+
+Leveringsdatoen afgør, om indkøbet står under **Forventet i dag** eller **Andre åbne indkøb**. Tidspunktet i partiets historik afgør, om modtagelsen tæller med i dag. [Prøverne af tavlen](tests/test_receiving.py) dækker dansk midnat, delvise leveringer og adgang.
+
 ## Hvordan ved vi, hvad vi skal købe?
 
 Indkøbsassistenten er en [domæneservice i appen](app/purchasing.py). Den besvarer tre spørgsmål. Hvor meget regner vi med at sælge i den valgte måned? Hvor meget mangler vi på lageret for at kunne levere det? Kan varerne holde til forventet salg?

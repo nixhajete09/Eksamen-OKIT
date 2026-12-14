@@ -40,11 +40,13 @@ Prøvefilen viser, hvordan et køb fra C5 kan hentes uden at bestille igen. Væl
 
 **Vis kvitteringen.** Af de 200 kasser har kunden fået 120 og betalt 30.000 kr. Der er 80 tilbage i FISK-02 og 40 i FISK-01.
 
+**Vil I også vise tavlen?** Vælg **Start forfra** på kvitteringen og **Tilbage til startsiden**. Log ind som **Varemodtager** under **Fælles lager**. Vis **Dagens leveringer** uden at gemme noget. De 200 kasser hører kun til øvelsen. En tom tavle betyder, at der hverken er åbne indkøb eller modtagelser i dag. Log ud igen.
+
 **Slut i [Grafana](http://127.0.0.1:13200/d/bi-december).** Log ind som `indkoeb` med den [særskilte Grafana-kode](README.md#vis-indkøberens-tal). Vis **Bestil først** og **Kasser at bestille**. Sammenlign salgstallene fra 2025 med prognosen, og tjek holdbarheden nederst. Tallene gælder fælleslageret. De 200 kasser fra øvelsen ændrer dem ikke.
 
 ## 3. Sluk
 
-Log ud af Grafana. Vælg **Start forfra** i appen for at logge Økonomi ud. Stopper I tidligere, så vælg **Afslut demo** og derefter **Log ud**.
+Log ud af Grafana. Hvis kvitteringen stadig er åben, så vælg **Start forfra** for at logge Økonomi ud. Stopper I tidligere, så vælg **Afslut demo** og derefter **Log ud**.
 
 Tjek med gruppen, at ingen bruger MB FOOD eller Aeris, som deler appmaskinen. Send først derefter denne besked.
 
