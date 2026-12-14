@@ -24,13 +24,15 @@ Du skal bruge Docker med Compose, Python 3 og OpenSSL. Åbn projektmappen og kø
 
 | Rolle | Tid | Det gør du i øvelsen |
 | --- | --- | --- |
-| Indkøber | 1–2 min. | Sammenlign november og december. Vi forventer at sælge 240 kasser fiskefilet og har 40 på lager. De 200 nye kasser forventes solgt senest 26. december og kan holde til 31. december. Godkend købet. |
-| Varemodtager | 1 min. | Tjek følgesedlen mod indkøb `I40002`. Læs mærket `FISK-02`, tæl 200 kasser og skriv udløbsdatoen **31.12.2026**. |
+| Indkøber | 1–2 min. | Vælg **Se forslag til fiskefilet**. Vi mangler 240 − 40 = 200 kasser og forventer at sælge dem senest 26. december. Vælg **Indlæs 200 kasser fra en C5-fil** → **Vis prøvefil**. Tjek, at de holder til 31. december. Vælg **Godkend i øvelsen**. |
+| Varemodtager | 1 min. | Find `C5-4711/1` på indkøb `I40002` og tjek følgesedlen. Læs mærket `FISK-02`, tæl 200 kasser og skriv udløbsdatoen **31.12.2026**. |
 | Lageransvarlig | 1 min. | Tjek dato og krav om køl. Flyt `P50002` til `Køl A3` og vælg **Klar til salg**. |
 | Salg | 1–2 min. | Reservér 120 kasser fiskefilet til Havnekøkkenet. Ved udlevering foreslår appen `FISK-02`, fordi det udløber før `FISK-01`. Udlevér kasserne. Der er 80 tilbage i partiet og 120 i alt. |
 | Økonomi | 1–2 min. | Tjek, at alle 120 kasser på `O58330` er udleveret, og at indbetalingen er på 30.000 kr. Markér betaling `B60002` som betalt. |
 
-**Hvis indkøbet allerede findes i C5**, så vælg **Eller indlæs 200 kasser fra en C5-fil** ved indkøberens forslag. Klik på **Vis prøvefil** og **Godkend i øvelsen**. Varemodtageren kan nu genkende `C5-4711/1` på indkøb `I40002`. Fortsæt med samme følgeseddel og de øvrige fire roller.
+**Hvorfor C5?** I øvelsen er varerne allerede bestilt. Prøvefilen efterligner en eksport fra Microsoft Dynamics C5. Brug kun den manuelle bestilling, hvis du vil øve et nyt køb.
+
+**Slut i [Grafana](http://127.0.0.1:3200/d/bi-december).** Log ind som `indkoeb` i et privat vindue. Vis, hvad der skal bestilles først på fælleslageret. Tallene er de samme som før øvelsen, fordi de 200 kasser kun findes i demoen.
 
 Vil du kun øve din del? Log ind under **Fælles lager**, og vælg **Prøv min rolle** på overblikket. Øvelsen genskaber de foregående trin og ændrer aldrig det fælles lager.
 
@@ -55,6 +57,8 @@ Gennemse [alle seks sider](http://127.0.0.1:8200/design) og medtag billederne i 
 </details>
 
 ## Prøv et åbent indkøb fra C5 på fælleslageret
+
+Her gemmes købet. Vælg enten at hente det fra C5 eller at bestille selv i decemberplanen. Gør kun én af delene.
 
 Vi simulerer en eksport fra Microsoft Dynamics C5 med en CSV-fil. Brug kun opdigtede oplysninger. Der er ingen direkte forbindelse til C5, og appen sender ingen bestilling til leverandøren.
 
@@ -82,8 +86,9 @@ Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 unde
 ## Hvad bestiller vi først?
 
 1. Åbn [Indkøb til december i Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue. Log ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i den lokale `.env.platform`.
-2. I regneeksemplet viser Grafana **159 kasser**. Fiskefilet står først, fordi den har den tidligste bestillingsfrist. Ved samme frist kommer varen med længst leveringstid først.
-3. Åbn [indkøberens decemberplan i MB FOOD](http://127.0.0.1:8200/?maaned=12). Vælg **Se datoer** ved fiskefilet og bestil det foreslåede antal (20 i eksemplet). Efter højst én opdatering i Grafana (15 sekunder) er der **139 kasser** tilbage at bestille. Nu står svinekam først.
+2. Før købet viser Grafana **159 kasser** i regneeksemplet. Fiskefilet står først, fordi den har den tidligste bestillingsfrist. Ved samme frist kommer varen med længst leveringstid først.
+3. Har du allerede gemt C5-købet på 20 kasser, så gå til trin 4. Ellers kan du åbne [decemberplanen i MB FOOD](http://127.0.0.1:8200/?maaned=12), vælge **Se datoer** ved fiskefilet og bestille de 20 kasser.
+4. Vent op til 15 sekunder. Nu er der **139 kasser** tilbage at bestille, og svinekam står først. En levering tæller kun med i beregningen, hvis den kan nå frem og blive solgt inden udløb.
 
 Søjlerne sammenligner salget i december 2025 med årets prognose. Året står ved varen. Nederst kan du se, om varen kan holde, til den sidste kasse er solgt. Grafana viser den senest beregnede plan. Den guidede øvelse med 200 kasser bruger egne data og ændrer aldrig tallene her.
 
@@ -95,7 +100,7 @@ Log ind på [MB FOOD](http://127.0.0.1:8200). Følg numrene og antallet på dine
 
 | Log ind som | Det gør du | Det kan den næste se |
 | --- | --- | --- |
-| Indkøber · `indkoeb` | Vælg december og **Bestil 20 kasser** fiskefilet. Spring dette trin over, hvis du allerede har bestilt dem ovenfor. | En indkøbsordre med I-nummer. Bestillingen giver først lagerbeholdning, når kasserne bliver modtaget. |
+| Indkøber · `indkoeb` | Vælg december og **Bestil 20 kasser** fiskefilet. Spring dette trin over, hvis du har gemt købet fra C5 eller bestilt dem ovenfor. | En indkøbsordre med I-nummer. Bestillingen giver først lagerbeholdning, når kasserne bliver modtaget. |
 | Varemodtager · `modtagelse` | Åbn indkøbsordren, skriv `FISK-02` og modtag 20 kasser. I denne prøve bruger du datoen under **Lovet holdbarhed til** som dato på varen. | Et nyt P-nummer med 20 kasser. Der er nu 24 kasser fiskefilet på lageret, når de 4 fra før tælles med. |
 | Lageransvarlig · `lager` | Åbn det nye parti, angiv `Køl A3` og vælg **Klar til salg**. | De 20 kasser kan nu sælges. Rollen kan ændre partiets lagerplads og status. |
 | Salg · `salg` | Åbn kunden K28475, sælg 6 kasser fiskefilet og udlevér dem fra `FISK-02` på den nye salgsordre. | Den nye O-ordre er udleveret. Der er 14 kasser tilbage i partiet og 18 kasser fiskefilet på hele lageret. Ordren har et link til betalingen. |
@@ -105,7 +110,7 @@ Efter udleveringen er der 18 kasser fiskefilet tilbage. For at dække det forven
 
 **Prøv også at lave en fejl.** Brug en dato før det forventede salg, eller forsøg at lægge fiskefileten på `Frost B2`. Begge dele bliver afvist. Salg får automatisk det godkendte parti med den tidligste gyldige udløbsdato. Hvis partiet ikke rækker, viser ordren det næste parti efter deludleveringen.
 
-**Har I allerede data fra en tidligere version?** Lageransvarlig skal åbne partier med **Mangler dato**, aflæse mærkningen og registrere udløbsdatoen én gang. De kasser tæller først med som salgsklare, når dato og opbevaring er i orden. Tallene i eksemplet gælder et nyt lager.
+**Har I allerede data fra en tidligere version?** Lageransvarlig skal åbne partier med **Mangler dato**, aflæse mærkningen og registrere udløbsdatoen én gang. Datoen låses, når du gemmer. Hvis I bruger simulerede datoer til fiktive prøvevarer, så skriv det i partiets historik. De kasser tæller først med som salgsklare, når dato og opbevaring er i orden. Tallene i eksemplet gælder et nyt lager.
 
 Hvis 18 af de 20 kasser kommer i dag, har vi 22 på lager og 2 på vej. Tilsammen dækker de de forventede 24. Handlerne gemmes også efter en genstart. [Sådan virker prognosen](ARCHITECTURE.md#hvordan-ved-vi-hvad-vi-skal-købe)
 
@@ -146,7 +151,7 @@ Er prøven rød, så åbn det første røde trin under **Actions**. Ret fejlen o
 - [Swagger](http://127.0.0.1:8200/docs) viser appens indgange til andre programmer. Under **Authorize** bruger du fx salgskontoen til `GET /api/kort/K28475`. Skrivehandlinger bruger et unikt `request_id`. Genbrug det, hvis det samme forsøg skal gentages.
 - I Grafana kan `indkoeb` læse [decemberplanen](http://127.0.0.1:3200/d/bi-december). Driftskontoen har to andre oversigter. **Lager og handel** viser kasser, åbne køb, åbne salg og ubetalte ordrer. **Platformens drift** viser om appen svarer, og om der har været serverfejl. Begge kræver login med `admin` og koden ved `MBFOOD_GRAFANA_PASSWORD` i `.env.platform`. [Lager og handel](http://127.0.0.1:3200/d/mbfood-lager/lager-og-handel) · [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift)
 - Stop den lokale installation med `docker compose --env-file .env.platform stop`. Data ligger i Docker.
-- Kør prøverne efter opsætning med `docker compose --env-file .env.platform run --build --rm tests`. Prøverne bruger deres egen database.
+- Kør prøverne efter opsætning med `./ops/start.sh --test`. Prøverne bruger deres egen database.
 
 ## Hvad gør vi, hvis en side ikke svarer?
 

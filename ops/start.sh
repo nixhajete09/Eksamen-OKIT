@@ -45,14 +45,17 @@ if [ ! -f "$token_file" ] || [ "$(cat "$token_file")" != "$token" ]; then
     trap - EXIT
 fi
 
-if [ "${1:-}" = "--settings-only" ]; then exit 0; fi
-if [ "$#" -ne 0 ]; then printf 'Brug ./ops/start.sh [--settings-only]\n' >&2; exit 2; fi
-
 # Byg fra modermappen for også at understøtte danske tegn i projektmappen på macOS.
 cd ..
 compose() {
     docker compose --env-file "$project_dir/$settings" -f "$project_dir/compose.yaml" "$@"
 }
+case "$#:${1:-}" in
+    0:) ;;
+    1:--settings-only) exit 0 ;;
+    1:--test) compose run --build --rm tests; exit 0 ;;
+    *) printf 'Brug ./ops/start.sh [--settings-only|--test]\n' >&2; exit 2 ;;
+esac
 compose up -d --wait db
 compose exec -T db psql -X -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood < "$project_dir/ops/database/demo.sql"
 compose up -d --build --wait web prometheus grafana

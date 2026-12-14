@@ -158,7 +158,7 @@ ssh -F .platform-secrets/azure/ssh_config mbfood-db 'sudo -n docker ps --filter 
 
 Ved en almindelig demo følger I [trin 3 i demoguiden](demo.md#3-sluk). Brug kun fremgangsmåden herunder, hvis Aeris skal køre videre.
 
-Hvis kun MB FOOD skal holde pause, kan den driftsansvarlige stoppe de tre MB FOOD-containere på appmaskinen og slukke den særskilte DB-maskine. Aeris kan blive ved med at køre. Undlad at stoppe hele den delte appmaskine, mens andre i gruppen bruger den.
+Hvis kun MB FOOD skal holde pause, kan den driftsansvarlige stoppe de fire MB FOOD-containere på appmaskinen (app, Prometheus, Grafana og Mailpit) og slukke den særskilte DB-maskine. Aeris kan blive ved med at køre. Undlad at stoppe hele den delte appmaskine, mens andre i gruppen bruger den.
 
 Kommandoen stopper også testindbakken. Skifter I tilbage til en version fra før Mailpit, så tjek med [oversigten ovenfor](#se-hvad-der-kører), om testindbakken stadig kører. Stop i så fald kun `mbfood-platform-azure-mailpit-1` på appmaskinen.
 

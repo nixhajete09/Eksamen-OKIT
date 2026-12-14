@@ -22,7 +22,7 @@
     },
     {
       "id": 2, "type": "stat", "title": "Kasser at bestille",
-      "description": "Det samlede behov for varer, der kan bestilles. Kasser på vej er allerede trukket fra.",
+      "description": "Det samlede behov for varer, der kan bestilles. Vi trækker kun kasser på vej fra, når datoerne viser, at de når frem og kan sælges inden udløb.",
       "gridPos": {"x": 18, "y": 0, "w": 6, "h": 7},
       "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
       "targets": [{

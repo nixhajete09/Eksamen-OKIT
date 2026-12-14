@@ -4,6 +4,7 @@ from datetime import date
 from html.parser import HTMLParser
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
@@ -283,6 +284,15 @@ def test_c5_demo_keeps_200_boxes_out_of_shared_stock_and_hands_off(client, db, m
     handoff = Forms(switch.text).values["/login"]
     received = client.post("/login", data=handoff | {"password": "for-test-only"})
     assert "C5-4711/1" in received.text and "I40002" in received.text
+    delivery = client.post("/Demo/levering", data=Forms(received.text).values["/Demo/levering"])
+    form = Forms(delivery.text).values["/Demo/receive"]
+    boxes = {"lot": "FISK-02", "quantity": "200"}
+    retry = client.post("/Demo/receive", data=form | boxes | {"expires_on": "2026-12-01"})
+    assert retry.status_code == 422 and "C5-4711/1" in retry.text
+    form = Forms(retry.text).values["/Demo/receive"]
+    assert form["fra_c5"] == "1"
+    result = client.post("/Demo/receive", data=form | boxes | {"expires_on": "2026-12-31"})
+    assert result.status_code == 200 and "P50002" in result.text
     assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 2
     assert backend.detail(db, "lager", "V10001")["stock"] == 4
 
@@ -561,7 +571,8 @@ def test_handoff_requires_a_new_login_outside_local_demo(client, monkeypatch):
     assert client.post("/Demo/buy", data=form).status_code == 403
 
 
-def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, monkeypatch):
+@pytest.mark.parametrize("via_c5", [True, False], ids=["c5", "manual"])
+def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, db, monkeypatch, via_c5):
     monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
     page = client.get("/login")
     assert "Start demo som indkøber" in page.text and "5–8 min" in page.text
@@ -577,7 +588,8 @@ def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, monkey
             form = Forms(page.text.split("</form>", 1)[0]).values["/login"]
         else:
             form = Forms(page.text).values["/login"]
-        assert form["role"] == role and form["next_path"] == "/Demo"
+        next_path = "/Demo?c5=1" if via_c5 and role == "modtagelse" else "/Demo"
+        assert form["role"] == role and form["next_path"] == next_path
         page = client.post("/login", data=form)
         assert page.url.path == "/Demo" and "FISK-02" in page.text
         assert f'body class="role-{role}"' in page.text
@@ -590,7 +602,15 @@ def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, monkey
             assert "200 fra FISK-02 + 40 fra FISK-01" in page.text
         extra = {"product_id": "V10001", "quantity": "120"} if role == "salg" else {}
         for task, fields in [(first, extra), (second, values)]:
-            path = "/Demo/" + task
+            if via_c5 and task == "buy":
+                assert 'href="/C5?oevelse=1"' in page.text
+                page = client.get("/C5?oevelse=1")
+                preview = "/C5/vis?oevelse=1"
+                page = client.post(preview, data=Forms(page.text).values[preview] | {"eksempel": "1"})
+                assert "C5-4711/1" in page.text and "Godkend i øvelsen" in page.text
+                path = "/C5/godkend?oevelse=1"
+            else:
+                path = "/Demo/" + task
             page = client.post(path, data=Forms(page.text).values[path] | fields)
             assert page.status_code == 200 and "FISK-02" in page.text
         assert "Opgave løst" in page.text
@@ -598,6 +618,8 @@ def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, monkey
             assert "30.000 kr." in page.text and "80 kasser" in page.text
         page = client.post("/Demo/videre", data=Forms(page.text).values["/Demo/videre"])
     assert page.url.params["rolle"] == "indkoeb"
+    assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 2
+    assert backend.detail(db, "lager", "V10001")["stock"] == 4
 
 
 def test_roles_and_illustrations_are_part_of_the_page(client, monkeypatch):

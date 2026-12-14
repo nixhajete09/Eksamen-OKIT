@@ -2,6 +2,12 @@
 
 Gruppen bruger Codex til kode, prøver, vejledning og Kanban. Gruppemedlemmerne står for beslutninger, egen afprøvning og godkendelser.
 
+## Fra C5 til betaling
+
+I [opgave #83](https://github.com/nixhajete09/Eksamen-OKIT/issues/83) gjorde Codex C5-prøvefilen til første valg i øvelsen og opdaterede guiderne og designbillederne. Varemodtageren kan nu rette en forkert dato uden at miste C5-nummeret. Den manuelle bestilling kan stadig prøves separat.
+
+Alle 77 lokale prøver bestod. Codex fulgte de fem roller i Brave, prøvede en forkert dato og sammenlignede de fire paneler i Grafana før og efter øvelsen. Fælleslageret var uændret. På den lokale installation fik de to gamle prøvepartier simulerede udløbsdatoer med en note i historikken. Datoerne gælder kun de to prøvepartier.
+
 ## Sådan brugte vi AI i udviklingen
 
 I [opgave #78](https://github.com/nixhajete09/Eksamen-OKIT/issues/78) samlede Codex gruppens beskrivelse af arbejdsdelingen og modellerne i [AI-deklarationen](../../docs/ai-deklaration.md). Codex kontrollerede forfattere og AI-mærkning i Git ved udgivelse #77. Eksemplerne nedenfor beskriver forskellige versioner af appen.

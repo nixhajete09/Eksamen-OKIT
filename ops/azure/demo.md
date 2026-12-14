@@ -19,10 +19,10 @@ En kopi fra GitHub giver ikke adgang til Azure. Mangler du adgang, så brug en c
 
 ```text
 Følg ops/azure/demo.md. Start MB FOOD på Azure.
-Tjek, at appen kan nå databasen. Åbn login, og lad os selv logge ind.
+Tjek, at appen kan nå databasen. Åbn login og Grafanas indkøbsoversigt i hver sin fane. Vi logger selv ind.
 ```
 
-Hold forbindelsen åben. Hvis AI’en ikke kan åbne browseren, så [åbn login på democomputeren](http://localhost:18200/login).
+Hold forbindelsen åben. Hvis AI’en ikke kan åbne browseren, så åbn [login](http://localhost:18200/login) og [Grafana](http://127.0.0.1:13200/d/bi-december) på democomputeren.
 
 ## 2. Vis handlen
 
@@ -30,21 +30,21 @@ Vælg **Start demo som indkøber**. Log ind med rollekoden. Tjek, at der står *
 
 | Rolle | Det gør du |
 | --- | --- |
-| Indkøber | Vælg **Se forslag til fiskefilet**. Vi forventer at sælge 240 og har 40. Vælg **Bestil 200 kasser**. |
-| Varemodtager | Vælg **Tjek leveringen**. Skriv `FISK-02`, tjek **200** kasser, og angiv udløbsdatoen **31.12.2026**. Vælg **Gem modtagelse**. |
+| Indkøber | Vælg **Se forslag til fiskefilet**. Vi forventer at sælge 240 og har 40. De 200 er allerede bestilt. Vælg **Indlæs 200 kasser fra en C5-fil** → **Vis prøvefil**. Sidste kasse forventes solgt 26. december og holder til den 31. Vælg **Godkend i øvelsen**. |
+| Varemodtager | Find `C5-4711/1` på indkøb `I40002`. Vælg **Tjek leveringen**. Skriv `FISK-02`, tjek **200** kasser, og angiv udløbsdatoen **31.12.2026**. Vælg **Gem modtagelse**. |
 | Lageransvarlig | Vælg **Placér FISK-02**. Skriv `Køl A3`, vælg **Klar til salg** og **Opdatér lagerparti**. |
 | Salg | Skriv `120` og vælg **Opret ordre**. Vis, at `FISK-02` udløber først. Tjek **120** kasser. Vælg **Registrér udlevering**. |
 | Økonomi | Tjek ordre `O58330`. Vælg **Åbn betalingen**, tjek **30.000 kr.** og vælg **Markér som betalt**. |
 
-Vælg **Giv videre til …** ved hvert rolleskift. Den næste logger ind på samme skærm. Har du brug for stikord, så åbn **Hvad kan jeg fortælle undervejs?** nederst på siden.
+Prøvefilen viser, hvordan et køb fra C5 kan hentes uden at bestille igen. Vælg **Giv videre til …** ved hvert rolleskift. Den næste logger ind på samme skærm. Har du brug for stikord, så åbn **Hvad kan jeg fortælle undervejs?** nederst på siden.
 
-**Slut med at vise tallene.** 200 kasser ind, 120 ud, 80 tilbage i partiet. Kunden har betalt 30.000 kr.
+**Vis kvitteringen.** Af de 200 kasser har kunden fået 120 og betalt 30.000 kr. Der er 80 tilbage i FISK-02 og 40 i FISK-01.
 
-**Vil I også vise indkøberens analyse?** Følg [vejledningen til Grafana](README.md#vis-indkøberens-tal) med den udvidede SSH-forbindelse i stedet for den korte forbindelse nedenfor. Indkøberen har sin egen kode til Grafana. Vælg fælleslageret, når I forklarer tallene. Øvelsen med 200 kasser påvirker dem ikke.
+**Slut i [Grafana](http://127.0.0.1:13200/d/bi-december).** Log ind som `indkoeb` med den [særskilte Grafana-kode](README.md#vis-indkøberens-tal). Vis **Bestil først** og **Kasser at bestille**. Sammenlign salgstallene fra 2025 med prognosen, og tjek holdbarheden nederst. Tallene gælder fælleslageret. De 200 kasser fra øvelsen ændrer dem ikke.
 
 ## 3. Sluk
 
-Vælg **Start forfra** for at logge Økonomi ud. Stopper I tidligere, så vælg **Afslut demo** og derefter **Log ud**.
+Log ud af Grafana. Vælg **Start forfra** i appen for at logge Økonomi ud. Stopper I tidligere, så vælg **Afslut demo** og derefter **Log ud**.
 
 Tjek med gruppen, at ingen bruger MB FOOD eller Aeris, som deler appmaskinen. Send først derefter denne besked.
 
@@ -73,7 +73,7 @@ Luk demoforbindelsen og sluk begge VM’er. Vis deres status fra Azure.
 4. Efter logout trykker du **Ctrl+C** i terminalen. Når begge maskiner er ledige, vælg **Stop** i Azure på appen først og derefter databasen. Opdatér listen, til begge viser **Stopped (deallocated)**.
 
 ```sh
-ssh -NT -F .platform-secrets/azure/ssh_config -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes -L 127.0.0.1:18200:127.0.0.1:8200 mbfood-app
+ssh -NT -F .platform-secrets/azure/ssh_config -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes -L 127.0.0.1:18200:127.0.0.1:8200 -L 127.0.0.1:13200:127.0.0.1:3200 mbfood-app
 ```
 
 **Hvis login ikke åbner**, vent et minut og prøv forbindelsen igen. Ved adgangsfejl skal den driftsansvarlige hjælpe. Hvis I afbryder, så gå til trin 3 og kontrollér, hvad der stadig kører.
@@ -98,7 +98,7 @@ az vm start -g vm-studiegruppe-linux_group -n vm-mbfood-db
 az vm start -g vm-studiegruppe-linux_group -n vm-studiegruppe-linux
 ```
 
-Åbn SSH-forbindelsen fra afsnittet **Uden AI** i en terminal, der forbliver åben. Tjek `http://localhost:18200/health` for `{"status":"ok"}` og åbn `http://localhost:18200/login`. Ved fejl, oplys hvad der kører, og hjælp brugeren med at slukke det, I har startet. Brug aldrig en ukendt forbindelse på en optaget port.
+Åbn SSH-forbindelsen fra afsnittet **Uden AI** i en terminal, der forbliver åben. Tjek `http://localhost:18200/health` for `{"status":"ok"}` og åbn `http://localhost:18200/login` samt `http://127.0.0.1:13200/d/bi-december`. Ved fejl, oplys hvad der kører, og hjælp brugeren med at slukke det, I har startet. Brug aldrig en ukendt forbindelse på en optaget port.
 
 **Sluk** kræver ingen SSH-adgang. Luk kun jeres egen forbindelse. Tjek abonnement og status igen. Hvis andre stadig bruger en maskine, lad den køre og aftal, hvem der slukker. Når brugeren har bekræftet, at begge er ledige, kør følgende for de maskiner, der endnu ikke er deallokeret.
 

@@ -11,7 +11,7 @@
     'oekonomi': ['Kontrollér ordren', 'Afstem beløbet', 'Handlen er afsluttet']
   }[role] %}
   {% set task = {
-    'indkoeb': 'Tjek decemberbehovet og holdbarheden, før du bestiller.',
+    'indkoeb': 'Tjek decemberbehovet og holdbarheden på fiskefileten.',
     'modtagelse': 'Tjek leveringen, og registrér mærke, antal og udløbsdato.',
     'lager': 'Find den rigtige plads på køl, og frigiv partiet til salg.',
     'salg': 'Reservér kasser til Havnekøkkenet, og udlevér det parti, der udløber først.',
@@ -39,7 +39,7 @@
         {% if step == 0 %}
           Hvor mange kasser <strong>fiskefilet</strong> forventer vi at sælge i december? Find den markerede række.
         {% elif step == 1 %}
-          Vi har 40 kasser og ingen på vej. Tjek, om vi kan nå at sælge de nye kasser, før de udløber.
+          Vi har 40 kasser på lager. Tjek, om de 200 kasser fra C5 kan sælges inden udløb.
         {% else %}
           Varemodtageren kan nu se indkøb <strong>{{ item.id }}</strong>.
           De 200 nye kasser er på vej. De 40 fra før ligger stadig på lageret.
@@ -175,7 +175,8 @@
           <h2>Indkøbsforslag</h2>
           <p class="demo-sum">{{ fish.target }} − {{ fish.stock }} = {{ fish.quantity }} kasser</p>
           {{ schedule(fish) }}
-          <p>Vi forventer at sælge alle 200 kasser inden udløb.</p>
+          <p>I øvelsen har vi allerede bestilt de 200 kasser. Hent købet fra C5.</p>
+          <a class="primary" href="/C5?oevelse=1">Indlæs 200 kasser fra en C5-fil {{ icon('arrow') }}</a>
         {% elif action == 'levering' %}
           <h2>Følgeseddel fra Nordhavn Fisk</h2>
           <p>Indkøb I40002 · Fiskefilet<br>200 kasser med mærket FISK-02<br>Udløb {{ date_dk(label_date) }}</p>
@@ -197,14 +198,11 @@
             <input type="hidden" name="month" value="{{ data.plan.month }}">
             <input type="hidden" name="quantity" value="{{ fish.quantity }}">
           {% endif %}
-          <button class="primary">{{ {
+          <button class="{{ 'light' if action == 'buy' else 'primary' }}">{{ {
             'forslag': 'Se forslag til fiskefilet', 'levering': 'Tjek leveringen',
-            'placering': 'Placér FISK-02', 'betaling': 'Åbn betalingen', 'buy': 'Bestil 200 kasser'
+            'placering': 'Placér FISK-02', 'betaling': 'Åbn betalingen', 'buy': 'Prøv i stedet at bestille 200 kasser selv'
           }[action] }} {{ icon('arrow') }}</button>
         </form>
-        {% if action == 'buy' %}
-          <p class="demo-intro"><a class="next" href="/C5?oevelse=1">Eller indlæs 200 kasser fra en C5-fil {{ icon('arrow') }}</a></p>
-        {% endif %}
       </section>
     {% else %}
       {% set action_path = '/Demo' %}
@@ -215,7 +213,7 @@
     <details>
       <summary>Hvad kan jeg fortælle undervejs?</summary>
       <p>{{ {
-        'indkoeb': 'I november planlægger jeg december. Assistenten regner med jævnt salg og med, at vi sælger de nye kasser først. Jeg tjekker, om holdbarheden rækker, før jeg bestiller.',
+        'indkoeb': 'I november planlægger jeg december. Assistenten regner med jævnt salg og med, at vi sælger de nye kasser først. Jeg tjekker holdbarheden. Når vi har bestilt i C5, henter jeg købet fra en prøvefil, så vi undgår at bestille to gange.',
         'modtagelse': 'Jeg registrerer det, jeg ser på kasserne. Udløbsdatoen følger partiet videre til lageret og hjælper Salg med at tage de rigtige kasser først.',
         'lager': 'Jeg bruger en plads på køl til fiskefileten. Frostvarer har deres egne pladser, fx Frost B2. Hvis et parti skal undersøges, kan jeg vælge Til kontrol.',
         'salg': 'FEFO betyder, at vi tager varerne med kortest holdbarhed først. FISK-02 kom sidst, men udløber først. Ved udlevering falder lageret fra 240 til 120 kasser.',
