@@ -32,6 +32,8 @@ Du skal bruge Docker med Compose, Python 3 og OpenSSL. Åbn projektmappen og kø
 
 **Hvorfor C5?** I øvelsen er varerne allerede bestilt. Prøvefilen efterligner en eksport fra Microsoft Dynamics C5. Brug kun den manuelle bestilling, hvis du vil øve et nyt køb.
 
+[Se, hvordan C5-prøvefilen, lagerappen og Grafana hænger sammen](docs/systemkort.svg).
+
 **Slut i [Grafana](http://127.0.0.1:3200/d/bi-december).** Log ind som `indkoeb` i et privat vindue. Vis, hvad der skal bestilles først på fælleslageret. Tallene er de samme som før øvelsen, fordi de 200 kasser kun findes i demoen.
 
 Vil du kun øve din del? Log ind under **Fælles lager**, og vælg **Prøv min rolle** på overblikket. Øvelsen genskaber de foregående trin og ændrer aldrig det fælles lager.
@@ -65,6 +67,12 @@ Vi simulerer en eksport fra Microsoft Dynamics C5 med en CSV-fil. Brug kun opdig
 1. Log ind som **Indkøber** under **Fælles lager**. Vælg **Indlæs fra C5** og **Hent prøvefilen som CSV**. Antallet følger lagerets behov og kan derfor afvige fra øvelsens 200 kasser.
 2. Vælg filen og tryk på **Vis indhold**. Sammenlign vare, antal, levering, forventet salg og holdbarhed. Først når du trykker **Gem**, ser varemodtageren købet. Kasserne er nu på vej. De tæller først med på lageret, når varemodtageren registrerer dem.
 3. Vælg samme fil igen. Appen viser det eksisterende indkøb. Hvis du ændrer enheden fra `BOX` til `KG`, stopper appen hele filen, så du kan rette den.
+
+## Hvad kommer til varemodtagelsen i dag?
+
+Log ind som **Varemodtager** på det fælles lager. **Dagens leveringer** viser, hvad der mangler i dag, andre åbne indkøb og de partier, du og dine kolleger har modtaget i dag. Tavlen følger dansk tid. Brug **Opdatér tavlen** for at hente kollegernes seneste registreringer.
+
+Åbn et indkøb for at registrere en levering. Modtager du fx 18 af 20 kasser, viser tavlen 18 modtaget og 2 i rest. Åbn partiet for at tjekke mærke og dato. Forsinkede indkøb og køb uden leveringsdato står under **Andre åbne indkøb**. Ældre partier findes under **Alle modtagne partier**.
 
 ## Hvad skal vi købe til det fælles lager?
 

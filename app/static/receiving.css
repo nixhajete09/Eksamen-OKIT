@@ -1,0 +1,21 @@
+.board-title, .board-links { flex-wrap: wrap; }
+.board-title small { font-size: 1rem; font-weight: 500; color: var(--dim); margin-left: .4rem; }
+.receiving { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
+.receiving .panel { padding: 18px; margin: 0; }
+.receiving h3, .arrival strong, .board-links { display: flex; align-items: center; gap: 8px; }
+.receiving h3 { margin: 0; font-size: 1rem; color: var(--accent); }
+.receiving .panel:last-child h3 { color: var(--pine2); }
+.receiving p { margin: 0; color: var(--dim); font-size: .94rem; }
+.receiving .board-total { font-weight: 700; font-size: 1.2rem; color: var(--ink); margin: 8px 0 16px; }
+.arrival { display: grid; gap: 4px; background: var(--soft); border-radius: 10px; padding: 14px; color: var(--ink);
+  text-decoration: none; font-size: .9rem; overflow-wrap: anywhere; }
+.arrival + .arrival { margin-top: 10px; }
+.arrival strong, .board-links { justify-content: space-between; }
+.arrival strong { font-size: 1rem; }
+.arrival b { color: #924411; }
+.receiving .panel:nth-child(2) .arrival { background: var(--fog); }
+.receiving .panel:last-child .arrival { background: var(--mint); }
+.arrival:hover strong, .arrival:focus-visible strong { text-decoration: underline; }
+@media (max-width: 1030px) {
+  .receiving { grid-template-columns: 1fr; }
+}

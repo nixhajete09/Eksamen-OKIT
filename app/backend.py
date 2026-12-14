@@ -248,6 +248,33 @@ def _read(source):
     return source.connect().execution_options(isolation_level="REPEATABLE READ")
 
 
+def receiving_board(engine, role):
+    """Åbne indkøb og dagens modtagelser på det fælles lager."""
+    if role != "modtagelse":
+        raise Problem(403, "Tavlen er kun for varemodtagere.")
+    with _read(engine) as conn:
+        today = _today(conn)
+        orders = _rows(conn, "indkoeb", "ordered > received")
+        orders.sort(key=lambda row: row["delivery_date"] or "9999-12-31")
+        # Hvert modtaget parti har én modtagelseshændelse. Noter og flytninger tæller ikke.
+        received = conn.execute(text("""
+            SELECT 'P' || l.id AS id, 'I' || l.purchase_id AS purchase_id, l.label,
+                   l.received, p.name AS title, h.created_at
+            FROM mb_lots l JOIN mb_purchases i ON i.id = l.purchase_id
+            JOIN mb_products p ON p.id = i.product_id
+            JOIN mb_history h ON h.card_id = 'P' || l.id
+            WHERE h.role = 'modtagelse' AND h.kind = 'event'
+              AND (h.created_at AT TIME ZONE 'Europe/Copenhagen')::date = :today
+            ORDER BY h.created_at DESC, l.id DESC
+        """), {"today": today}).mappings().all()
+    return {
+        "today": today,
+        "due": [i for i in orders if i["delivery_date"] == today.isoformat()],
+        "other": [i for i in orders if i["delivery_date"] != today.isoformat()],
+        "received": received,
+    }
+
+
 def dashboard(engine, role, month=None):
     kinds = _access(role)
     with _read(engine) as conn:

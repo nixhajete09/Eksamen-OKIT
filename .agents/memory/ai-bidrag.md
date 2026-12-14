@@ -8,6 +8,10 @@ I [opgave #83](https://github.com/nixhajete09/Eksamen-OKIT/issues/83) gjorde Cod
 
 Alle 77 lokale prøver bestod. Codex fulgte de fem roller i Brave, prøvede en forkert dato og sammenlignede de fire paneler i Grafana før og efter øvelsen. Fælleslageret var uændret. På den lokale installation fik de to gamle prøvepartier simulerede udløbsdatoer med en note i historikken. Datoerne gælder kun de to prøvepartier.
 
+## Fra C5-prøvefil til lagerapp
+
+I [opgave #82](https://github.com/nixhajete09/Eksamen-OKIT/issues/82) tegnede Codex [systemkortet](../../docs/systemkort.svg) og sammenholdt det med filkontrollen, øvelsen og Grafanas indkøbsdata. Kortet viser særskilt, hvordan en håndscanner og en webshop senere kunne indgå. Codex tjekkede visningen i Brave.
+
 ## Sådan brugte vi AI i udviklingen
 
 I [opgave #78](https://github.com/nixhajete09/Eksamen-OKIT/issues/78) samlede Codex gruppens beskrivelse af arbejdsdelingen og modellerne i [AI-deklarationen](../../docs/ai-deklaration.md). Codex kontrollerede forfattere og AI-mærkning i Git ved udgivelse #77. Eksemplerne nedenfor beskriver forskellige versioner af appen.
@@ -89,3 +93,9 @@ Alle 56 lokale Docker-prøver bestod. I en separat lokal prøve med simuleret da
 I [opgave #74](https://github.com/nixhajete09/Eksamen-OKIT/issues/74) tilføjede Codex en CSV-import til indkøberen. Indkøberen ser varen, antallet og datoerne før godkendelse. Varemodtageren kan se C5-nummeret på det nye indkøb. Filformatet er et eksempel med opdigtede data.
 
 Alle 76 lokale Docker-prøver bestod. De dækker blandt andet dubletter, forkerte enheder, ændrede salgsdatoer og afvist adgang for lageransvarlig. I Brave fulgte Codex øvelsens 200 kasser fra C5-4711/1 gennem de fem roller. Salg udleverede 120 kasser fra FISK-02, og Økonomi registrerede 30.000 kr. Øvelsen holdt handlen adskilt fra fælleslageret.
+
+## Dagens leveringer
+
+I [opgave #81](https://github.com/nixhajete09/Eksamen-OKIT/issues/81) samlede Codex åbne indkøb og dagens modtagelser på varemodtagerens forside. Tavlen bruger de eksisterende indkøb, partier og hændelser.
+
+Alle 79 lokale prøver bestod. Codex afprøvede dansk midnat og delvise leveringer. I Brave viste tavlen 18 modtagne kasser og 2 i rest på et indkøb på 20. Kontrollen brugte en separat database. Salg havde ingen adgang til tavlen.

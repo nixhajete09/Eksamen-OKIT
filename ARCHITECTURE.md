@@ -15,6 +15,12 @@ flowchart LR
    O --> B[Betaling]
 ```
 
+## Hvordan hænger lagerappen sammen med C5?
+
+![Fra en C5-prøvefil til lagerappen og fælleslagerets indkøbsplan i Grafana](docs/systemkort.svg)
+
+I øvelsen godkender indkøberen linjen `C5-4711/1`. Varemodtageren kan følge de 200 kasser på indkøb `I40002`. Grafana viser stadig fælleslagerets tal. De stiplede felter viser, hvor en håndscanner og en webshop senere kunne kobles på.
+
 **Åbne indkøb fra C5.** Indkøberen kan indlæse et køb, der allerede er bestilt. [Filkontrollen](app/c5.py) læser højst 20 linjer i en CSV-fil på op til 16 KB. Hver linje bliver til ét indkøb. Ordrenummer og linjenummer danner en fælles nøgle, fx `C5-4711/1`, så samme linje kun kan gemmes én gang. Ved godkendelse tjekker appen behov og holdbarhed igen. Den gemmer alle nye køb, historik og indkøbstal samlet. Hvis én linje fejler, gemmer den ingen af dem.
 
 ## Hvor ligger ansvaret?

@@ -1,0 +1,47 @@
+{% from 'ui.html' import date_dk, icon %}
+{% macro boxes(n) %}{{ n }} {{ 'kasse' if n == 1 else 'kasser' }}{% endmacro %}
+<div class="sectionhead board-title">
+  <h2>Dagens leveringer <small>{{ date_dk(board.today) }}</small></h2>
+  <a href="/">Opdatér tavlen</a>
+</div>
+<div class="receiving">
+  {% for title, symbol, orders, empty in [
+    ('Forventet i dag', 'truck', board.due, 'Ingen flere leveringer er planlagt til i dag.'),
+    ('Andre åbne indkøb', 'receipt', board.other, 'Ingen andre leveringer på vej.')
+  ] %}
+    <section class="panel">
+      <h3>{{ icon(symbol) }} {{ title }}</h3>
+      <p class="board-total">{{ boxes(orders|sum(attribute='remaining')) }} mangler</p>
+      {% for order in orders %}
+        <a class="arrival" href="{{ order.path }}">
+          <strong>{{ order.title }} {{ icon('arrow') }}</strong>
+          <span>{{ order.id }} · {{ order.supplier }}</span>
+          {% if order.c5_reference %}<span>{{ order.c5_reference }}</span>{% endif %}
+          {% if not order.delivery_date %}<b>Leveringsdato mangler</b>
+          {% elif order.delivery_date < board.today.isoformat() %}<b>Forsinket fra {{ date_dk(order.delivery_date) }}</b>
+          {% else %}<span>Forventet {{ date_dk(order.delivery_date) }}</span>{% endif %}
+          <span>{{ order.remaining }} af {{ boxes(order.ordered) }} mangler</span>
+        </a>
+      {% else %}
+        <p>{{ empty }}</p>
+      {% endfor %}
+    </section>
+  {% endfor %}
+  <section class="panel">
+    <h3>{{ icon('check') }} Modtaget i dag</h3>
+    <p class="board-total">{{ boxes(board.received|sum(attribute='received')) }} modtaget</p>
+    {% for lot in board.received %}
+      <a class="arrival" href="/Partier/{{ lot.id }}">
+        <strong>{{ lot.title }} {{ icon('arrow') }}</strong>
+        <span>{{ lot.purchase_id }} · {{ lot.label }}</span>
+        <span>{{ boxes(lot.received) }} kl. {{ lot.created_at.astimezone(danish_time).strftime('%H.%M') }}</span>
+      </a>
+    {% else %}
+      <p>Her vises partierne, når du har gemt en modtagelse.</p>
+    {% endfor %}
+  </section>
+</div>
+<div class="board-links">
+  <a class="next" href="/Indkoeb">Alle indkøbsordrer {{ icon('arrow') }}</a>
+  <a class="next" href="/Partier">Alle modtagne partier {{ icon('arrow') }}</a>
+</div>

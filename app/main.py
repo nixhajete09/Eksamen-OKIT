@@ -329,6 +329,8 @@ def create_app(engine=None):
         identity = session(request)
         if not identity or identity[0] == "guest":
             return redirect("/login")
+        if identity[0] == "modtagelse":
+            return page(request, "home.html", active="start", board=backend.receiving_board(app.state.db, identity[0]))
         data = backend.dashboard(app.state.db, identity[0], month=maaned)
         return page(request, "home.html", data=data, plan_month=data["plan"]["month"] if data["plan"] else None,
                     months=purchasing.MONTHS, years=purchasing.YEARS, active="start")
