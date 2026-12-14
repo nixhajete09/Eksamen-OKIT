@@ -4,7 +4,7 @@
 {% block styles %}<link href="{{ assets['demo.css'] }}" rel="stylesheet">{% endblock %}
 {% block body %}
   {% set titles = {
-    'indkoeb': ['Sammenlign salget', 'Vurdér indkøbet', 'Bestilt hos Nordhavn Fisk'],
+    'indkoeb': ['Sammenlign salget', 'Vurdér indkøbet', 'Indkøb fra C5 er klar' if from_c5 else 'Bestilt hos Nordhavn Fisk'],
     'modtagelse': ['Tjek indkøbet', 'Tæl kasserne, og aflæs datoen', 'Leveringen er på lager'],
     'lager': ['Find det nye parti', 'Vælg plads og status', 'Partiet er klar til salg'],
     'salg': ['Opret kundens ordre', 'Udlevér kasserne', 'Kunden har fået varerne'],
@@ -157,6 +157,7 @@
           </dl>
         {% endif %}
         <form action="/Demo/videre" method="post">
+          {% if from_c5 and role == 'indkoeb' %}<input type="hidden" name="fra_c5" value="1">{% endif %}
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button class="primary">{{ 'Giv videre til ' ~ roles[next_role] if next_role else 'Start forfra' }} {{ icon('arrow') }}</button>
         </form>
@@ -189,6 +190,7 @@
             Betaling {{ item.payment_id }} hører til denne ordre.</p>
         {% endif %}
         <form action="/Demo/{{ action }}" method="post">
+          {% if from_c5 and role == 'modtagelse' %}<input type="hidden" name="fra_c5" value="1">{% endif %}
           {{ inputs(csrf) }}
           {% if action == 'buy' %}
             <input type="hidden" name="product_id" value="{{ fish.product_id }}">
@@ -200,6 +202,9 @@
             'placering': 'Placér FISK-02', 'betaling': 'Åbn betalingen', 'buy': 'Bestil 200 kasser'
           }[action] }} {{ icon('arrow') }}</button>
         </form>
+        {% if action == 'buy' %}
+          <p class="demo-intro"><a class="next" href="/C5?oevelse=1">Eller indlæs 200 kasser fra en C5-fil {{ icon('arrow') }}</a></p>
+        {% endif %}
       </section>
     {% else %}
       {% set action_path = '/Demo' %}

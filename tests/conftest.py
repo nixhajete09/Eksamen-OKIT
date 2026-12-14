@@ -1,4 +1,5 @@
 """Hver prøve bruger sit eget midlertidige område af prøvedatabasen."""
+from datetime import date
 from uuid import uuid4
 
 import pytest
@@ -6,8 +7,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 
+from app import purchasing
 from app.backend import initialize
 from app.main import create_app, database_url
+
+
+@pytest.fixture(autouse=True)
+def december_example(monkeypatch):
+    # De fælles regneeksempler skal også kunne gentages efter nytår.
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2026, 12, 13))
 
 
 @pytest.fixture

@@ -20,6 +20,30 @@ def test_model_learns_the_peak_from_sales_and_follows_a_yearly_trend():
     assert purchasing.forecast([[10] * 12, [5] * 12, [0] * 12]) == [0] * 12
 
 
+def test_new_year_advances_the_trend_without_changing_the_demo():
+    assert purchasing.models(2026)["V10001"]["forecast"][-1] == 24
+    assert purchasing.models(2027)["V10001"]["forecast"][-1] == 25
+    assert purchasing.models(purchasing.DEMO_TODAY.year)["V10001"]["forecast"][-1] == 24
+
+
+def test_december_turns_into_january_even_when_delivery_is_next_year():
+    fish = {"id": "V10001", "title": "Fiskefilet", "supplier": "Nordhavn Fisk",
+            "stock": 0, "held": 0, "reserved": 0}
+    december = purchasing.plan([fish], {}, 12, today=date(2026, 12, 31), batches={})
+    january = purchasing.plan([fish], {}, 1, today=date(2027, 1, 1), batches={})
+    assert december["year"] == 2026 and december["items"][0]["delivery_date"] == "2027-01-11"
+    assert january["year"] == 2027 and january["items"][0]["previous"] == 24
+    assert december["totals"][-1] == 24 and january["totals"][-1] == 25
+
+
+def test_only_count_boxes_that_can_be_sold_before_expiry():
+    # Én kasse om dagen. To partier med samme dato kan tilsammen dække tre dage.
+    lots = [("2027-12-03", 2), ("2027-11-30", 10), ("2027-12-03", 4), ("2027-12-01", 1)]
+    start = date(2027, 12, 1)
+    assert sum(n for _, n in purchasing.usable_batches(lots, start, 31, 31, 0)) == 3
+    assert sum(n for _, n in purchasing.usable_batches(lots, start, 31, 31, 2)) == 5
+
+
 def test_unseen_year_does_not_influence_training():
     # 2016–2024 vokser fra 1 til 9, så både 10 og 9 kan sammenlignes med det uventede 50.
     training = [[count] * 12 for count in range(1, 10)]
@@ -27,7 +51,7 @@ def test_unseen_year_does_not_influence_training():
 
 
 def test_all_48_forecasts_are_compared_with_the_same_month_last_year():
-    data = purchasing.models()
+    data = purchasing.models(2026)
     assert set(data) == {"V10001", "V10002", "V10003", "V10004"}
     for model in data.values():
         assert len(model["sales"]) == 10 and len(model["forecast"]) == 12
@@ -48,16 +72,17 @@ def test_sales_file_rejects_missing_year_duplicate_year_and_negative_counts(tmp_
 def test_planning_separates_new_sales_from_existing_promises_and_held_stock():
     fish = {"id": "V10001", "title": "Fiskefilet", "supplier": "Nordhavn Fisk",
             "stock": 15, "held": 4, "reserved": 3}
-    item = purchasing.plan([fish], {"V10001": 6}, 12)["items"][0]
+    item = purchasing.plan([fish], {"V10001": 6}, 12, batches={"V10001": [("2027-02-01", 17)]})["items"][0]
     assert item["quantity"] == 24 + 3 - (15 - 4) - 6
-    covered = purchasing.plan([fish], {"V10001": 30}, 12)["items"][0]
+    covered = purchasing.plan([fish], {"V10001": 30}, 12, batches={"V10001": [("2027-02-01", 41)]})["items"][0]
     assert covered["quantity"] == 0 and not covered["can_buy"]
 
 
 def test_demo_fish_last_box_sells_before_expiry():
     fish = {"id": "V10001", "title": "Fiskefilet", "supplier": "Nordhavn Fisk",
             "stock": 40, "held": 0, "reserved": 0}
-    item = purchasing.plan([fish], {}, 12, scale=10, today=purchasing.DEMO_TODAY)["items"][0]
+    item = purchasing.plan([fish], {}, 12, scale=10, today=purchasing.DEMO_TODAY,
+                           batches={"V10001": [("2027-01-07", 40)]})["items"][0]
     assert (item["target"], item["quantity"]) == (240, 200)
     assert (item["storage"], item["lead_days"], item["shelf_days"]) == ("Køl", 11, 30)
     assert (item["order_by"], item["delivery_date"]) == ("2026-11-20", "2026-12-01")

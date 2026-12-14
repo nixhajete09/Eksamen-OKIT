@@ -24,6 +24,8 @@ Du skal bruge Docker med Compose, Python 3 og OpenSSL. Åbn projektmappen og kø
 | Salg | 1–2 min. | Reservér 120 kasser fiskefilet til Havnekøkkenet. Ved udlevering foreslår appen `FISK-02`, fordi det udløber før `FISK-01`. Udlevér kasserne. Der er 80 tilbage i partiet og 120 i alt. |
 | Økonomi | 1–2 min. | Tjek, at alle 120 kasser på `O58330` er udleveret, og at indbetalingen er på 30.000 kr. Markér betaling `B60002` som betalt. |
 
+**Hvis indkøbet allerede findes i C5**, så vælg **Eller indlæs 200 kasser fra en C5-fil** ved indkøberens forslag. Klik på **Vis prøvefil** og **Godkend i øvelsen**. Varemodtageren kan nu genkende `C5-4711/1` på indkøb `I40002`. Fortsæt med samme følgeseddel og de øvrige fire roller.
+
 Vil du kun øve din del? Log ind under **Fælles lager**, og vælg **Prøv min rolle** på overblikket. Øvelsen genskaber de foregående trin og ændrer aldrig det fælles lager.
 
 [Se designet fra login til betaling](http://127.0.0.1:8200/design) uden login. Du kan også vælge `GET /design` i [Swagger](http://127.0.0.1:8200/docs) og angive `side` fra 1 til 6. Siderne er offentlige og viser faste skærmbilleder med prøvedata, som gruppen kan opdatere.
@@ -46,11 +48,21 @@ Gennemse [alle seks sider](http://127.0.0.1:8200/design) og medtag billederne i 
 
 </details>
 
+## Prøv et åbent indkøb fra C5 på fælleslageret
+
+Vi simulerer en eksport fra Microsoft Dynamics C5 med en CSV-fil. Brug kun opdigtede oplysninger. Der er ingen direkte forbindelse til C5, og appen sender ingen bestilling til leverandøren.
+
+1. Log ind som **Indkøber** under **Fælles lager**. Vælg **Indlæs fra C5** og **Hent prøvefilen som CSV**. Antallet følger lagerets behov og kan derfor afvige fra øvelsens 200 kasser.
+2. Vælg filen og tryk på **Vis indhold**. Sammenlign vare, antal, levering, forventet salg og holdbarhed. Først når du trykker **Gem**, ser varemodtageren købet. Kasserne er nu på vej. De tæller først med på lageret, når varemodtageren registrerer dem.
+3. Vælg samme fil igen. Appen viser det eksisterende indkøb. Hvis du ændrer enheden fra `BOX` til `KG`, stopper appen hele filen, så du kan rette den.
+
 ## Hvad skal vi købe til det fælles lager?
 
 Herfra gælder eksemplerne det almindelige overblik, hvor alle fem roller deler de gemte handler. Et nyt lager starter med **4 kasser fiskefilet**. I øvelsen starter vi med 40.
 
-Vælg **Indkøber** og skift mellem **november** og **december** i søjlediagrammet. I alle ti år med opdigtede salgstal stiger salget af svinekam og stegeflæsk op til jul. Assistenten lærer det mønster af salgstallene og giver et skøn for hver måned i 2026.
+Vælg **Indkøber** og skift mellem **november** og **december** i søjlediagrammet. I alle ti år med opdigtede salgstal stiger salget af svinekam og stegeflæsk op til jul. Assistenten bruger salgstallene fra 2016–2025 til at skønne salget i det aktuelle kalenderår. Ved nytår skifter både appen og Grafana år. Den guidede øvelse bliver i 2026.
+
+**Regneeksempel fra 13. december 2026.** Tallene her og i handlen nedenfor gælder et nyt fælleslager på den dato. Når I selv prøver, så følg årets forslag og datoerne på jeres egne kort.
 
 | Vare | Forventet salg i november | Forventet salg i december | Købsforslag til december |
 | --- | ---: | ---: | ---: |
@@ -64,14 +76,16 @@ Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 unde
 ## Hvad bestiller vi først?
 
 1. Åbn [Indkøb til december i Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue. Log ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i den lokale `.env.platform`.
-2. På et nyt fælleslager viser Grafana **159 kasser**. Fiskefilet står først, fordi den har den tidligste bestillingsfrist. Ved samme frist kommer varen med længst leveringstid først.
-3. Åbn [indkøberens decemberplan i MB FOOD](http://127.0.0.1:8200/?maaned=12). Vælg **Se datoer** ved fiskefilet og bestil 20 kasser. Efter højst én opdatering i Grafana (15 sekunder) er der **139 kasser** tilbage at bestille. Nu står svinekam først.
+2. I regneeksemplet viser Grafana **159 kasser**. Fiskefilet står først, fordi den har den tidligste bestillingsfrist. Ved samme frist kommer varen med længst leveringstid først.
+3. Åbn [indkøberens decemberplan i MB FOOD](http://127.0.0.1:8200/?maaned=12). Vælg **Se datoer** ved fiskefilet og bestil det foreslåede antal (20 i eksemplet). Efter højst én opdatering i Grafana (15 sekunder) er der **139 kasser** tilbage at bestille. Nu står svinekam først.
 
-Søjlerne sammenligner salget i december 2025 med prognosen for 2026. Nederst kan du se, om varen kan holde, til den sidste kasse er solgt. Grafana viser den senest beregnede plan. Den guidede øvelse med 200 kasser bruger egne data og ændrer aldrig tallene her.
+Søjlerne sammenligner salget i december 2025 med årets prognose. Året står ved varen. Nederst kan du se, om varen kan holde, til den sidste kasse er solgt. Grafana viser den senest beregnede plan. Den guidede øvelse med 200 kasser bruger egne data og ændrer aldrig tallene her.
+
+**Hvad sker der efter nytår?** I en prøve den 13. januar 2027 har vi stadig 4 kasser fiskefilet, 12 kasser ærter og 20 kasser fiskefilet på vej. Ingen af dem holder til december 2027. Derfor er forslaget hele månedens forventede salg på **176 kasser**. Heraf er 25 fiskefilet, 10 ærter, 81 svinekam og 60 stegeflæsk.
 
 ## Gennemfør en handel på det fælles lager
 
-Log ind på [MB FOOD](http://127.0.0.1:8200) og følg numrene på dine egne kort. De fem koder står ved `MBFOOD_PASSWORD_…` i installationens private indstillingsfil.
+Log ind på [MB FOOD](http://127.0.0.1:8200). Følg numrene og antallet på dine egne kort. Tabellen viser eksemplet fra december 2026. De fem koder står ved `MBFOOD_PASSWORD_…` i installationens private indstillingsfil.
 
 | Log ind som | Det gør du | Det kan den næste se |
 | --- | --- | --- |

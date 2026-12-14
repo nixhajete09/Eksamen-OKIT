@@ -16,7 +16,8 @@ class InputFields(BaseModel):
 
 class Buy(InputFields):
     product_id: str
-    month: Quantity = Field(description="Planmåned i demoåret 2026, fra 1 til 12.")
+    year: int | None = Field(default=None, description="Året fra forslaget. Et forældet år afvises.")
+    month: Quantity = Field(description="Planmåned i det aktuelle kalenderår, fra 1 til 12.")
     quantity: Quantity = Field(description="Det foreslåede køb i kasser. Hent et nyt forslag, hvis det er ændret.")
 
 
@@ -75,17 +76,21 @@ def example(number, summary, **fields):
     return {"summary": summary, "value": {"request_id": f"c8ce1e94-1200-4b79-9a52-{number:012d}", "fields": fields}}
 
 
-ACTION_EXAMPLES = {
-    "buy": example(1, "buy · Indkøb godkender 20 kasser fiskefilet til december",
-                   product_id="V10001", month=12, quantity=20),
-    "receive": example(2, "receive · Aflæs datoen og modtag alle 20 kasser", purchase_id="I40002",
-                       quantity=20, lot="FISK-02",
-                       expires_on=purchasing.delivery_plan("V10001", 12, purchasing.today_dk(), 20, 24)["expires_on"]),
-    "place": example(3, "place · Lageret placerer partiet", lot_id="P50002", location="Køl A3", status="Klar til salg"),
-    "sell": example(4, "sell · Salg sælger 6 kasser til Havnekøkkenet", customer_id="K28475", product_id="V10001", quantity=6),
-    "dispatch": example(5, "dispatch · Salg udleverer de 6 kasser", order_id="O58330", lot_id="P50002", quantity=6),
-    "pay": example(6, "pay · Økonomi registrerer kundens betaling", order_id="O58330"),
-    "customer": example(7, "customer · Salg opretter en anden kunde", name="Fjordens Køkken"),
-    "note": example(8, "note · Salg skriver på kundens kort", card_id="K28475",
-                    text="Kunden vil gerne ringes op inden levering."),
-}
+def action_examples(today):
+    target = purchasing.models(today.year)["V10001"]["forecast"][11]
+    quantity = target - 4  # Fire kasser på et nyt fælleslager.
+    dates = purchasing.delivery_plan("V10001", 12, today, quantity, target)
+    return {
+        "buy": example(1, f"buy · Indkøb godkender {quantity} kasser fiskefilet til december",
+                       product_id="V10001", month=12, year=today.year, quantity=quantity),
+        "receive": example(2, f"receive · Aflæs datoen og modtag alle {quantity} kasser", purchase_id="I40002",
+                           quantity=quantity, lot="FISK-02",
+                           expires_on=dates["expires_on"]),
+        "place": example(3, "place · Lageret placerer partiet", lot_id="P50002", location="Køl A3", status="Klar til salg"),
+        "sell": example(4, "sell · Salg sælger 6 kasser til Havnekøkkenet", customer_id="K28475", product_id="V10001", quantity=6),
+        "dispatch": example(5, "dispatch · Salg udleverer de 6 kasser", order_id="O58330", lot_id="P50002", quantity=6),
+        "pay": example(6, "pay · Økonomi registrerer kundens betaling", order_id="O58330"),
+        "customer": example(7, "customer · Salg opretter en anden kunde", name="Fjordens Køkken"),
+        "note": example(8, "note · Salg skriver på kundens kort", card_id="K28475",
+                        text="Kunden vil gerne ringes op inden levering."),
+    }

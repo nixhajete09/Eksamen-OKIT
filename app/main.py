@@ -28,11 +28,12 @@ from sqlalchemy import URL, create_engine, text
 from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import backend, demo, purchasing, security
-from app.api_inputs import ACTION_EXAMPLES, ActionBody, ActionName
+from app import backend, c5, demo, purchasing, security
+from app.api_inputs import ActionBody, ActionName, action_examples
 
 logger = logging.getLogger(__name__)
 ROOT = Path(__file__).parent
@@ -87,7 +88,7 @@ def server_error(request, exc):
     )
     status = 503 if unavailable else 500
     message = "Vi kan ikke få kontakt til databasen lige nu." if unavailable else "Der opstod en fejl i lagerplatformen."
-    if request.method == "POST" and request.url.path.startswith(("/arbejde/", "/api/handlinger/")):
+    if request.method == "POST" and request.url.path.startswith(("/arbejde/", "/api/handlinger/", "/C5/godkend")):
         message += " Din ændring kan være gemt. Tjek historikken, før du prøver igen."
     else:
         message += " Prøv igen om lidt."
@@ -104,12 +105,15 @@ def server_error(request, exc):
 
 
 def create_app(engine=None):
+    examples = action_examples(purchasing.today_dk())
+
     @asynccontextmanager
     async def lifespan(app):
         db = engine if engine is not None else create_engine(
             database_url(), pool_pre_ping=True, hide_parameters=True, connect_args={"connect_timeout": 3}
         )
         try:
+            app.state.plan_date = purchasing.today_dk()
             backend.initialize(db)
             app.state.db = db
             yield
@@ -133,6 +137,13 @@ def create_app(engine=None):
     async def observe(request, call_next):
         # Sidste stop før webserveren. Hold følsomme oplysninger ude af loggen, også ved ukendte fejl.
         try:
+            today = purchasing.today_dk()
+            if today != app.state.plan_date:
+                # Også den almindelige driftsmåling kan være dagens første besøg.
+                await run_in_threadpool(backend.refresh_december, app.state.db)
+                examples.update(action_examples(today))
+                app.openapi_schema = None
+                app.state.plan_date = today
             response = await call_next(request)
         except Exception as exc:  # noqa: BLE001
             response = server_error(request, exc)
@@ -194,7 +205,7 @@ def create_app(engine=None):
         return os.getenv("MBFOOD_LOCAL_DEMO") == "1" and request.url.hostname in ("localhost", "127.0.0.1", "testserver")
 
     def next_card(value, role=None):
-        if value == "/Demo":
+        if value in ("/Demo", "/Demo?c5=1"):
             return value
         match = re.fullmatch(r"/(Varer|Indkoeb|Partier|Kunder|Ordre|Betalinger)/([VIKPOB][0-9]{1,10})", value or "")
         if match:
@@ -259,8 +270,8 @@ def create_app(engine=None):
 
     @app.get("/api/indkoebsforslag", tags=["Indkøb"], summary="Se forventet salg og indkøbsforslag",
              description="Kun for indkøberen. Prognosen bygger på 10 års simuleret salg. "
-                         "Brug product_id, month og quantity til at godkende et køb med buy.")
-    def proposals(maaned: int = Query(12, ge=1, le=12, description="Måned i demoåret 2026"),
+                         "Brug product_id, year, month og quantity til at godkende et køb med buy.")
+    def proposals(maaned: int = Query(12, ge=1, le=12, description="Måned i det aktuelle kalenderår"),
                   role: str = Depends(api_role)):
         return backend.purchase_plan(app.state.db, role, maaned)
 
@@ -275,7 +286,7 @@ def create_app(engine=None):
                           "receive, place, sell, dispatch og pay. Brug de numre, din platform viser. "
                           "Skift konto under Authorize til den medarbejder, som udfører næste trin. "
                           "Med note kan du skrive på et kort, som din rolle har adgang til.")
-    def api_act(handling: ActionName, body: Annotated[ActionBody, Body(openapi_examples=ACTION_EXAMPLES)],
+    def api_act(handling: ActionName, body: Annotated[ActionBody, Body(openapi_examples=examples)],
                 role: str = Depends(api_role)):
         fields = body.fields.model_dump(exclude_none=True)
         fields["request_id"] = body.request_id
@@ -327,17 +338,20 @@ def create_app(engine=None):
         identity = session(request)
         if not identity or identity[0] == "guest":
             return redirect("/login?next=/Demo")
-        return page(request, "demo.html", **demo.exercise(app.state.db, identity[0]))
+        from_c5 = identity[0] == "modtagelse" and request.query_params.get("c5") == "1"
+        return page(request, "demo.html", **demo.exercise(app.state.db, identity[0], from_c5=from_c5))
 
     @app.post("/Demo/videre", include_in_schema=False)
-    def handoff(request: Request, csrf: str = Form()):
+    def handoff(request: Request, csrf: str = Form(), fra_c5: bool = Form(False)):
         current = verify_form(request, csrf)
         if current not in security.ROLES:
             raise HTTPException(403, "Log ind for at starte demoen.")
         # Afslut den gamle session i browseren, før den næste medarbejder logger ind.
         roles = list(security.ROLES)
         following = roles[(roles.index(current) + 1) % len(roles)]
-        response = redirect("/login?next=/Demo&rolle=" + following)
+        # Genskab samme øvekøb hos varemodtageren. Filen følger aldrig med til det nye login.
+        start = "/Demo%3Fc5%3D1" if current == "indkoeb" and fra_c5 else "/Demo"
+        response = redirect("/login?next=" + start + "&rolle=" + following)
         response.delete_cookie(COOKIE)
         return response
 
@@ -349,8 +363,74 @@ def create_app(engine=None):
         form = dict(await request.form(max_fields=8, max_files=0))
         verify_form(request, form.pop("csrf", ""))
         form.pop("request_id", None)
-        result = await run_in_threadpool(demo.exercise, app.state.db, identity[0], action, form)
+        from_c5 = identity[0] == "modtagelse" and form.pop("fra_c5", "") == "1"
+        result = await run_in_threadpool(demo.exercise, app.state.db, identity[0], action, form, from_c5=from_c5)
         return page(request, "demo.html", 422 if result["error"] else 200, **result)
+
+    def require_buyer(request):
+        identity = session(request)
+        if not identity or identity[0] != "indkoeb":
+            raise HTTPException(403, "Kun indkøberen må læse C5-filer.")
+        return identity[0]
+
+    def c5_example(exercise):
+        line = demo.C5_SAMPLE if exercise else backend.c5_sample(app.state.db)
+        return c5.write([line]).encode()
+
+    @app.get("/C5", include_in_schema=False)
+    def import_page(request: Request, oevelse: bool = False):
+        require_buyer(request)
+        return page(request, "c5.html", active="c5", exercise=oevelse)
+
+    @app.get("/C5/eksempel.csv", include_in_schema=False)
+    def download_example(request: Request, oevelse: bool = False):
+        require_buyer(request)
+        return PlainTextResponse(c5_example(oevelse), media_type="text/csv",
+                                 headers={"Content-Disposition": "attachment; filename=mbfood-c5.csv"})
+
+    def check_orders(role, lines, exercise, expected_dates):
+        if exercise:
+            if lines != [demo.C5_SAMPLE]:
+                raise backend.Problem(422, "Brug øvelsens prøvefil med 200 kasser fiskefilet fra Nordhavn Fisk.")
+            if expected_dates is not None:
+                return demo.exercise(app.state.db, role, "buy", demo.TRADE["buy"], from_c5=True)
+            with demo.practice_stock(app.state.db) as conn:
+                return backend.c5_orders(conn, role, lines)
+        with app.state.db.begin() as conn:
+            return backend.c5_orders(conn, role, lines, save=expected_dates is not None, expected_dates=expected_dates)
+
+    @app.post("/C5/vis", include_in_schema=False)
+    @app.post("/C5/godkend", include_in_schema=False)
+    async def import_orders(request: Request, oevelse: bool = False):
+        role = require_buyer(request)
+        save = request.url.path == "/C5/godkend"
+        # Tillad også plads til formularen og den signerede forhåndsvisning.
+        size = request.headers.get("content-length", "")
+        if not size.isdecimal() or len(size) > 5 or int(size) > 32768:
+            raise HTTPException(413, "Vælg en CSV-fil på højst 16 KB.")
+        try:
+            async with request.form(max_files=1, max_fields=4, max_part_size=32768) as form:
+                csrf = form.get("csrf", "")
+                verify_form(request, csrf)
+                expected_dates = None
+                if save:
+                    content, expected_dates = security.open_preview(str(form.get("visning", "")), csrf, oevelse)
+                elif form.get("eksempel") == "1":
+                    content = await run_in_threadpool(c5_example, oevelse)
+                else:
+                    file = form.get("fil")
+                    if not isinstance(file, UploadFile) or not (file.filename or "").lower().endswith(".csv"):
+                        raise ValueError("Vælg en CSV-fil eller brug prøvefilen.")
+                    content = await file.read(c5.MAX_BYTES + 1)
+            lines = c5.read(content)
+            result = await run_in_threadpool(check_orders, role, lines, oevelse, expected_dates)
+        except ValueError as exc:
+            return page(request, "c5.html", getattr(exc, "status", 422), active="c5", exercise=oevelse, error=str(exc))
+        if oevelse and save:
+            return page(request, "demo.html", **result)
+        new_count = sum(not row["existing"] for row in result)
+        return page(request, "c5.html", active="c5", exercise=oevelse, rows=result, saved=save,
+                    new_count=new_count, preview=security.seal_preview(content, csrf, oevelse, backend.c5_dates(result)))
 
     @app.get("/Soeg", include_in_schema=False)
     def search(request: Request, q: str = ""):

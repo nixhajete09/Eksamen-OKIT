@@ -1,14 +1,16 @@
 """Afprøv medarbejdernes formularer og følg de rigtige links mellem kortene."""
 import re
+from datetime import date
 from html.parser import HTMLParser
 from uuid import uuid4
 
+from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
-from app import backend, purchasing
-from app.api_inputs import ACTION_EXAMPLES
+from app import backend, demo, purchasing
+from app.api_inputs import action_examples
 
-FISH_EXPIRY = ACTION_EXAMPLES["receive"]["value"]["fields"]["expires_on"]
+FISH_EXPIRY = "2027-01-23"
 
 
 class Forms(HTMLParser):
@@ -193,6 +195,194 @@ def test_purchaser_can_approve_the_selected_months_proposal_for_one_product(clie
     assert "december 2026" in order["history"][0]["text"]
 
 
+def c5_preview(client, content):
+    form = Forms(client.get("/C5").text).values["/C5/vis"]
+    return client.post("/C5/vis", data=form, files={"fil": ("c5.csv", content, "text/csv")})
+
+
+def test_c5_approval_updates_the_plan_once_and_receipt_updates_stock(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    monkeypatch.setenv("MBFOOD_PASSWORD_MODTAGELSE", "for-test-only")
+    login(client, "indkoeb")
+    sample = client.get("/C5/eksempel.csv")
+    assert sample.status_code == 200 and "V10001;Nordhavn Fisk;20;BOX;2026-12-24" in sample.text
+
+    def fish_plan():
+        with db.connect() as conn:
+            return conn.execute(text(
+                "SELECT stock, incoming, quantity FROM mb_indkoeb_bi WHERE product_id = 'V10001'"
+            )).one()
+
+    preview = c5_preview(client, sample.content)
+    assert preview.status_code == 200 and "Fiskefilet" in preview.text
+    assert fish_plan() == (4, 0, 20)
+    assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 2
+    form = Forms(preview.text).values["/C5/godkend"]
+    saved = client.post("/C5/godkend", data=form)
+    assert saved.status_code == 200 and "/Indkoeb/I40002" in saved.text
+    assert fish_plan() == (4, 20, 0)
+
+    # Både et dobbeltklik og næste morgens fil kan indeholde samme køb.
+    assert client.post("/C5/godkend", data=form).status_code == 200
+    repeated = c5_preview(client, sample.content)
+    assert repeated.status_code == 200 and "/Indkoeb/I40002" in repeated.text
+    changed = sample.content.replace(b";20;BOX;", b";19;BOX;")
+    assert c5_preview(client, changed).status_code == 409
+    assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 3
+    assert fish_plan() == (4, 20, 0)
+
+    receipt = login(client, "modtagelse", "/Indkoeb/I40002")
+    act(client, receipt, "receive", expires_on=FISH_EXPIRY, quantity="20", lot="FISK-C5")
+    assert fish_plan() == (24, 0, 0)
+
+
+def test_c5_wrong_unit_on_second_line_stops_the_whole_file(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    login(client, "indkoeb")
+    first = client.get("/C5/eksempel.csv").content.rstrip()
+    second = "C5-9901;2;V10003;Engdal Kød;80;KG;2026-12-20".encode()
+    rejected = c5_preview(client, first + b"\n" + second)
+    assert rejected.status_code == 422
+    assert "/C5/godkend" not in Forms(rejected.text).values
+    assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 2
+
+
+def test_c5_requires_the_buyer_and_a_valid_form(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    monkeypatch.setenv("MBFOOD_PASSWORD_LAGER", "for-test-only")
+    login(client, "indkoeb")
+    sample = client.get("/C5/eksempel.csv").content
+    files = {"fil": ("c5.csv", sample, "text/csv")}
+    assert client.post("/C5/vis", data={"csrf": "forkert"}, files=files).status_code == 403
+    form = Forms(c5_preview(client, sample).text).values["/C5/godkend"]
+    assert client.post("/C5/godkend", data=form | {"csrf": "forkert"}).status_code == 403
+
+    home = login(client, "lager")
+    csrf = Forms(home.text).values["/logud"]["csrf"]
+    assert client.get("/C5").status_code == 403
+    assert client.get("/C5/eksempel.csv").status_code == 403
+    assert client.post("/C5/vis", data={"csrf": csrf}, files=files).status_code == 403
+    assert client.post("/C5/godkend", data=form | {"csrf": csrf}).status_code == 403
+    assert backend.dashboard(db, "lager")["counts"]["indkoeb"] == 2
+
+
+def test_c5_demo_keeps_200_boxes_out_of_shared_stock_and_hands_off(client, db, monkeypatch):
+    for role in ("indkoeb", "modtagelse"):
+        monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
+    login(client, "indkoeb")
+    form = Forms(client.get("/C5?oevelse=1").text).values["/C5/vis?oevelse=1"]
+    file = client.get("/C5/eksempel.csv?oevelse=1").content
+    assert b"C5-4711;1;V10001;Nordhavn Fisk;200;BOX;2026-12-01" in file
+    preview = client.post("/C5/vis?oevelse=1", data=form, files={"fil": ("test.csv", file)})
+    assert "26.12.2026" in preview.text and "31.12.2026" in preview.text
+    form = Forms(preview.text).values["/C5/godkend?oevelse=1"]
+    assert client.post("/C5/godkend", data=form).status_code == 422
+    purchase = client.post("/C5/godkend?oevelse=1", data=form)
+    assert "I40002" in purchase.text and "C5-4711/1" in purchase.text
+    switch = client.post("/Demo/videre", data=Forms(purchase.text).values["/Demo/videre"])
+    handoff = Forms(switch.text).values["/login"]
+    received = client.post("/login", data=handoff | {"password": "for-test-only"})
+    assert "C5-4711/1" in received.text and "I40002" in received.text
+    assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 2
+    assert backend.detail(db, "lager", "V10001")["stock"] == 4
+
+
+def test_c5_rechecks_demand_for_each_line_and_before_saving(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    home = login(client, "indkoeb")
+    content = client.get("/C5/eksempel.csv").content
+    assert c5_preview(client, content.replace(b"Nordhavn Fisk", b"Forkert")).status_code == 422
+    assert c5_preview(client, content.replace(b"V10001", b"V99999")).status_code == 422
+    extra = b"C5-200;2;V10001;Nordhavn Fisk;1;BOX;2026-12-24"
+    assert c5_preview(client, content + extra).status_code == 409
+    partial = content.replace(b";20;BOX", b";19;BOX")
+    assert c5_preview(client, partial + extra).status_code == 200
+    preview = c5_preview(client, content)
+    form = Forms(preview.text).values["/C5/godkend"]
+    altered = form | {"visning": form["visning"] + "x"}
+    assert client.post("/C5/godkend", data=altered).status_code == 422
+    act(client, home, "buy", product_id="V10001")
+    assert client.post("/C5/godkend", data=form).status_code == 409
+    assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 3
+
+
+def test_c5_asks_for_another_preview_if_the_sale_date_moves(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    login(client, "indkoeb")
+    sample = client.get("/C5/eksempel.csv").content
+    first = sample.replace(b";20;BOX", b";19;BOX")
+    later = sample.splitlines()[0] + b"\nC5-200;2;V10001;Nordhavn Fisk;1;BOX;2026-12-24"
+    pending = Forms(c5_preview(client, first).text).values["/C5/godkend"]
+    other = Forms(c5_preview(client, later).text).values["/C5/godkend"]
+    assert client.post("/C5/godkend", data=other).status_code == 200
+    # Der mangler stadig 19 kasser, men den sidste sælges en dag senere.
+    stopped = client.post("/C5/godkend", data=pending)
+    assert stopped.status_code == 409 and "Datoerne har ændret sig" in stopped.text
+    assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 3
+    mixed = c5_preview(client, later + b"\n" + first.splitlines()[1])
+    assert "Findes allerede" in mixed.text and "Gem 1 nyt indkøb" in mixed.text
+    confirmed = client.post("/C5/godkend", data=Forms(mixed.text).values["/C5/godkend"])
+    assert confirmed.status_code == 200 and "I40003" in confirmed.text
+    assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 4
+
+
+def test_c5_delivery_after_new_year_uses_january_and_rejects_old_files(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    login(client, "indkoeb")
+    old = client.get("/C5/eksempel.csv").content
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2026, 12, 30))
+    assert c5_preview(client, old).status_code == 422
+    file = client.get("/C5/eksempel.csv")
+    assert "2027-01-10" in file.text
+    assert c5_preview(client, file.content).status_code == 200
+
+
+def test_december_plan_rolls_over_without_restarting_or_changing_stock(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    auth = ("indkoeb", "for-test-only")
+    login(client, "indkoeb")
+    api = "/api/indkoebsforslag?maaned=12"
+
+    def bi():
+        with db.connect() as conn:
+            return conn.execute(text("""
+                SELECT min(plan_year), max(plan_year), sum(stock), sum(incoming),
+                       sum(quantity) FILTER (WHERE can_buy) FROM mb_indkoeb_bi
+            """)).one()
+
+    def swagger_buy():
+        action = client.get("/openapi.json").json()["paths"]["/api/handlinger/{handling}"]["post"]
+        return action["requestBody"]["content"]["application/json"]["examples"]["buy"]["value"]["fields"]
+
+    assert bi() == (2026, 2026, 16, 0, 159)
+    assert swagger_buy()["year"] == 2026
+    act(client, client.get("/?maaned=12"), "buy", product_id="V10001")
+    assert bi() == (2026, 2026, 16, 20, 139)
+
+    # De gamle kasser er stadig på lager eller på vej, men udløber før næste december.
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2027, 1, 13))
+    plan = client.get(api, auth=auth).json()
+    assert plan["year"] == 2027
+    items = {item["product_id"]: item for item in plan["items"]}
+    fish = items["V10001"]
+    assert (fish["stock"], fish["incoming"], fish["excluded"]) == (4, 20, 24)
+    assert (fish["target"], fish["quantity"], fish["delivery_date"]) == (25, 25, "2027-12-01")
+    assert items["V10002"]["excluded"] == 12
+    assert bi() == (2027, 2027, 16, 20, 176)
+    assert swagger_buy()["year"] == 2027 and swagger_buy()["quantity"] == 21  # Nyt lager har fire.
+    assert "Skøn i dec. 2026" in client.get("/?maaned=1").text
+    screen = client.get("/?maaned=12")
+    assert "Forventet salg i december 2027" in screen.text
+    fields = Forms(screen.text).purchases["V10001"]
+    assert fields["year"] == "2027"
+    assert client.post("/arbejde/buy", data=fields | {"year": "2026"}).status_code == 409
+    order = client.post("/arbejde/buy", data=fields)
+    assert order.status_code == 200 and "december 2027" in order.text
+    assert bi() == (2027, 2027, 16, 45, 151)
+    assert demo.exercise(db, "indkoeb", "buy", demo.TRADE["buy"])["item"]["ordered"] == 200
+    assert bi() == (2027, 2027, 16, 45, 151)
+
+
 def test_demo_switch_direct_links_swagger_and_form_protection(client, db, monkeypatch):
     monkeypatch.setenv("MBFOOD_PASSWORD_SALG", "for-test-only")
     direct = client.get("/Kunder/K28475")
@@ -321,7 +511,7 @@ def test_short_shelf_life_stops_both_purchase_form_and_api(client, monkeypatch):
     screen = client.get("/?maaned=12").text
     assert "For kort holdbarhed" in screen and "V10001" not in Forms(screen).purchases
     response = client.post("/api/handlinger/buy", auth=("indkoeb", "for-test-only"),
-                           json=ACTION_EXAMPLES["buy"]["value"])
+                           json=action_examples(purchasing.today_dk())["buy"]["value"])
     assert response.status_code == 409
 
 
