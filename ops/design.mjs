@@ -11,14 +11,17 @@ try {
   // Kun den lokale øvelse. Ingen adgangskoder, fælles kort eller eksterne billeder.
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
-    const allowed = /^\/(login$|Demo(\/|$)|static\/)/
-    return url.origin === origin && allowed.test(url.pathname) ? route.continue() : route.abort()
+    const local = /^\/(login$|Demo(\/|$)|static\/)/.test(url.pathname)
+    const sample = /^\/C5(\/vis|\/godkend)?$/.test(url.pathname) && url.search === '?oevelse=1'
+    return url.origin === origin && (local || sample) ? route.continue() : route.abort()
   })
   page.setDefaultTimeout(5000)
   async function click(action) {
+    await clickVisible(page.locator('form[action="/Demo/' + action + '"] button'), action)
+  }
+  async function clickVisible(button, action) {
     // På en lille projektor skal hele knappen kunne ses uden at rulle.
     await page.setViewportSize({ width: 1280, height: 720 })
-    const button = page.locator('form[action="/Demo/' + action + '"] button')
     const bottom = await button.evaluate(el => el.getBoundingClientRect().bottom + window.scrollY)
     assert.ok(bottom <= 720, 'Knappen til ' + action + ' er for langt nede')
     await button.click()
@@ -54,10 +57,11 @@ try {
   await capture('login')
   await page.locator('.demo-start button').click()
   for (const [role, first, second] of [
-    ['indkoeb', 'forslag', 'buy'], ['modtagelse', 'levering', 'receive'],
+    ['indkoeb', 'forslag', 'C5'], ['modtagelse', 'levering', 'receive'],
     ['lager', 'placering', 'place'], ['salg', 'sell', 'dispatch'], ['oekonomi', 'betaling', 'pay'],
   ]) {
     await page.locator('body.role-' + role + ' .demo-work').waitFor()
+    if (role === 'modtagelse') assert.match(await page.locator('.demo-work').innerText(), /C5-4711\/1/)
     await capture(role)
     if (role === 'salg') {
       assert.equal(await page.locator('[name=product_id]').inputValue(), 'V10001')
@@ -72,7 +76,13 @@ try {
       await page.fill('[name=location]', 'Køl A3')
       await page.selectOption('[name=status]', { label: 'Klar til salg' })
     }
-    await click(second)
+    if (second === 'C5') {
+      await clickVisible(page.locator('a[href="/C5?oevelse=1"]'), 'C5')
+      await clickVisible(page.locator('form[action="/C5/vis?oevelse=1"] button[name=eksempel]'), 'prøvefil')
+      await clickVisible(page.locator('form[action="/C5/godkend?oevelse=1"] button'), 'godkendelse')
+    } else {
+      await click(second)
+    }
     await page.locator('.demo-done').waitFor()
     await capture(role + '-slut')
     if (role === 'oekonomi') break

@@ -13,6 +13,7 @@
     <form class="stack" action="{{ action_path }}/receive" method="post">
       {{ inputs(csrf) }}
       <input type="hidden" name="purchase_id" value="{{ item.id }}">
+      {% if exercise and from_c5 %}<input type="hidden" name="fra_c5" value="1">{% endif %}
       <label>Partimærke på kasserne
         <input name="lot" value="{{ attempt.get('lot', '') }}" placeholder="Fx FISK-02" required maxlength="64">
       </label>

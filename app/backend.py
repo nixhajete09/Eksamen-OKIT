@@ -570,7 +570,7 @@ def _place(conn, role, fields):
         if expires:
             raise Problem(409, "Du kan ikke ændre en registreret udløbsdato.")
         expires = _expiry(fields["expires_on"]).isoformat()
-        changes.append(f"Udløb registreret fra mærkningen: {expires}.")
+        changes.append(f"Partiet udløber {expires}.")
     if status == "Klar til salg" and (not expires or expires < _today(conn).isoformat()):
         raise Problem(409, "Partiet mangler en gyldig udløbsdato. Vælg Til kontrol.")
     try:
