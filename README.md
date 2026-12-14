@@ -66,6 +66,12 @@ Vi simulerer en eksport fra Microsoft Dynamics C5 med en CSV-fil. Brug kun opdig
 2. Vælg filen og tryk på **Vis indhold**. Sammenlign vare, antal, levering, forventet salg og holdbarhed. Først når du trykker **Gem**, ser varemodtageren købet. Kasserne er nu på vej. De tæller først med på lageret, når varemodtageren registrerer dem.
 3. Vælg samme fil igen. Appen viser det eksisterende indkøb. Hvis du ændrer enheden fra `BOX` til `KG`, stopper appen hele filen, så du kan rette den.
 
+## Hvad kommer til varemodtagelsen i dag?
+
+Log ind som **Varemodtager** på det fælles lager. **Dagens leveringer** viser, hvad der mangler i dag, andre åbne indkøb og de partier, du og dine kolleger har modtaget i dag. Tavlen følger dansk tid. Brug **Opdatér tavlen** for at hente kollegernes seneste registreringer.
+
+Åbn et indkøb for at registrere en levering. Modtager du fx 18 af 20 kasser, viser tavlen 18 modtaget og 2 i rest. Åbn partiet for at tjekke mærke og dato. Forsinkede indkøb og køb uden leveringsdato står under **Andre åbne indkøb**. Ældre partier findes under **Alle modtagne partier**.
+
 ## Hvad skal vi købe til det fælles lager?
 
 Herfra gælder eksemplerne det almindelige overblik, hvor alle fem roller deler de gemte handler. Et nyt lager starter med **4 kasser fiskefilet**. I øvelsen starter vi med 40.

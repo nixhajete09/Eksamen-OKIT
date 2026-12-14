@@ -89,3 +89,9 @@ Alle 56 lokale Docker-prøver bestod. I en separat lokal prøve med simuleret da
 I [opgave #74](https://github.com/nixhajete09/Eksamen-OKIT/issues/74) tilføjede Codex en CSV-import til indkøberen. Indkøberen ser varen, antallet og datoerne før godkendelse. Varemodtageren kan se C5-nummeret på det nye indkøb. Filformatet er et eksempel med opdigtede data.
 
 Alle 76 lokale Docker-prøver bestod. De dækker blandt andet dubletter, forkerte enheder, ændrede salgsdatoer og afvist adgang for lageransvarlig. I Brave fulgte Codex øvelsens 200 kasser fra C5-4711/1 gennem de fem roller. Salg udleverede 120 kasser fra FISK-02, og Økonomi registrerede 30.000 kr. Øvelsen holdt handlen adskilt fra fælleslageret.
+
+## Dagens leveringer
+
+I [opgave #81](https://github.com/nixhajete09/Eksamen-OKIT/issues/81) samlede Codex åbne indkøb og dagens modtagelser på varemodtagerens forside. Tavlen bruger de eksisterende indkøb, partier og hændelser.
+
+Alle 79 lokale prøver bestod. Codex afprøvede dansk midnat og delvise leveringer. I Brave viste tavlen 18 modtagne kasser og 2 i rest på et indkøb på 20. Kontrollen brugte en separat database. Salg havde ingen adgang til tavlen.

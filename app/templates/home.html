@@ -1,8 +1,9 @@
 {% extends 'base.html' %}
 {% from 'ui.html' import rows, inputs, icon, role_banner %}
-{% block title %}Mit overblik{% endblock %}
+{% block title %}{{ 'Dagens leveringer' if board else 'Mit overblik' }}{% endblock %}
 {% block styles %}
   <link href="{{ assets['demo.css'] }}" rel="stylesheet">
+  {% if board %}<link href="{{ assets['receiving.css'] }}" rel="stylesheet">{% endif %}
   {% if role == 'indkoeb' %}<link href="{{ assets['purchasing.css'] }}" rel="stylesheet">{% endif %}
 {% endblock %}
 
@@ -18,32 +19,36 @@
     <span>{{ icon('play') }} Øv med prøvedata · 1–2 min</span>
     <a class="next" href="/Demo">Prøv min rolle {{ icon('arrow') }}</a>
   </div>
-  {% if role == 'indkoeb' %}
-    {% include 'purchasing.html' %}
-  {% endif %}
+  {% if board %}
+    {% include 'receiving.html' %}
+  {% else %}
+    {% if role == 'indkoeb' %}
+      {% include 'purchasing.html' %}
+    {% endif %}
 
-  <div class="stats">
-    {% for k in access[role][:3] %}
-      <a href="/{{ kinds[k][0] }}" class="stat">
-        <span>{{ icon(kinds[k][2]) }}{{ plural[k] }}</span>
-        <strong>{{ data.counts[k] }}</strong>
-      </a>
-    {% endfor %}
-  </div>
-
-  {% set queue = {
-    'indkoeb': 'indkoeb', 'modtagelse': 'indkoeb', 'lager': 'parti',
-    'salg': 'ordre', 'oekonomi': 'betaling'
-  }[role] %}
-  <section class="panel tablepanel">
-    <div class="sectionhead">
-      <h2>{{ plural[queue] }}</h2>
-      <a href="/{{ kinds[queue][0] }}">Se alle {{ icon('arrow') }}</a>
+    <div class="stats">
+      {% for k in access[role][:3] %}
+        <a href="/{{ kinds[k][0] }}" class="stat">
+          <span>{{ icon(kinds[k][2]) }}{{ plural[k] }}</span>
+          <strong>{{ data.counts[k] }}</strong>
+        </a>
+      {% endfor %}
     </div>
-    {{ rows(data.lists[queue][:8]) }}
-  </section>
 
-  {% if role == 'salg' %}
-    <a class="next" href="/Kunder/K28475">{{ icon('users') }} Åbn Havnekøkkenet og opret en ordre {{ icon('arrow') }}</a>
+    {% set queue = {
+      'indkoeb': 'indkoeb', 'lager': 'parti',
+      'salg': 'ordre', 'oekonomi': 'betaling'
+    }[role] %}
+    <section class="panel tablepanel">
+      <div class="sectionhead">
+        <h2>{{ plural[queue] }}</h2>
+        <a href="/{{ kinds[queue][0] }}">Se alle {{ icon('arrow') }}</a>
+      </div>
+      {{ rows(data.lists[queue][:8]) }}
+    </section>
+
+    {% if role == 'salg' %}
+      <a class="next" href="/Kunder/K28475">{{ icon('users') }} Åbn Havnekøkkenet og opret en ordre {{ icon('arrow') }}</a>
+    {% endif %}
   {% endif %}
 {% endblock %}

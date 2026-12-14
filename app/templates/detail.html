@@ -18,7 +18,9 @@
   {% if saved %}
     <p class="saved" role="status">
       {{ icon('check') }} Gemt på {{ item.id }}.
-      {% if role == 'indkoeb' and k == 'indkoeb' and plan_month %}
+      {% if role == 'modtagelse' and k == 'parti' %}
+        <a href="/">Tilbage til dagens leveringer</a>
+      {% elif role == 'indkoeb' and k == 'indkoeb' and plan_month %}
         <a href="/?maaned={{ plan_month }}">Tilbage til forslag for {{ months[plan_month - 1] }}</a>
       {% endif %}
     </p>
