@@ -24,7 +24,7 @@
 
     <div class="spread">
       <article>
-        <p class="eyebrow">{{ roles.get(slide, 'Login') }} · FISK-02</p>
+        <p class="eyebrow">{{ roles.get(slide, 'Login') }} · {{ 'Vælg øvelse' if slide == 'login' else 'C5-øvelsen · FISK-02' }}</p>
         {% include 'design_text.html' %}
       </article>
       <figure>

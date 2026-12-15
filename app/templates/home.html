@@ -12,7 +12,7 @@
     'indkoeb': 'Planlæg indkøb til ' ~ months[plan_month - 1] if plan_month else 'Planlæg indkøb',
     'modtagelse': 'Tæl kasserne, og aflæs partimærke og udløbsdato',
     'lager': 'Tjek datoen, og vælg plads på køl eller frost',
-    'salg': 'Reservér varer, og udlevér det parti, der udløber først',
+    'salg': 'Reservér varer, eller bed Indkøb om det, der mangler',
     'oekonomi': 'Afstem kundens betaling med ordren'
   }[role]) }}
   <div class="demo-intro">
@@ -22,6 +22,49 @@
   {% if board %}
     {% include 'receiving.html' %}
   {% else %}
+    {% if role in ('salg', 'lager') %}
+      <a class="next sales-start" href="/Forespoergsler#ny-forespoergsel">{{ icon('note') }} Ny forespørgsel til Indkøb {{ icon('arrow') }}</a>
+      {% if role == 'salg' %}<a class="next sales-start" href="/Kunder">{{ icon('users') }} Vælg kunde til ordre eller forespørgsel {{ icon('arrow') }}</a>{% endif %}
+    {% endif %}
+    {% if role == 'indkoeb' %}
+      <section class="panel inbox-link">
+        <div>
+          <h2>Forespørgsler til godkendelse</h2>
+          <span class="muted">{{ data.inbox|length }} fra Salg og lager · {{ data.suggestions|length }} fra AI-indkøbsassistenten til {{ months[plan_month - 1] }}</span>
+        </div>
+        <a class="primary" href="/Forespoergsler?maaned={{ plan_month }}">Se forespørgsler {{ icon('arrow') }}</a>
+      </section>
+    {% elif data.inbox %}
+      <section class="panel tablepanel">
+        <div class="sectionhead">
+          <h2>Åbne forespørgsler til Indkøb</h2>
+          <a href="/Forespoergsler">Se alle {{ icon('arrow') }}</a>
+        </div>
+        {{ rows(data.inbox[:5]) }}
+      </section>
+    {% endif %}
+    {% if role == 'lager' %}
+      <section class="panel">
+        <h2>{{ icon('layers') }} Ledige pallepladser</h2>
+        {% for zone, spaces in data.spaces.items() %}
+          <details class="space-list">
+            <summary>{{ zone }} · {{ spaces|sum(attribute='free') }} af {{ spaces|sum(attribute='capacity') }} ledige</summary>
+            <div class="space-grid">
+              {% for s in spaces %}
+                <span class="{{ 'full' if not s.free }}">
+                  {% if s.free < s.capacity %}
+                    <a href="/Soeg?q={{ s.location|urlencode }}" aria-label="Se partier på {{ s.location }}">{{ s.location }} {{ icon('arrow') }}</a>
+                  {% else %}
+                    <strong>{{ s.location }}</strong>
+                  {% endif %}
+                  {{ s.free ~ ' af ' ~ s.capacity ~ ' ledige' if s.free else 'Fyldt' }}
+                </span>
+              {% endfor %}
+            </div>
+          </details>
+        {% endfor %}
+      </section>
+    {% endif %}
     {% if role == 'indkoeb' %}
       {% include 'purchasing.html' %}
     {% endif %}

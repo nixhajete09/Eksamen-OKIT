@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
-from app import backend, purchasing, security
+from app import backend, c5, purchasing, security
 
 
 def apply(db, role, action, **fields):
@@ -36,7 +36,7 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     assert backend.detail(db, "salg", "V10001")["available"] == 4
     apply(db, "lager", "place", lot_id=a, location="Køl C1", status="Klar til salg")
     sale = apply(db, "salg", "sell", customer_id="K28475", product_id="V10001", quantity=8)["id"]
-    assert december_fish(db)["quantity"] == 8
+    assert december_fish(db)["quantity"] == 0  # De otte er en del af månedens forventede salg.
     assert backend.detail(db, "salg", sale)["history"][0]["role"] == "salg"
     assert backend.detail(db, "salg", "V10001")["available"] == 14
     assert backend.detail(db, "lager", "V10001")["stock"] == 22
@@ -45,6 +45,8 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     with pytest.raises(backend.Problem, match="salgsklart parti"):
         apply(db, "salg", "dispatch", order_id=sale, lot_id="P50000", quantity=8)
     apply(db, "salg", "dispatch", order_id=sale, lot_id=a, quantity=3)
+    forecast = december_fish(db)
+    assert (forecast["shipped"], forecast["reserved"], forecast["quantity"]) == (3, 5, 0)
     partial_order = backend.detail(db, "salg", sale)
     assert (partial_order["status"], partial_order["remaining"]) == ("Delvist udleveret", 5)
     unpaid = backend.detail(db, "oekonomi", partial_order["payment_id"])
@@ -55,6 +57,8 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     assert backend.detail(db, "oekonomi", unpaid["id"]) == unpaid
     assert backend.detail(db, "salg", sale) == partial_order
     apply(db, "salg", "dispatch", order_id=sale, lot_id=a, quantity=5)
+    forecast = december_fish(db)
+    assert (forecast["shipped"], forecast["quantity"]) == (8, 0)
     assert backend.detail(db, "lager", a)["quantity"] == 10
     assert backend.detail(db, "salg", "V10001")["available"] == 14
     payment = apply(db, "oekonomi", "pay", order_id=sale)
@@ -76,6 +80,45 @@ def test_one_batch_from_the_suggestion_to_the_customers_payment(db):
     assert backend.metrics(db) == {"lagerkasser": 26, "aabne_koeb": 1, "aabne_salg": 0, "ubetalte_ordrer": 0}
     backend.initialize(db)
     assert backend.detail(db, "oekonomi", payment["id"])["paid_at"]
+
+
+def test_shipments_reduce_only_the_matching_danish_month_and_product(db, monkeypatch):
+    sale = apply(db, "salg", "sell", customer_id="K28475", product_id="V10001", quantity=4)["id"]
+    for boxes in (1, 3):
+        apply(db, "salg", "dispatch", order_id=sale, lot_id="P50001", quantity=boxes)
+    with db.begin() as conn:
+        # Samme kundeordre, to udleveringer på hver sin side af dansk nytår.
+        conn.execute(text("""
+            UPDATE mb_shipments SET created_at = CASE WHEN quantity = 1
+                THEN TIMESTAMPTZ '2026-12-31 22:59:59+00' ELSE TIMESTAMPTZ '2026-12-31 23:00:00+00' END
+            WHERE sale_id = 58330
+        """))
+    assert december_fish(db)["shipped"] == 1
+    assert all(item["shipped"] == 0 for item in backend.purchase_plan(db, "indkoeb", 1)["items"])
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2027, 1, 1))
+    january = backend.purchase_plan(db, "indkoeb", 1)
+    assert {item["product_id"]: item["shipped"] for item in january["items"] if item["shipped"]} == {"V10001": 3}
+    assert december_fish(db)["shipped"] == 0
+
+
+def test_ai_c5_and_bi_agree_after_delivery_to_customer(db):
+    purchase = apply(db, "indkoeb", "buy", product_id="V10001", month=12, quantity=20)["id"]
+    lot = apply(db, "modtagelse", "receive", purchase_id=purchase, quantity=20,
+                lot="FISK-02", expires_on="2027-01-23")["id"]
+    apply(db, "lager", "place", lot_id=lot, location="Køl A2", status="Klar til salg")
+    sale = apply(db, "salg", "sell", customer_id="K28475", product_id="V10001", quantity=22)["id"]
+    apply(db, "salg", "dispatch", order_id=sale, lot_id=lot, quantity=20)
+    apply(db, "salg", "dispatch", order_id=sale, lot_id="P50001", quantity=2)
+    apply(db, "oekonomi", "pay", order_id=sale)
+    fish = december_fish(db)
+    assert (fish["target"], fish["shipped"], fish["stock"], fish["quantity"]) == (24, 22, 2, 0)
+    with db.connect() as conn:
+        assert conn.execute(text("""
+            SELECT target, stock, quantity FROM mb_indkoeb_bi WHERE product_id = 'V10001'
+        """)).one() == (24, 2, 0)
+        line = c5.Line("C5-4711", 1, "V10001", "Nordhavn Fisk", 1, date(2026, 12, 24))
+        with pytest.raises(backend.Problem, match="kun 0 kasser"):
+            backend.c5_orders(conn, "indkoeb", [line])
 
 
 def test_undated_or_late_deliveries_stay_visible_but_do_not_cover_sales(db):
@@ -348,7 +391,7 @@ def test_swagger_describes_and_accepts_all_examples(client, monkeypatch):
     assert body["examples"] == examples
     assert schema["components"]["schemas"]["ActionBody"]["properties"]["request_id"]["format"] == "uuid"
     for action, example in examples.items():
-        role = "salg" if action == "note" else backend.WRITE[action]
+        role = "salg" if action in ("note", "request") else backend.WRITE[action]
         password = uuid4().hex
         monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), password)
         response = client.post("/api/handlinger/" + action, auth=(role, password), json=example["value"])

@@ -12,6 +12,17 @@
 
 .demo-header .brand { margin-right: auto; }
 .demo-header a { color: inherit; margin-left: 18px; text-decoration: none; }
+.demo-header .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 6px 0;
+  font-size: inherit;
+}
+.demo-header .link:hover { text-decoration: underline; }
 .demo-header a:hover { text-decoration: underline; }
 .demo-header + main { padding: 20px; max-width: 1120px; margin: auto; }
 
@@ -63,6 +74,24 @@
 .demo-foot summary { font-weight: 650; color: var(--pine2); }
 .demo-foot p { margin: 8px 0; max-width: 72ch; }
 .demo-foot small { display: block; color: var(--dim); margin-top: 10px; }
+.guide-work { margin: 0 0 16px; }
+.guide-work .stack { margin: 0; gap: 12px; }
+.guide-work .stack > :is(h2, p, dl) { margin: 0; }
+.guide-work .receipt-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.guide-row { display: grid; gap: 3px; padding: 10px 12px; border-radius: 9px; }
+.guide-row.muted { display: flex; align-items: center; gap: 6px; }
+.guide-row.current { background: var(--soft); }
+.guide-row span { color: var(--dim); font-size: .94rem; padding-left: 24px; }
+.guide-work output.notice { color: #854316; padding: 8px 12px; margin: 0; }
+@media (max-width: 500px) {
+  .guide-work .receipt-fields:has(select) { grid-template-columns: 1fr; }
+  .guide-work .stack input { padding-inline: 5px; }
+  .guide-work .panel p:last-child { margin-bottom: 0; }
+  .demo-context { flex-wrap: wrap; }
+}
+@media (max-width: 370px) {
+  .guide-work .receipt-fields { grid-template-columns: 1fr; }
+}
 
 /* Giv handlingerne plads på en lav skærm, fx en projektor. */
 @media (min-width: 951px) and (max-height: 800px) {
@@ -77,6 +106,9 @@
   .demo-work .facts > div { padding-block: 7px; }
   .demo-sum { padding-block: 8px; margin-bottom: 8px; }
   .demo-work .shipment-dates { margin-block: 6px; }
+  .guide-work .stack { gap: 8px; }
+  .guide-work .guide-row { padding-block: 7px; }
+  .demo-header + main .guide-work { margin-top: 0; }
 }
 @media (max-width: 950px) {
   .demo-work { grid-template-columns: minmax(0, 1fr); gap: 12px; }

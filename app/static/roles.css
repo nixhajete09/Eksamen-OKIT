@@ -150,6 +150,22 @@ nav .on, nav a:hover, .railfoot a:hover, .railfoot .link:hover { background: #00
   .intro .route li:not([aria-current]) span { box-shadow: 0 0 0 7px var(--pine); }
 }
 .intro .route [aria-current] b { color: var(--cream); }
+.demo-start .c5-exercise { display: flex; width: fit-content; margin-top: 12px; font-size: .9rem; }
+.intro .guided-route { grid-template-columns: repeat(7, auto); }
+@media (min-width: 801px) and (max-width: 1480px) {
+  .intro .guided-route { display: flex; background: none; }
+  .intro .guided-route li { flex: 1; }
+  .intro .guided-route b { display: none; }
+}
+@media (min-width: 801px) and (max-width: 1100px) {
+  .intro .guided-route { flex-direction: row; }
+}
+@media (max-width: 990px) {
+  .demo-header + main .guided-route b { display: none; }
+}
+@media (max-width: 380px) {
+  .guided-route span { width: 27px; height: 27px; }
+}
 
 @media (max-width: 1100px) and (min-width: 801px) {
   .intro .route { display: flex; flex-direction: column; align-items: flex-start; font-size: .85rem; }

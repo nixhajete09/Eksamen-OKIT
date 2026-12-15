@@ -58,18 +58,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Sammenlign de ni handelstabeller. Ældre versioner har endnu intet BI-udtræk.
+# Før en opdatering kan den gamle database mangle paller, forespørgsler eller BI.
+available=$(source_cmd psql -XqAt -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood \
+    <<< "SELECT to_regclass('mb_pallets') IS NOT NULL, to_regclass('mb_demands') IS NOT NULL,
+                to_regclass('mb_indkoeb_bi') IS NOT NULL;")
+IFS='|' read -r has_pallets has_demands has_bi <<< "$available"
+tables=(mb_customers mb_products mb_purchases mb_lots mb_shipments mb_sales mb_history mb_payments mb_actions)
+if [[ $has_pallets == t ]]; then tables+=(mb_pallets); fi
+if [[ $has_demands == t ]]; then tables+=(mb_demands); fi
+
 sql="SELECT 'Kasser ' || coalesce(sum(quantity), 0) ||
       ' · Historikposter ' || (SELECT count(*) FROM mb_history) ||
       ' · Betalte ordrer ' || (SELECT count(*) FROM mb_payments WHERE paid_at IS NOT NULL) FROM mb_lots;"
-for table in mb_customers mb_products mb_purchases mb_lots mb_shipments mb_sales mb_history mb_payments mb_actions; do
+for table in "${tables[@]}"; do
     key=id
     if [[ $table == mb_actions ]]; then key=request_id; fi
+    if [[ $table == mb_pallets ]]; then key='lot_id, number'; fi
     sql+="SELECT sha256(convert_to(coalesce(json_agg(t ORDER BY $key)::text, '[]'), 'UTF8')) FROM $table t;"
 done
 
-has_bi=$(source_cmd psql -XqAt -v ON_ERROR_STOP=1 -U mbfood_owner -d mbfood \
-    <<< "SELECT to_regclass('mb_indkoeb_bi') IS NOT NULL;")
 if [[ $has_bi == t ]]; then
     sql+="SELECT sha256(convert_to(coalesce(json_agg(t ORDER BY product_id)::text, '[]'), 'UTF8')) FROM mb_indkoeb_bi t;"
     sql+="SELECT has_table_privilege('mbfood_bi', 'mb_indkoeb_bi', 'SELECT');"
@@ -97,7 +104,7 @@ if [[ "$before" != "$after" ]]; then
     exit 1
 fi
 mv "$folder/kopi.tmp" "$folder/mbfood.dump"
-echo "Alle ni tabeller stemmer efter gendannelse."
+echo "Alle handelstabeller stemmer efter gendannelse."
 if [[ $has_bi == t ]]; then echo "Indkøbsudtrækket og dets læseadgang stemmer også."; fi
 echo "$after" | sed -n '1p'
 echo "Kopien ligger i $folder/mbfood.dump"

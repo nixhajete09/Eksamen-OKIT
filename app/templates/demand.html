@@ -1,0 +1,54 @@
+<section class="panel action">
+  {% if item.comment and (role != 'indkoeb' or not item.pending) %}
+    <p class="request-note"><strong>{{ item.sender }}</strong> · {{ item.comment }}</p>
+  {% endif %}
+  {% if item.declined %}
+    <h2>Indkøb har afvist forespørgslen</h2>
+    <p>Der er ikke oprettet et indkøb. Brug historikken til at aftale et alternativ.</p>
+  {% elif role == 'indkoeb' and item.pending %}
+    {% set plan = item.proposal %}
+    {% set ai = false %}
+    <h2>{{ 'Godkend køb' if plan.quantity else 'Behovet er dækket' }}</h2>
+    {% include 'review.html' %}
+  {% elif item.status == 'Ordre oprettet' %}
+    <h2>Ordren er oprettet</h2>
+    {% if item.order_id %}<a class="next" href="/Ordre/{{ item.order_id }}">Åbn {{ item.order_id }} {{ icon('arrow') }}</a>{% endif %}
+  {% elif item.can_sell %}
+    <h2>Varerne er klar</h2>
+    <p>Der er nu nok kasser. Salg kan reservere dem til kunden.</p>
+    {% if role == 'salg' %}
+      <form method="post" action="/arbejde/sell">
+        {{ inputs(csrf) }}
+        <input type="hidden" name="demand_id" value="{{ item.id }}">
+        <input type="hidden" name="customer_id" value="{{ item.customer_id }}">
+        <input type="hidden" name="product_id" value="{{ item.product_id }}">
+        <input type="hidden" name="quantity" value="{{ item.quantity }}">
+        <button class="primary">Opret ordre på {{ boxes(item.quantity) }}</button>
+      </form>
+    {% endif %}
+  {% elif item.purchase_id %}
+    <h2>Indkøb har bestilt varerne</h2>
+    <p>Følg indkøb {{ item.purchase_id }}. Varemodtageren registrerer leveringen, og lageret gør kasserne klar til salg.</p>
+    {% if role != 'salg' %}
+      <a class="next" href="/Indkoeb/{{ item.purchase_id }}">Åbn indkøbsordren {{ icon('arrow') }}</a>
+    {% endif %}
+  {% elif item.covered %}
+    <h2>Behovet er dækket</h2>
+    <p>Indkøb har bekræftet, at der er nok kasser på lager eller på vej.</p>
+  {% else %}
+    <h2>Sendt til Indkøb</h2>
+    {% if item.proposal.late %}
+      <p class="notice">Vi forventer først at have nok kasser {{ date_dk(item.proposal.delivery_date) }}.
+        Det er {{ item.proposal.late_days }} {{ 'dag' if item.proposal.late_days == 1 else 'dage' }} for sent. Aftal en ny dato med Indkøber.</p>
+    {% elif not item.proposal.quantity %}
+      <p>Der er nok kasser på vej eller ved varemodtagelsen. Indkøberen kan bekræfte det her.</p>
+    {% else %}
+      <p>Forventet levering {{ date_dk(item.planned) }}, hvis Indkøber bestiller senest {{ date_dk(item.order_by) }}.</p>
+    {% endif %}
+    <p>Du kan følge svaret her. Ingen kasser er reserveret endnu.</p>
+    <a class="next" href="/login?rolle=indkoeb&amp;next={{ item.path }}">Skift til Indkøber {{ icon('arrow') }}</a>
+  {% endif %}
+  {% if item.open and not item.can_sell and role != 'indkoeb' %}
+    <p><a class="next" href="{{ item.path }}">Opdatér status {{ icon('arrow') }}</a></p>
+  {% endif %}
+</section>

@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% from 'ui.html' import rows, inputs, icon, date_dk %}
+{% from 'packing.html' import boxes, expected_packing %}
+{% block title %}Forespørgsler{% endblock %}
+{% block body %}
+  <p class="eyebrow">{{ icon('note') }} {{ 'Indkøb' if role == 'indkoeb' else roles[role] }}</p>
+  <h1>Forespørgsler</h1>
+  {% if role == 'indkoeb' %}
+    {% if data.inbox|selectattr('also_from')|first %}
+      <p class="muted"><strong>Samme vare fra flere afsendere?</strong> Læg ikke tallene sammen. Behandl ét køb ad gangen. De øvrige forslag opdateres automatisk.</p>
+    {% else %}
+      <p class="muted">Vælg en vare, og tjek leveringen. Når du godkender et køb, får varemodtageren en indkøbsordre.</p>
+    {% endif %}
+    <div class="inbox-link inbox-heading">
+      <h2>Til godkendelse <span class="tag">{{ data.inbox|length }}</span></h2>
+      <form class="month-choice" method="get" action="/Forespoergsler">
+        <label for="month">AI-forslag til</label>
+        <select id="month" name="maaned">
+          {% for name in months %}
+            <option value="{{ loop.index }}"{% if loop.index == plan_month %} selected{% endif %}>{{ name }} {{ data.plan.year }}</option>
+          {% endfor %}
+        </select>
+        <button>Vis</button>
+      </form>
+    </div>
+    {% if data.inbox %}
+      <section class="panel tablepanel requests" aria-label="Forespørgsler efter bestillingsfrist">
+        {% for item in data.inbox %}
+          {% set ai = item.source == 'ai' %}
+          {% set plan = item.proposal %}
+          <details class="request-row" id="{{ item.id }}">
+            <summary>
+              <span class="sender role-{{ item.source }}">
+                {{ icon('spark' if ai else 'role-' ~ item.source) }} {{ item.sender }}
+              </span>
+              <span><strong>{{ item.title }}</strong>
+                <small>{{ boxes(plan.quantity) ~ ' foreslået' if ai else boxes(item.quantity) ~ ' ønsket' }}</small>
+                {% if item.also_from %}<small class="also-from">Også fra {{ item.also_from }}</small>{% endif %}
+              </span>
+              <span>{{ 'Levering' if ai else 'Skal bruges' }} {{ date_dk(item.needed_on or plan.delivery_date) }}
+                <small>{{ item.lead_days }} dages leveringstid</small>
+              </span>
+              <span>
+                {% if plan.late %}
+                  <span class="tag late">{{ plan.late_days }} {{ 'dag' if plan.late_days == 1 else 'dage' }} for sent</span>
+                  <small>Først {{ date_dk(plan.delivery_date) }}</small>
+                {% elif not plan.quantity %}
+                  <span class="tag">Behov dækket</span>
+                {% elif ai and not plan.can_buy %}
+                  <span class="tag caution">Tjek holdbarhed</span>
+                {% elif item.order_by == data.today %}
+                  <span class="tag caution">Bestil i dag</span>
+                {% else %}
+                  Bestil senest {{ date_dk(item.order_by) }}
+                {% endif %}
+              </span>
+              <span class="review">Gennemgå {{ icon('arrow') }}</span>
+            </summary>
+            <div class="review-body">
+              {% if ai %}
+                <p>Assistenten forventer et salg på <strong>{{ boxes(plan.target) }}</strong> i {{ months[plan_month - 1] }} ud fra ti års simuleret salg.
+                  {% if plan.shipped %}Vi har allerede udleveret {{ boxes(plan.shipped) }} i {{ months[plan_month - 1] }}.{% endif %}
+                  Der er {{ plan.stock }} på lager og {{ plan.incoming }} på vej.
+                  Forslaget tager højde for reservationer, levering og holdbarhed.</p>
+                <p><a href="/?maaned={{ plan_month }}#suggestions">Se beregningen for {{ months[plan_month - 1] }}</a></p>
+              {% else %}
+                <p><a class="record" href="{{ item.path }}">Se {{ item.id }} og historikken {{ icon('arrow') }}</a></p>
+              {% endif %}
+              {% include 'review.html' %}
+            </div>
+          </details>
+        {% endfor %}
+      </section>
+    {% else %}
+      <p class="panel">Der er ingen forespørgsler, der venter på dig. Du kan vælge en anden måned for AI-forslagene.</p>
+    {% endif %}
+    <h2>Behandlede forespørgsler</h2>
+    {% set previous = data.lists.behov|rejectattr('pending')|list %}
+  {% else %}
+    {% include 'request_form.html' %}
+    <h2>Sendt fra {{ roles[role] }}</h2>
+    {% set previous = data.lists.behov %}
+  {% endif %}
+  {% if previous %}
+    <section class="panel tablepanel">{{ rows(previous) }}</section>
+  {% else %}
+    <p class="muted">{{ 'Når du har taget stilling, kan du finde svaret her.' if role == 'indkoeb' else 'Du kan følge svaret her, når du har sendt en forespørgsel.' }}</p>
+  {% endif %}
+{% endblock %}

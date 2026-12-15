@@ -32,7 +32,7 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import backend, c5, demo, purchasing, security
+from app import backend, c5, demo, guided, pallets, purchasing, security
 from app.api_inputs import ActionBody, ActionName, action_examples
 
 logger = logging.getLogger(__name__)
@@ -55,6 +55,7 @@ def asset_urls():
 
 pages.env.globals["assets"] = asset_urls()
 KINDS = {
+    "behov": ("Forespoergsler", "Indkøbsforespørgsel", "note", "F"),
     "vare": ("Varer", "Vare", "box", "V"),
     "indkoeb": ("Indkoeb", "Indkøbsordre", "truck", "I"),
     "parti": ("Partier", "Lagerparti", "layers", "P"),
@@ -63,6 +64,7 @@ KINDS = {
     "betaling": ("Betalinger", "Betaling", "card", "B"),
 }
 PLURAL = {"vare": "Varer", "indkoeb": "Indkøbsordrer", "parti": "Lagerpartier",
+          "behov": "Forespørgsler",
           "kunde": "Kunder", "ordre": "Salgsordrer", "betaling": "Betalinger"}
 ROLE_INFO = {
     "indkoeb": ("spark", "Se sæsonens indkøbsforslag og bestil hos leverandøren."),
@@ -205,9 +207,13 @@ def create_app(engine=None):
         return os.getenv("MBFOOD_LOCAL_DEMO") == "1" and request.url.hostname in ("localhost", "127.0.0.1", "testserver")
 
     def next_card(value, role=None):
+        if value in guided.PATHS:
+            return value if not role or guided.STEPS[guided.PATHS[value]].role == role else "/"
         if value in ("/Demo", "/Demo?c5=1"):
             return value
-        match = re.fullmatch(r"/(Varer|Indkoeb|Partier|Kunder|Ordre|Betalinger)/([VIKPOB][0-9]{1,10})", value or "")
+        if value == "/Forespoergsler" and (role is None or "behov" in backend.READ[role]):
+            return value
+        match = re.fullmatch(r"/([A-Za-z]+)/([A-Z][0-9]{1,10})", value or "")
         if match:
             kind = next((k for k, (path, _, _, prefix) in KINDS.items()
                          if path == match[1] and match[2].startswith(prefix)), None)
@@ -222,8 +228,12 @@ def create_app(engine=None):
             cookie = security.new_session("guest")
             identity = security.read_session(cookie)
         # Valget på loginsiden er kun en vejviser. Det giver aldrig adgang.
+        guide = guided.PATHS.get(next_path)
         selected = selected if selected in security.ROLES else "indkoeb"
+        if guide:
+            selected = guided.STEPS[guide].role
         response = page(request, "login.html", 403 if error else 200, csrf=identity[1],
+                        guide=guide, sequence=guided.ROUTE, position=guided.stage(guide) if guide else 0,
                         demo=local_demo(request), error=error, selected=selected, next_path=next_card(next_path))
         if cookie:
             set_cookie(response, cookie)
@@ -285,6 +295,8 @@ def create_app(engine=None):
               description="Vælg en handling og eksemplet med samme navn. I en frisk demo kan du følge buy, "
                           "receive, place, sell, dispatch og pay. Brug de numre, din platform viser. "
                           "Skift konto under Authorize til den medarbejder, som udfører næste trin. "
+                          "Salg og Lageransvarlig kan sende et behov med request. Indkøber behandler "
+                          "det med decide og kan godkende eller afvise forslag fra assistenten med buy. "
                           "Med note kan du skrive på et kort, som din rolle har adgang til.")
     def api_act(handling: ActionName, body: Annotated[ActionBody, Body(openapi_examples=examples)],
                 role: str = Depends(api_role)):
@@ -334,6 +346,34 @@ def create_app(engine=None):
         data = backend.dashboard(app.state.db, identity[0], month=maaned)
         return page(request, "home.html", data=data, plan_month=data["plan"]["month"] if data["plan"] else None,
                     months=purchasing.MONTHS, years=purchasing.YEARS, active="start")
+
+    @app.get("/Guide/{key}", include_in_schema=False)
+    def guided_screen(request: Request, key: str):
+        identity = session(request)
+        if not identity or identity[0] == "guest":
+            return redirect("/login?next=" + next_card(request.url.path))
+        return page(request, "guided.html", **guided.screen(app.state.db, key, identity[0]))
+
+    @app.post("/Guide/{key}", include_in_schema=False)
+    async def guided_step(request: Request, key: str):
+        submitted = await request.form(max_fields=8, max_files=0)
+        fields = dict(submitted)
+        role = verify_form(request, fields.pop("csrf", ""))
+        step = guided.check(key, role)
+        if not step.action:
+            raise HTTPException(405, "Øvelsen er afsluttet.")
+        if "locations" in fields:
+            fields["locations"] = submitted.getlist("locations")
+        if not guided.matches(step, fields):
+            context = await run_in_threadpool(guided.screen, app.state.db, key, role, attempt=fields)
+            return page(request, "guided.html", 422, **context)
+        following = guided.ORDER[guided.ORDER.index(key) + 1]
+        path = "/Guide/" + following
+        if guided.STEPS[following].role == role:
+            return redirect(path)
+        response = redirect("/login?next=" + path)
+        response.delete_cookie(COOKIE)
+        return response
 
     @app.get("/Demo", include_in_schema=False)
     def start_exercise(request: Request):
@@ -447,17 +487,43 @@ def create_app(engine=None):
         identity = session(request)
         if not identity or identity[0] == "guest":
             return redirect("/login")
-        form = dict(await request.form(max_fields=12))
+        submitted = await request.form(max_fields=12 + pallets.MAX_PALLETS, max_files=0)
+        form = dict(submitted)
         verify_form(request, form.pop("csrf", ""))
+        if action == "sell":
+            # Uden JavaScript sender kundekortet også de to felter til en forespørgsel.
+            form.pop("needed_on", None)
+            form.pop("comment", None)
+        if action == "receive" and "pallet_sizes" in form:
+            sizes = form.pop("pallet_sizes").strip()
+            if sizes:
+                if len(sizes) > 200 or not re.fullmatch(r"[0-9]{1,3}(?: *, *[0-9]{1,3})*", sizes):
+                    raise HTTPException(422, "Skriv antallet på hver palle adskilt med komma, fx 10, 8.")
+                form["pallet_sizes"] = [int(size) for size in sizes.split(",")]
+        if action == "place" and "locations" in form:
+            locations = submitted.getlist("locations")
+            form["locations"] = [value or locations[0] for value in locations]
         result = await run_in_threadpool(backend.act, app.state.db, identity[0], action, **form)
         if action == "note":
             return redirect(result["path"] + "?gemt=note#historik")
-        if action == "buy":
+        if action == "buy" and result["id"].startswith("I"):
             return redirect(result["path"] + "?gemt=1&maaned=" + str(int(form["month"])))
         return redirect(result["path"] + "?gemt=1")
 
     def kind_for(group):
         return next((k for k, (path, *_) in KINDS.items() if path == group), None)
+
+    @app.get("/Forespoergsler", include_in_schema=False)
+    def requests_page(request: Request, maaned: int = Query(12, ge=1, le=12)):
+        identity = session(request)
+        if not identity or identity[0] == "guest":
+            return redirect("/login?next=/Forespoergsler")
+        role = identity[0]
+        if "behov" not in backend.READ[role]:
+            raise HTTPException(403, "Din rolle har ikke adgang til forespørgsler.")
+        data = backend.dashboard(app.state.db, role, month=maaned, review=True)
+        return page(request, "requests.html", data=data, active="behov", months=purchasing.MONTHS,
+                    plan_month=maaned if role == "indkoeb" else None)
 
     @app.get("/{group}/{nummer}", include_in_schema=False)
     def card(request: Request, group: str, nummer: str, gemt: str = "",

@@ -95,6 +95,29 @@ def test_five_logins_share_a_purchase_lot_sale_and_payment(client, db, monkeypat
     assert backend.detail(db, "lager", lot.url.path.split("/")[-1])["quantity"] == 14
 
 
+def test_request_on_customer_card_and_two_separate_pallet_locations(client, db, monkeypatch):
+    for role in backend.ROLES:
+        monkeypatch.setenv("MBFOOD_PASSWORD_" + role.upper(), "for-test-only")
+    customer = login(client, "salg", "/Kunder/K28475")
+    form = Forms(customer.text).values["/arbejde/sell"]
+    sent = client.post("/arbejde/request", data=form | {"quantity": "22", "product_id": "V10001"})
+    assert sent.url.path == "/Forespoergsler/F70001" and "Sendt til Indkøb" in sent.text
+    buyer = login(client, "indkoeb", sent.url.path)
+    assert "Bestil 18 kasser" in buyer.text
+    bought = act(client, buyer, "decide", demand_id="F70001", decision="order",
+                 quantity="18", delivery_date="2026-12-24")
+    receipt = login(client, "modtagelse", bought.url.path)
+    lot = act(client, receipt, "receive", lot="FISK-77", expires_on=FISH_EXPIRY, quantity="18", pallet_sizes="8, 10")
+    stock = login(client, "lager", lot.url.path)
+    assert stock.text.count('name="locations"') == 2
+    placed = act(client, stock, "place", locations=["Køl B3", "Køl C1"], status="Klar til salg")
+    assert "Flere pladser" in placed.text
+    assert "FISK-77" in client.get("/Soeg", params={"q": "Køl B3"}).text
+    sales = login(client, "salg", sent.url.path)
+    order = act(client, sales, "sell")
+    assert "Palle 1 · Køl B3 · Tag 8 kasser" in order.text and "Palle 2 · Køl C1 · Tag 10 kasser" in order.text
+
+
 def test_database_outage_has_a_safe_error_number_and_recovers(client, db, monkeypatch, caplog):
     def offline():
         raise OperationalError("SELECT privat", {"kode": "hemmelig"}, Exception("intern fejltekst"))
@@ -575,7 +598,8 @@ def test_handoff_requires_a_new_login_outside_local_demo(client, monkeypatch):
 def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, db, monkeypatch, via_c5):
     monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
     page = client.get("/login")
-    assert "Start demo som indkøber" in page.text and "5–8 min" in page.text
+    assert "Prøv C5-import" in page.text and "5–8 min" in page.text
+    page = client.get("/login?next=/Demo&rolle=indkoeb")
     for role, first, second, values in [
         ("indkoeb", "forslag", "buy", {}),
         ("modtagelse", "levering", "receive", {"lot": "FISK-02", "quantity": "200", "expires_on": "2026-12-31"}),
@@ -620,6 +644,63 @@ def test_local_demo_starts_at_login_and_hands_over_all_five_roles(client, db, mo
     assert page.url.params["rolle"] == "indkoeb"
     assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 2
     assert backend.detail(db, "lager", "V10001")["stock"] == 4
+
+
+def test_guided_requests_through_payment_after_new_year(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "1")
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2027, 1, 15))
+    before = backend.metrics(db)
+    page = client.get("/login")
+    assert "Start demo som Salg" in page.text
+    for role, step, message, fields in [
+        ("salg", "kunde", "18 kasser", {"product_id": "V10001", "quantity": "22", "needed_on": "2026-12-26"}),
+        ("lager", "lagerbehov", "svinekam", {"product_id": "V10003", "quantity": "26", "needed_on": "2026-12-19"}),
+        ("indkoeb", "frist", "3 dage for sent", {}),
+        ("indkoeb", "forslag", "20 foreslået", {}),
+        ("indkoeb", "daekning", "Bekræft dækning uden nyt køb", {}),
+        ("modtagelse", "modtag", "I40002", {"lot": "FISK-02", "quantity": "20", "expires_on": "2027-01-23"}),
+        ("lager", "placering", "P50002", {"locations": ["Køl A2", "Køl B3"], "status": "Klar til salg"}),
+        ("salg", "ordre", "Klar til salg", {}),
+        ("salg", "parti", "FISK-02 udløber først", {}),
+        ("salg", "rest", "20 af 22 kasser", {}),
+        ("oekonomi", "afstem", "5.500 kr.", {}),
+    ]:
+        path = "/Guide/" + step
+        if page.url.path == "/login":
+            login_form = Forms(page.text.split("</form>", 1)[0]).values["/login"]
+            assert login_form["role"] == role and login_form["next_path"] == path
+            page = client.post("/login", data=login_form)
+        assert page.url.path == path and message in page.text
+        assert f'body class="role-{role}"' in page.text and '/arbejde/' not in page.text
+        form = Forms(page.text).values[path]
+        page = client.post(path, data=form | fields)
+        assert page.status_code == 200
+    assert page.url.path == "/Guide/slut"
+    assert "B60002" in page.text and ">Betalt<" in page.text and "0 kasser at bestille" in page.text
+    assert "De 22 udleverede" in page.text and "2 på lager" in page.text
+    assert client.post("/logud", data=Forms(page.text).values["/logud"]).url.path == "/login"
+    assert backend.metrics(db) == before
+    assert not backend.dashboard(db, "indkoeb")["lists"]["behov"]
+    assert backend.detail(db, "lager", "V10001")["stock"] == 4
+
+
+def test_guide_requires_the_right_login_and_valid_form(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_LOCAL_DEMO", "0")
+    monkeypatch.setenv("MBFOOD_PASSWORD_SALG", "for-test-only")
+    path = "/Guide/kunde"
+    sign_in = client.get(path)
+    form = Forms(sign_in.text).values["/login"]
+    assert form["role"] == "salg" and "demo" not in form
+    assert client.post("/login", data=form | {"demo": "1"}).status_code == 403
+    page = client.post("/login", data=form | {"password": "for-test-only"})
+    assert page.url.path == path
+    token = Forms(page.text).values[path]
+    assert client.get("/Guide/forslag").status_code == 403
+    assert client.post("/Guide/forslag", data=token).status_code == 403
+    assert client.post(path, data={"csrf": "forkert"}).status_code == 403
+    wrong = client.post(path, data=token | {"product_id": "V10001", "quantity": "2", "needed_on": "2026-12-26"})
+    assert wrong.status_code == 422 and "22 kasser i alt" in wrong.text
+    assert not backend.dashboard(db, "salg")["lists"]["behov"]
 
 
 def test_roles_and_illustrations_are_part_of_the_page(client, monkeypatch):

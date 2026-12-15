@@ -17,7 +17,14 @@
     <header class="demo-header">
       {{ brand() }}
       <span class="demo-label">{{ icon('play') }} Demo · Prøvedata</span>
-      <a href="/">Afslut demo {{ icon('out') }}</a>
+      {% if sequence %}
+        <form action="/logud" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="link">Afslut demo {{ icon('out') }}</button>
+        </form>
+      {% else %}
+        <a href="/">Afslut demo {{ icon('out') }}</a>
+      {% endif %}
     </header>
   {% elif role in roles and not login_screen %}
     <div class="shell">
@@ -33,7 +40,7 @@
             <a href="/C5" class="{{ 'on' if active == 'c5' }}">{{ icon('receipt') }}Indlæs fra C5</a>
           {% endif %}
           {% for k in access[role] %}
-            <a href="/{{ kinds[k][0] }}" class="{{ 'on' if active == k }}">{{ icon(kinds[k][2]) }}{{ plural[k] }}</a>
+            <a href="/{{ kinds[k][0] }}{% if k == 'behov' and plan_month and plan_month != 12 %}?maaned={{ plan_month }}{% endif %}" class="{{ 'on' if active == k }}">{{ icon(kinds[k][2]) }}{{ plural[k] }}</a>
           {% endfor %}
         </nav>
         <div class="railfoot">

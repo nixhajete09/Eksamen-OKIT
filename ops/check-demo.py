@@ -3,11 +3,13 @@ import base64
 import json
 import os
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 
 class LocalRequests(HTTPRedirectHandler):
@@ -198,7 +200,11 @@ def main():
     assert api("lager", "/api/kort/" + batch)["quantity"] == quantity - sold
     assert api("lager", "/api/kort/V10001")["stock"] == fish["stock"] + quantity - sold
     dispatch_year, dispatched = forecast(12)
-    assert dispatch_year == year and dispatched["V10001"]["quantity"] == sold
+    # Kun udleveringer i december tæller med i netop denne måneds skøn.
+    in_december = sold if datetime.now(ZoneInfo("Europe/Copenhagen")).month == 12 else 0
+    reorder = sold - in_december
+    assert dispatch_year == year and dispatched["V10001"]["shipped"] == in_december
+    assert dispatched["V10001"]["quantity"] == reorder
     assert dispatched["V10001"]["incoming"] == 0
     payment = act("oekonomi", "pay", order_id=sale)
     customer = api("salg", "/api/kort/K28475")
@@ -207,7 +213,7 @@ def main():
     receipt = api("oekonomi", "/api/kort/" + payment)
     assert (receipt["status"], receipt["amount_ore"]) == ("Betalt", 150000)
     assert forecast(12) == (year, dispatched)  # Betalingen ændrer ikke lager eller indkøbsbehov.
-    check_purchasing(year, dispatched, boxes=total - quantity + sold, first="Fiskefilet")
+    check_purchasing(year, dispatched, boxes=total - quantity + reorder, first="Fiskefilet" if reorder else "Svinekam")
     final_stock = initial_stock + quantity - sold
     check_monitor(expected_stock=final_stock)
     print(f"{order}: {quantity} modtaget. {sale}: {sold} udleveret. {payment}: 1.500 kr. betalt. "

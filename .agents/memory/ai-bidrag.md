@@ -105,3 +105,21 @@ Alle 76 lokale Docker-prøver bestod. De dækker blandt andet dubletter, forkert
 I [opgave #81](https://github.com/nixhajete09/Eksamen-OKIT/issues/81) samlede Codex åbne indkøb og dagens modtagelser på varemodtagerens forside. Tavlen bruger de eksisterende indkøb, partier og hændelser.
 
 Alle 79 lokale prøver bestod. Codex afprøvede dansk midnat og delvise leveringer. I Brave viste tavlen 18 modtagne kasser og 2 i rest på et indkøb på 20. Kontrollen brugte en separat database. Salg havde ingen adgang til tavlen.
+
+## Fra manglende varer til ledige pallepladser
+
+Codex tilføjede forespørgsler fra Salg til Indkøb og viste varens leveringstid. Varemodtageren kan rette fordelingen af kasser på paller, og Lageransvarlig kan placere hver palle og se, hvor der er plads. Antallet af kasser pr. palle og antallet af pladser er eksempler. For tidligere modtagelser er fordelingen beregnet ud fra varens standardpakning.
+
+Alle 95 lokale prøver bestod. I en separat prøve i Brave ønskede kunden 22 kasser fiskefilet. Der var 4 ledige, og Indkøb bestilte 18. Varemodtageren registrerede to paller med 9 kasser på hver. Lageransvarlig placerede dem på Køl A2 og Køl B3. Efter udleveringen var pladserne ledige igen, og Økonomi registrerede betalingen. Codex afprøvede også den guidede C5-demo og gendannede en lokal sikkerhedskopi.
+
+## Fælles forespørgsler til Indkøber
+
+Codex samlede Salgs og Lageransvarligs ønsker og AI-assistentens forslag på én side. Medarbejderen vælger vare, antal og dato og kan tilføje en besked. Indkøber tjekker leveringstid og holdbarhed, bekræfter en eventuel forsinkelse og godkender eller afviser. Et godkendt køb følger den almindelige varemodtagelse.
+
+De 104 lokale prøver dækkede blandt andet rollegrænser, udløbsdatoer, forsinkede leveringer og risikoen for dobbeltbestilling. I Brave gennemførte Codex købet fra Salg til betaling i en separat testdatabase. Et køb på 18 kasser fiskefilet fik AI-forslaget til at falde fra 20 til 2. Både en senere levering til lageret og et særskilt AI-forslag blev godkendt. Et afvist forslag oprettede ingen indkøbsordre.
+
+## Fra Salgs forespørgsel til betaling
+
+Codex gjorde det tydeligt, når flere spørger om samme vare, viste forsinkelser i dage og tilføjede et rolleskift fra lager til salg. Indkøbsassistenten tager nu højde for månedens udleveringer og åbne ordrer. I den nye guidede demo skifter fem medarbejdere rolle gennem syv trin. C5 kan stadig prøves separat.
+
+Alle 111 automatiske prøver bestod lokalt. Codex gennemførte øvelsen i Brave ved 1280 × 720 og 390 × 844 samt det almindelige flow på et separat prøvelager. Ét køb på 20 kasser og de 4 på lager dækkede kundens 22. Betalingen var på 5.500 kr. De 2 resterende kasser dækkede resten af decembers prognose. Browserprøven målte ikke en menneskelig fremlæggelse.

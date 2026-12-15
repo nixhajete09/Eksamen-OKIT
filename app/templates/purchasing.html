@@ -67,6 +67,7 @@
           <td>
             <a class="record" href="/Varer/{{ item.product_id }}">{{ item.product }}</a>
             <small>{{ item.supplier }} · {{ item.storage }}</small>
+            <small>Leveringstid · {{ item.lead_days }} {{ 'dag' if item.lead_days == 1 else 'dage' }}</small>
             {% if item.quantity %}
               <details class="order-window">
                 <summary>Se datoer<span class="sr"> for {{ item.product|lower }}</span></summary>
@@ -75,7 +76,10 @@
             {% endif %}
           </td>
           <td data-label="{{ previous_label }}">{{ item.previous }}</td>
-          <td data-label="Skøn i {{ month }}"><strong>{{ item.target }}</strong></td>
+          <td data-label="Skøn i {{ month }}">
+            <strong>{{ item.target }}</strong>
+            {% if item.shipped %}<small>{{ item.shipped }} allerede udleveret</small>{% endif %}
+          </td>
           <td data-label="På lager">
             {{ item.stock }}
             {% if item.reserved %}<small>{{ item.reserved }} lovet væk</small>{% endif %}
@@ -88,6 +92,8 @@
             {% endif %}
             {% if not item.quantity %}
               <span class="tag">{{ icon('check') }} Behov dækket</span>
+            {% elif item.declined %}
+              <span class="tag caution">Afvist · {{ item.quantity }} kasser</span>
             {% elif item.can_buy %}
               <form action="/arbejde/buy" method="post">
                 {{ inputs(csrf) }}
@@ -95,6 +101,7 @@
                 <input type="hidden" name="year" value="{{ plan.year }}">
                 <input type="hidden" name="month" value="{{ plan.month }}">
                 <input type="hidden" name="quantity" value="{{ item.quantity }}">
+                <input type="hidden" name="delivery_date" value="{{ item.delivery_date }}">
                 <button class="primary">
                   Bestil {{ item.quantity }} {{ 'kasse' if item.quantity == 1 else 'kasser' }}
                   <span class="sr">{{ item.product|lower }} hos {{ item.supplier }}</span>
@@ -116,7 +123,9 @@
       <summary>Hvordan er forslaget beregnet?</summary>
       <p>Vi bruger ti års opdigtede salgstal. Modellen lærer, hvordan salget udvikler sig fra år til år,
         og hvilke måneder der plejer at skille sig ud for hver vare. Skønnet følger det danske kalenderår.</p>
-      <p>Vi lægger det forventede nye salg sammen med det, der er lovet væk. Vi trækker kun de kasser fra, der kan dække salget.
+      <p>Vi trækker de kasser fra skønnet, som kunderne allerede har fået i den valgte måned.
+        For denne måned tæller åbne ordrer med i skønnet. Når vi ser frem, regner vi med, at de kasser er lovet væk.</p>
+      <p>Vi trækker derefter kun det lager fra, der kan dække det resterende salg.
         Varer til kontrol, udløbne varer og partier uden dato tæller ikke med i det brugbare lager.
         Vi tæller kun indkøb med, hvis de når frem senest ved salgsstart.
         En kasse kan stå på lageret i januar og udløbe længe før december.</p>
