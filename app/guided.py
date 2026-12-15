@@ -22,8 +22,8 @@ STEPS = {
     "kunde": Step("salg", "Send kundens ønske til Indkøb", "request", {
         "product_id": "V10001", "customer_id": "K28475", "quantity": "22", "needed_on": "2026-12-26",
     }, ("product_id", "quantity", "needed_on")),
-    "lagerbehov": Step("lager", "Tjek om svinekammen kan nå frem", "request", {
-        "product_id": "V10003", "quantity": "26", "needed_on": "2026-12-19", "comment": "Ekstra til juleugen",
+    "lagerbehov": Step("lager", "Tjek, om oksekødet kan nå frem", "request", {
+        "product_id": "V10005", "quantity": "26", "needed_on": "2026-12-19", "comment": "Ekstra til juleugen",
     }, ("product_id", "quantity", "needed_on")),
     "frist": Step("indkoeb", "Gennemgå de tre forespørgsler", "decide", {
         "demand_id": "F70002", "decision": "decline",

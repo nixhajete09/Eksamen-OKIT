@@ -16,7 +16,7 @@
   {% endif %}
   {% set buttons = {
     'kunde': 'Send forespørgsel til Indkøb', 'lagerbehov': 'Send forespørgsel til Indkøb',
-    'frist': 'Afvis forespørgslen om svinekam', 'forslag': 'Godkend og bestil 20 kasser',
+    'frist': 'Afvis forespørgslen om oksekød', 'forslag': 'Godkend og bestil 20 kasser',
     'daekning': 'Bekræft dækning uden nyt køb', 'modtag': 'Gem modtagelse',
     'placering': 'Gem og giv videre til Salg', 'ordre': 'Opret ordre på 22 kasser',
     'parti': 'Udlevér 20 fra FISK-02', 'rest': 'Udlevér 2 fra FISK-01',
@@ -26,7 +26,7 @@
   {{ role_banner(role, 'Trin ' ~ position ~ ' af ' ~ sequence|length ~ ' · ' ~ date_dk(data.today), step.title) }}
   <div class="demo-context">
     {% if key in ['lagerbehov', 'frist'] %}
-      <strong>{{ icon('layers') }} Lagerets ønske · 26 kasser svinekam</strong>
+      <strong>{{ icon('layers') }} Lagerets ønske · 26 kasser oksekød (halal)</strong>
       {% if key == 'frist' %}<span>F70002</span>{% endif %}
     {% else %}
       <strong>{{ icon('fish') }} Havnekøkkenet · 22 kasser fiskefilet</strong>
@@ -46,17 +46,17 @@
         </dl>
       {% elif key == 'lagerbehov' %}
         <h2>{{ icon('layers') }} Ekstra til juleugen</h2>
-        <p>Du mangler <strong>26 kasser svinekam</strong> til den 19. december. Send ønsket, så Indkøber kan tage stilling til fristen.</p>
+        <p>Du mangler <strong>26 kasser oksekød (halal)</strong> til den 19. december. Send ønsket, så Indkøber kan tage stilling til fristen.</p>
       {% elif buying %}
         <h2>{{ icon('note') }} Forespørgsler</h2>
         {% if key == 'frist' %}
-          {% set pork = data.inbox|selectattr('id','eq','F70002')|first %}
+          {% set beef = data.inbox|selectattr('id','eq','F70002')|first %}
           <div class="guide-row current">
-            <strong>{{ icon('role-lager') }} Lageransvarlig · Svinekam</strong>
-            <span>{{ pork.quantity }} kasser · {{ pork.proposal.late_days }} dage for sent</span>
+            <strong>{{ icon('role-lager') }} Lageransvarlig · Oksekød (halal)</strong>
+            <span>{{ beef.quantity }} kasser · {{ beef.proposal.late_days }} dage for sent</span>
           </div>
         {% else %}
-          <div class="guide-row muted">{{ icon('check') }} Svinekam · Afvist</div>
+          <div class="guide-row muted">{{ icon('check') }} Oksekød (halal) · Afvist</div>
         {% endif %}
         <div class="guide-row {{ 'current' if key == 'daekning' }}">
           <strong>{{ icon('role-salg') }} Salg · Fiskefilet</strong>
@@ -119,7 +119,7 @@
       {% if error %}
         <p class="notice" role="alert">{{ {
           'kunde': 'Vælg fiskefilet, 22 kasser i alt og den 26.12.2026.',
-          'lagerbehov': 'Vælg svinekam, 26 kasser og den 19.12.2026. Vi vil vise, hvad der sker ved en kort frist.',
+          'lagerbehov': 'Vælg »Oksekød (halal)«, 26 kasser og den 19.12.2026. Vi vil vise, hvad der sker ved en kort frist.',
           'modtag': 'Skriv FISK-02, 20 kasser og udløbsdatoen 23.01.2027.',
           'placering': 'Vælg Køl A2 til palle 1, Køl B3 til palle 2 og status Klar til salg.'
         }.get(key, 'Åbn trinnet igen, og brug de viste oplysninger.') }}</p>
@@ -142,8 +142,8 @@
           <output id="levering" aria-live="polite"></output>
           <script defer src="{{ assets['request.js'] }}"></script>
         {% elif key == 'frist' %}
-          <h2>Svinekam kommer for sent</h2>
-          <p>Lageret skal bruge varen {{ date_dk(pork.needed_on) }}. Med {{ pork.lead_days }} dages levering kan den først være her {{ date_dk(pork.proposal.delivery_date) }}.</p>
+          <h2>Oksekødet kommer for sent</h2>
+          <p>Lageret skal bruge varen {{ date_dk(beef.needed_on) }}. Med {{ beef.lead_days }} dages levering kan den først være her {{ date_dk(beef.proposal.delivery_date) }}.</p>
           <p>Vi har aftalt med lageret, at de ikke kan vente de tre ekstra dage.</p>
         {% elif key == 'forslag' %}
           <h2>{{ icon('spark') }} Ét køb af fiskefilet er nok</h2>

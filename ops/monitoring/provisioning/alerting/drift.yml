@@ -9,7 +9,7 @@ contactPoints:
         disableResolveMessage: false
         settings:
           addresses: $MBFOOD_ALERT_EMAIL
-          subject: '{{ if eq .Status "firing" }}MB FOOD mangler svar{{ else }}MB FOOD svarer igen{{ end }}'
+          subject: '{{ if eq .Status "firing" }}MBflow mangler svar{{ else }}MBflow svarer igen{{ end }}'
           message: >-
             {{ if eq .Status "firing" }}Grafana har manglet kontakt i et minut.
             Åbn Platformens drift og tjek appen, databasen og Prometheus.
@@ -22,7 +22,7 @@ groups:
     interval: 10s
     rules:
       - uid: mbfood-kontakt
-        title: Kontakt til lagerplatformen
+        title: Kontakt til MBflow
         for: 1m
         noDataState: Alerting
         execErrState: Alerting

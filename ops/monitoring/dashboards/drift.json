@@ -1,9 +1,9 @@
 {
   "uid": "mbfood-drift",
   "title": "Platformens drift",
-  "description": "Se om platformen svarer og om den har haft serverfejl.",
+  "description": "Se, om MBflow svarer, og om der har været serverfejl.",
   "tags": [
-    "MB FOOD"
+    "MBflow"
   ],
   "timezone": "browser",
   "schemaVersion": 40,
@@ -17,7 +17,7 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "Kan lagerplatformen svare?",
+      "title": "Kan MBflow svare?",
       "description": "Prometheus tjekker hvert 10. sekund. Efter 30 sekunder uden svar skal I tjekke driften. Hvis problemet varer et minut, sender Grafana en mail til testindbakken. Der kommer en ny, når målingerne er tilbage.",
       "datasource": {
         "type": "prometheus",

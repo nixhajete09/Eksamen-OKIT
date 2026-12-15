@@ -76,7 +76,7 @@ services:
       GF_SMTP_USER: ${MBFOOD_SMTP_USER:-}
       GF_SMTP_PASSWORD: ${MBFOOD_SMTP_PASSWORD:-}
       GF_SMTP_FROM_ADDRESS: ${MBFOOD_SMTP_FROM:-grafana@mbfood.invalid}
-      GF_SMTP_FROM_NAME: MB FOOD
+      GF_SMTP_FROM_NAME: MBflow
       MBFOOD_ALERT_EMAIL: ${MBFOOD_ALERT_EMAIL:-drift@mbfood.invalid}
     volumes:
       - ./ops/monitoring/provisioning:/etc/grafana/provisioning:ro

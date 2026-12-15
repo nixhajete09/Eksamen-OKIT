@@ -20,9 +20,9 @@
         <a href="/design">Design og UI {{ icon('arrow') }}</a>
       </div>
       <div>
-        <p class="eyebrow">MB FOOD · Lagerplatform</p>
+        <p class="eyebrow">Indkøbs-, salgs- og lagerplatform</p>
         <h1>Fra indkøb <br>til levering.</h1>
-        <p>Følg de fem medarbejdere fra kundens ønske om fiskefilet til den sidste kasse er udleveret og betalt.</p>
+        <p>Følg de fem medarbejdere hos MB FOOD fra kundens ønske om fiskefilet til den sidste kasse er udleveret og betalt.</p>
       </div>
       {% if guide or not journey %}
         {{ route(none, sequence, position) }}
@@ -42,13 +42,13 @@
           {{ illustration(selected) }}
           {% if guide %}
           {% if guide == 'lagerbehov' %}
-            <strong>{{ icon('layers') }} Lagerets ønske · Svinekam</strong>
+            <strong>{{ icon('layers') }} Lagerets ønske · Oksekød (halal)</strong>
           {% else %}
             <strong>{{ icon('fish') }} Havnekøkkenet · 22 kasser fiskefilet</strong>
           {% endif %}
           <p>{{ {
             'kunde': 'Kunden ønsker 22 kasser. Se, hvad vi har på lager, og bed Indkøb om resten.',
-            'lagerbehov': 'Salg har sendt sin forespørgsel om fiskefilet. Lageret har også et ønske. Kan vi få svinekam inden juleugen?',
+            'lagerbehov': 'Salg har sendt sin forespørgsel om fiskefilet. Lageret har også et ønske. Kan vi få oksekød (halal) inden juleugen?',
             'frist': 'Salg og Lageransvarlig har sendt hver sin forespørgsel. Se dem sammen med AI-forslaget.',
             'modtag': 'Et enkelt køb dækker Salgs behov. Vi springer 11 dage frem til leveringen den 26. december.',
             'placering': 'De 20 kasser i FISK-02 er modtaget. Fordel de to paller på køl.',

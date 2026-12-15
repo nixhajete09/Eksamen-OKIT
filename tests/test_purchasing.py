@@ -52,7 +52,7 @@ def test_unseen_year_does_not_influence_training():
 
 def test_all_48_forecasts_are_compared_with_the_same_month_last_year():
     data = purchasing.models(2026)
-    assert set(data) == {"V10001", "V10002", "V10003", "V10004"}
+    assert set(data) == {"V10001", "V10002", "V10005", "V10006"}
     for model in data.values():
         assert len(model["sales"]) == 10 and len(model["forecast"]) == 12
     # Resultaterne gælder den medfølgende, faste fil med opdigtede salgstal.
@@ -126,8 +126,8 @@ def test_no_purchase_without_sales_or_if_last_box_expires_first(monkeypatch):
 def test_supplier_file_rejects_missing_duplicate_and_invalid_terms(tmp_path):
     rows = Path("app/levering.csv").read_text(encoding="utf-8").splitlines()
     file = tmp_path / "vilkår.csv"
-    for data in (rows[:-1], rows + [rows[-1]], rows[:-1] + ["V10004,5,0,Køl"],
-                 rows[:-1] + ["V10004,-1,35,Køl"], rows[:-1] + ["V10004,5,35,Ukendt"]):
+    for data in (rows[:-1], rows + [rows[-1]], rows[:-1] + ["V10006,5,0,Køl"],
+                 rows[:-1] + ["V10006,-1,35,Køl"], rows[:-1] + ["V10006,5,35,Ukendt"]):
         file.write_text("\n".join(data), encoding="utf-8")
         with pytest.raises(ValueError):
             purchasing.read_delivery_terms(file)

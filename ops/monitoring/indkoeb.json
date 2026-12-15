@@ -1,8 +1,8 @@
 {
   "uid": "bi-december",
   "title": "Indkøb til december",
-  "description": "Fælleslagerets plan for december med simulerede salgstal. Godkend købet i MB FOOD. Den guidede øvelse ændrer ikke tallene.",
-  "tags": ["MB FOOD", "Indkøb"],
+  "description": "Fælleslagerets plan for december med simulerede salgstal. Godkend købet i MBflow. De to øvelser ændrer ikke tallene.",
+  "tags": ["MBflow", "Indkøb"],
   "schemaVersion": 40,
   "editable": false,
   "refresh": "15s",
@@ -10,7 +10,7 @@
   "panels": [
     {
       "id": 1, "type": "table", "title": "Bestil først",
-      "description": "Først den tidligste frist. Er fristerne ens, kommer længste leveringstid først. Godkend i MB FOOD. Varer uden behov eller med for kort holdbarhed er udeladt.",
+      "description": "Først den tidligste frist. Er fristerne ens, kommer længste leveringstid først. Godkend i MBflow. Varer uden behov eller med for kort holdbarhed er udeladt.",
       "gridPos": {"x": 0, "y": 0, "w": 18, "h": 7},
       "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
       "targets": [{

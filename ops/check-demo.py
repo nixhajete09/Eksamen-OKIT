@@ -109,7 +109,7 @@ def check_monitor(expected_stock):
             "Åbne salgsordrer": 0, "Ubetalte ordrer": 0,
         }),
         "mbfood-drift": ("Platformens drift", "/d/mbfood-lager/lager-og-handel", {
-            "Kan lagerplatformen svare?": 1, "Serverfejl de sidste 15 minutter": 0,
+            "Kan MBflow svare?": 1, "Serverfejl de sidste 15 minutter": 0,
         }),
     }
     queries = []
@@ -123,7 +123,7 @@ def check_monitor(expected_stock):
             if uid == "mbfood-drift":
                 states = panel["fieldConfig"]["defaults"]["mappings"][0]["options"]
                 assert states["-1"]["text"] == "Ingen data"
-                if panel["title"] == "Kan lagerplatformen svare?":
+                if panel["title"] == "Kan MBflow svare?":
                     assert states["0"]["color"] == states["2"]["color"] == "red"
                     assert states["1"]["color"] == "green"
             expression = panel["targets"][0]["expr"]
@@ -159,7 +159,8 @@ def main():
 
     _, november = forecast(11)
     year, december = forecast(12)
-    for code in ("V10003", "V10004"):
+    for code, product in (("V10005", "Oksekød (halal)"), ("V10006", "Kylling (halal)")):
+        assert december[code]["product"] == product and december[code]["supplier"] == "Engdal Halal"
         assert december[code]["target"] > november[code]["target"]
 
     # På den friske database holder de fire fiskekasser til december.
@@ -176,7 +177,7 @@ def main():
     order_year, ordered = forecast(12)
     assert order_year == year and ordered["V10001"]["quantity"] == 0
     assert ordered["V10001"]["incoming"] == quantity and ordered["V10001"]["stock"] == fish["stock"]
-    check_purchasing(year, ordered, boxes=total - quantity, first="Svinekam")
+    check_purchasing(year, ordered, boxes=total - quantity, first="Oksekød (halal)")
     purchase = api("modtagelse", "/api/kort/" + order)
     assert f"december {year}" in purchase["history"][0]["text"]
     assert purchase["ordered"] == quantity and purchase["expires_on"] == fish["expires_on"]
@@ -213,7 +214,8 @@ def main():
     receipt = api("oekonomi", "/api/kort/" + payment)
     assert (receipt["status"], receipt["amount_ore"]) == ("Betalt", 150000)
     assert forecast(12) == (year, dispatched)  # Betalingen ændrer ikke lager eller indkøbsbehov.
-    check_purchasing(year, dispatched, boxes=total - quantity + reorder, first="Fiskefilet" if reorder else "Svinekam")
+    check_purchasing(year, dispatched, boxes=total - quantity + reorder,
+                     first="Fiskefilet" if reorder else "Oksekød (halal)")
     final_stock = initial_stock + quantity - sold
     check_monitor(expected_stock=final_stock)
     print(f"{order}: {quantity} modtaget. {sale}: {sold} udleveret. {payment}: 1.500 kr. betalt. "

@@ -183,8 +183,10 @@ def _present(kind, row):
         data["available"] = max(0, data["ready"] - data["reserved"])
         data["status"] = f'{data["stock"]} på lager'
     elif kind == "indkoeb":
+        data["approved"] = db.approved(row["product_id"], row["title"], row["supplier"])
         data["remaining"] = data["ordered"] - data["received"]
         data["status"] = ("Modtaget" if not data["remaining"] else
+                          "Udgået" if not data["approved"] else
                           "Delvist modtaget" if data["received"] else "Bestilt")
     elif kind == "behov":
         today = data.pop("today")
@@ -199,6 +201,8 @@ def _present(kind, row):
         data["status"] = ("Afvist" if data["declined"] else "Ordre oprettet" if data["order_id"] else
                           "Klar til salg" if data["can_sell"] else "Dækket" if data["covered"] else
                           "Bestilt" if data["purchase_id"] else "Afventer indkøb")
+        if data["open"] and not db.approved(row["product_id"], row["title"], row["supplier"]):
+            data.update(pending=False, open=False, can_sell=False, status="Udgået")
     elif kind == "ordre":
         order = _sales_order(data)
         data["remaining"] = order.remaining
@@ -221,10 +225,18 @@ def _rows(conn, kind, condition="", limit=None, *, viewer=None, **values):
     if condition:
         sql += " WHERE " + condition
     sql += " ORDER BY id DESC"
-    if limit is not None:
+    if limit is not None and kind != "vare":
         sql += " LIMIT :limit"
         values["limit"] = limit
-    return [_present(kind, row) for row in conn.execute(text(sql), values | {"today": _today(conn)}).mappings()]
+    rows = conn.execute(text(sql), values | {"today": _today(conn)}).mappings()
+    # Samme sortiment i varevalg, forespørgsler, prognoser, Grafana og C5.
+    if kind == "vare":
+        rows = [row for row in rows if db.approved(row["id"], row["title"], row["supplier"])][:limit]
+    return [_present(kind, row) for row in rows]
+
+
+def _open_purchases(conn):
+    return [order for order in _rows(conn, "indkoeb", "ordered > received") if order["approved"]]
 
 
 def _next_lot(conn, product_id):
@@ -276,7 +288,7 @@ def _supply(conn, delivery):
     incoming, batches = {}, {}
     for lot in _rows(conn, "parti", "quantity > 0 AND status <> 'Til kontrol' AND expires_on >= :today"):
         batches.setdefault(lot["product_id"], []).append((lot["expires_on"], lot["quantity"]))
-    for order in _rows(conn, "indkoeb", "ordered > received"):
+    for order in _open_purchases(conn):
         product = order["product_id"]
         incoming[product] = incoming.get(product, 0) + order["remaining"]
         start = delivery(product)
@@ -311,7 +323,7 @@ def receiving_board(engine, role):
         raise Problem(403, "Tavlen er kun for varemodtagere.")
     with _read(engine) as conn:
         today = _today(conn)
-        orders = _rows(conn, "indkoeb", "ordered > received")
+        orders = _open_purchases(conn)
         orders.sort(key=lambda row: row["delivery_date"] or "9999-12-31")
         # Hvert modtaget parti har én modtagelseshændelse. Noter og flytninger tæller ikke.
         received = conn.execute(text("""
@@ -337,11 +349,12 @@ def dashboard(engine, role, month=None, *, review=False):
     kinds = _access(role)
     with _read(engine) as conn:
         lists = {kind: [_visible(role, row) for row in _rows(
-            conn, kind, viewer=role, limit=None if kind == "behov" else 100)] for kind in kinds}
+            conn, kind, viewer=role, limit=None if kind in ("behov", "vare") else 100)] for kind in kinds}
         counts = {kind: conn.scalar(text("SELECT count(*) FROM (" + QUERIES[kind] + ") a"),
-                                    {"today": _today(conn)}) for kind in kinds if kind != "behov"}
-        if "behov" in kinds:
-            counts["behov"] = len(lists["behov"])
+                                    {"today": _today(conn)}) for kind in kinds if kind not in ("behov", "vare")}
+        for kind in ("behov", "vare"):
+            if kind in lists:
+                counts[kind] = len(lists[kind])
         plan = _purchase_plan(conn, role, month) if role == "indkoeb" and month is not None else None
         spaces = {zone: pallets.spaces(conn, zone) for zone in ("Køl", "Frost")} if role == "lager" else {}
         inbox = [row for row in lists.get("behov", []) if row["pending" if role == "indkoeb" else "open"]]
@@ -480,8 +493,7 @@ def metrics(engine):
     with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
         return {
             "lagerkasser": conn.scalar(select(func.coalesce(func.sum(db.lots.c.quantity), 0))),
-            "aabne_koeb": conn.scalar(text("SELECT count(*) FROM (" + QUERIES["indkoeb"] + ") a WHERE ordered > received"),
-                                      {"today": _today(conn)}),
+            "aabne_koeb": len(_open_purchases(conn)),
             "aabne_salg": conn.scalar(text("SELECT count(*) FROM (" + QUERIES["ordre"] + ") a WHERE ordered > shipped")),
             "ubetalte_ordrer": conn.scalar(select(func.count()).select_from(db.payments).where(db.payments.c.paid_at.is_(None))),
         }
@@ -564,8 +576,13 @@ def _buy(conn, role, fields):
 
 
 def _save_purchase(conn, role, proposal, message, *, reference=None):
+    # Tjek også ved selve købet, uanset om det kommer fra AI, et F-kort eller C5.
+    product_id = _number("vare", proposal["product_id"])
+    product = conn.execute(select(db.products).where(db.products.c.id == product_id).with_for_update()).first()
+    if not product or not db.approved(product_id, product.name, product.supplier):
+        raise Problem(422, "Varen og leverandøren er ikke godkendt til indkøb i MBflow.")
     number = conn.scalar(db.purchases.insert().values(
-        product_id=_number("vare", proposal["product_id"]), ordered=proposal["quantity"],
+        product_id=product_id, ordered=proposal["quantity"],
         delivery_date=date.fromisoformat(proposal["delivery_date"]), c5_reference=reference,
         sale_date=date.fromisoformat(proposal["sale_date"]), expires_on=date.fromisoformat(proposal["expires_on"]),
     ).returning(db.purchases.c.id))
@@ -578,11 +595,16 @@ def c5_sample(engine):
     today = purchasing.today_dk()
     order = f"C5-{today:%Y%m%d}"
     with engine.connect() as conn:
-        prior = _rows(conn, "indkoeb", "c5_reference = :ref", ref=order + "/1")
-        if prior:
-            item = prior[0]
-            return c5.Line(order, 1, item["product_id"], item["supplier"], item["ordered"],
-                           date.fromisoformat(item["delivery_date"]))
+        # Genbrug aldrig en tidligere varelinje til en ny vare.
+        prior = {item["c5_reference"]: item for item in
+                 _rows(conn, "indkoeb", "c5_reference LIKE :prefix", prefix=order + "/%")}
+        line = 1
+        while f"{order}/{line}" in prior:
+            item = prior[f"{order}/{line}"]
+            if item["approved"]:
+                return c5.Line(order, line, item["product_id"], item["supplier"], item["ordered"],
+                               date.fromisoformat(item["delivery_date"]))
+            line += 1
         # Brug den måned, hvor varerne faktisk kommer, også ved levering efter nytår.
         for product in reversed(_rows(conn, "vare")):
             code = product["id"]
@@ -590,7 +612,7 @@ def c5_sample(engine):
             _, batches = _supply(conn, lambda _, day=day: day)
             _, _, needed = _c5_need(conn, product, day, batches.get(code, []))
             if needed:
-                return c5.Line(order, 1, code, product["supplier"], needed, day)
+                return c5.Line(order, line, code, product["supplier"], needed, day)
     raise Problem(409, "Behovet er dækket. Vælg øvelsen med 200 kasser i stedet.")
 
 
@@ -677,6 +699,8 @@ def _expiry(value):
 def _receive(conn, role, fields):
     number = _number("indkoeb", fields.get("purchase_id"))
     order = _one(conn, "indkoeb", number)
+    if not order["approved"]:
+        raise Problem(409, "Varen er udgået. Kontakt Indkøb, før du tager imod leveringen.")
     boxes = _quantity(fields.get("quantity"))
     if boxes > order["remaining"]:
         raise Problem(409, f'Der mangler kun {order["remaining"]} kasser på indkøbsordren.')
@@ -803,7 +827,9 @@ def _request_supply(conn):
     batches = {}
     for lot in _rows(conn, "parti", "quantity > 0 AND status <> 'Til kontrol' AND expires_on >= :today"):
         batches.setdefault(lot["product_id"], []).append((today, lot["expires_on"], lot["quantity"]))
-    for order in _rows(conn, "indkoeb", "ordered > received AND delivery_date IS NOT NULL AND expires_on >= :today"):
+    for order in _open_purchases(conn):
+        if not order["delivery_date"] or not order["expires_on"] or order["expires_on"] < today:
+            continue
         batches.setdefault(order["product_id"], []).append(
             (order["delivery_date"], order["expires_on"], order["remaining"]))
     # Kun kundeønsker er særskilte salg. Lagerønsker og AI-skøn er mål for beholdningen.

@@ -14,7 +14,7 @@ I [opgave #83](https://github.com/nixhajete09/Eksamen-OKIT/issues/83) gjorde Cod
 
 Alle 77 lokale prøver bestod. Codex fulgte de fem roller i Brave, prøvede en forkert dato og sammenlignede de fire paneler i Grafana før og efter øvelsen. Fælleslageret var uændret. På den lokale installation fik de to gamle prøvepartier simulerede udløbsdatoer med en note i historikken. Datoerne gælder kun de to prøvepartier.
 
-## Fra C5-prøvefil til lagerapp
+## Fra C5-prøvefil til MBflow
 
 I [opgave #82](https://github.com/nixhajete09/Eksamen-OKIT/issues/82) tegnede Codex [systemkortet](../../docs/systemkort.svg) og sammenholdt det med filkontrollen, øvelsen og Grafanas indkøbsdata. Kortet viser særskilt, hvordan en håndscanner og en webshop senere kunne indgå. Codex tjekkede visningen i Brave.
 
@@ -26,9 +26,9 @@ I [opgave #78](https://github.com/nixhajete09/Eksamen-OKIT/issues/78) samlede Co
 
 Codex opdaterede [arbejdsgangen](https://github.com/nixhajete09/Eksamen-OKIT/issues/41) og tjekkede godkendelser, prøver og fletning i `dev` for PR #34, #36, #38 og #40. Seks opgaver fik et resultat med links til de beståede prøver. Den første Azure-installation og en ny udgivelse følges hver for sig. Brugertesten kræver stadig en observation fra en person, der ser appen for første gang.
 
-## Den samlede lagerplatform
+## MBflow samler de fem roller
 
-Vi fandt en ny vej, som passede bedre. Codex byggede de fem roller og det sammenhængende forløb fra indkøb til betaling. I hoveddemoen køber MB FOOD 20 kasser, modtager alle 20 og sælger 6 til kunden. I en separat PostgreSQL-prøve købte indkøb 20 kasser, modtog 18 og solgte 8 fra samme parti. Økonomi registrerede 2.000 kr., og der var 10 kasser tilbage i partiet. Prøverne dækkede også afviste roller, genindsendelse og samtidige køb. [Produktets forløb](https://github.com/nixhajete09/Eksamen-OKIT/issues/30) · [Gruppens afprøvning](https://github.com/nixhajete09/Eksamen-OKIT/issues/32)
+Vi fandt en ny vej, som passede bedre. Codex byggede de fem roller og det sammenhængende forløb fra indkøb til betaling. I den første øvelse købte MB FOOD 20 kasser, modtog alle 20 og solgte 6 til kunden. I en separat PostgreSQL-prøve købte indkøb 20 kasser, modtog 18 og solgte 8 fra samme parti. Økonomi registrerede 2.000 kr., og der var 10 kasser tilbage i partiet. Prøverne dækkede også afviste roller, genindsendelse og samtidige køb. [Produktets forløb](https://github.com/nixhajete09/Eksamen-OKIT/issues/30) · [Gruppens afprøvning](https://github.com/nixhajete09/Eksamen-OKIT/issues/32)
 
 ## Udgivelse og rollback
 
@@ -48,7 +48,7 @@ Codex tilføjede [historik på seks slags kort](https://github.com/nixhajete09/E
 
 ## Indkøb før en travl måned
 
-Codex lavede de simulerede salgstal, [sæsonprognosen](https://github.com/nixhajete09/Eksamen-OKIT/issues/37), indkøbssiden og prøverne. I en særskilt demo bestilte indkøberen 44 kasser svinekam. Da 40 var modtaget og 4 på vej, foreslog appen at købe yderligere 36 til et forventet salg på 80. Modellen blev også prøvet med et år holdt ude af træningen og med en salgstop flyttet til en anden måned.
+Codex lavede de simulerede salgstal, [sæsonprognosen](https://github.com/nixhajete09/Eksamen-OKIT/issues/37), indkøbssiden og prøverne. I en tidligere sæsonøvelse bestilte indkøberen 44 kasser af en nu udgået vare. Da 40 var modtaget og 4 på vej, foreslog appen at købe yderligere 36 til et forventet salg på 80. Modellen blev også prøvet med et år holdt ude af træningen og med en salgstop flyttet til en anden måned.
 
 ## Prøv en medarbejders opgave
 
@@ -127,3 +127,9 @@ Alle 111 automatiske prøver bestod lokalt. Codex gennemførte øvelsen i Brave 
 ## Adgang til demoen fra en browser
 
 Codex opdaterede README, arkitekturen og Azure-guiderne. Den guidede handel, C5-øvelsen og fælleslageret har hver deres tal. Vejledningen bygger på HTTPS-prøven den 15. december 2026. Vi kontrollerede links, diagrammer og de lokale sider, og alle 111 automatiske prøver bestod. Azure-maskinerne forblev slukket under dokumentationsarbejdet.
+
+## MBflow og indkøb af halalkød
+
+Codex opdaterede navn, vejledninger, skærmbilleder og demovarer i [opgave #100](https://github.com/nixhajete09/Eksamen-OKIT/issues/100). MB FOOD er virksomheden. MBflow tjekker varenummer, navn og leverandør ved nye køb. De to kødvarer er oksekød og kylling fra en fiktiv halal-leverandør. Halalstatus er en del af prøvedataene. Tidligere handler beholder deres oprindelige varer.
+
+Alle 116 automatiske prøver bestod lokalt. Prøverne dækker blandt andet en udgået vare, et ændret varenavn og en forkert leverandør. Codex gennemførte den guidede handel i Brave ved 1366 og 390 pixels i bredden samt C5-øvelsen med de fem roller. Kunden fik 22 kasser fiskefilet i den guidede handel. Økonomi registrerede 5.500 kr., og der var 2 kasser tilbage.

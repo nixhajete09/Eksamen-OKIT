@@ -1,6 +1,6 @@
-# MB FOOD på Azure · demo på 5–8 minutter
+# MBflow på Azure · demo på 5–8 minutter
 
-**[Åbn MB FOOD](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
+**[Åbn MBflow](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
 
 **Skal du prøve demoen?** Når gruppen har startet begge maskiner, kan du åbne linket i din browser og gå til [trin 2](#2-vis-handlen). Brug samme browser gennem hele øvelsen. Du skal kun bruge rollekoderne, som gruppen deler privat. Stop før login, hvis browseren advarer om certifikatet.
 
@@ -20,7 +20,7 @@ Fortæl kort, hvad der mangler. Vis ingen koder eller nøgler.
 **Når I er klar**
 
 ```text
-Følg ops/azure/demo.md. Start MB FOOD på Azure.
+Følg ops/azure/demo.md. Start MBflow på Azure.
 Åbn login via HTTPS. Hvis denne computer har SSH-adgang, så tjek også forbindelsen til databasen og åbn Grafanas indkøbsoversigt i en anden fane. Vi logger selv ind.
 ```
 
@@ -33,8 +33,8 @@ Vælg **Start demo som Salg** og log ind med rollekoden. Tjek, at der står **De
 | Rolle | Det gør du |
 | --- | --- |
 | Salg | Havnekøkkenet ønsker 22 kasser fiskefilet den 26. december. Vi har 4. Send forespørgslen til Indkøb. |
-| Lageransvarlig | Bed om 26 kasser svinekam til den 19. december. |
-| Indkøber | Afvis svinekammen, der først kommer den 22. december. Godkend assistentens forslag på 20 kasser fiskefilet. Bekræft derefter, at det dækker Salgs behov. |
+| Lageransvarlig | Vælg **Oksekød (halal)** og bed om 26 kasser til den 19. december. |
+| Indkøber | Afvis forespørgslen om oksekød, fordi leveringen først kan komme den 22. december. Godkend assistentens forslag på 20 kasser fiskefilet. Bekræft derefter, at det dækker Salgs behov. |
 | Varemodtager | Modtag de 20 kasser. Registrér `FISK-02` med udløb **23.01.2027**. |
 | Lageransvarlig | Placér de to paller i `Køl A2` og `Køl B3`. Vælg **Klar til salg**. |
 | Salg | Opret ordren fra `F70001`. Udlevér 20 fra `FISK-02` og 2 fra `FISK-01` i den rækkefølge, fordi `FISK-02` udløber først. |
@@ -52,10 +52,10 @@ Vælg **Start demo som Salg** og log ind med rollekoden. Tjek, at der står **De
 
 På kvitteringen vælger I **Start forfra** for at logge Økonomi ud. Stopper I tidligere, så vælg **Afslut demo**. Hvis I lander på fælleslageret efter C5-øvelsen, skal I også vælge **Log ud**. Log ud af Grafana, hvis I har vist det.
 
-Tjek med gruppen, at ingen bruger MB FOOD eller Aeris, som deler appmaskinen. Send først derefter denne besked.
+Tjek med gruppen, at ingen bruger MBflow eller Aeris, som deler appmaskinen. Send først derefter denne besked.
 
 ```text
-Ingen bruger MB FOOD eller Aeris længere. Følg ops/azure/demo.md.
+Ingen bruger MBflow eller Aeris længere. Følg ops/azure/demo.md.
 Luk vores eventuelle SSH-forbindelse og sluk begge VM’er. Vis deres status fra Azure.
 ```
 
@@ -74,8 +74,8 @@ Luk vores eventuelle SSH-forbindelse og sluk begge VM’er. Vis deres status fra
 <summary><strong>Uden AI · sådan gør du selv i Azure</strong></summary>
 
 1. Log på [Azure](https://portal.azure.com/). Find **Virtual machines** og ressourcegruppen `vm-studiegruppe-linux_group`. Vælg **Start** på `vm-mbfood-db`. Vent på **Running**. Gør det samme for `vm-studiegruppe-linux`.
-2. Åbn [MB FOOD](https://mbfood.20-91-193-131.sslip.io/) og følg [trin 2](#2-vis-handlen). Hvis I også vil vise Grafana, så kør SSH-kommandoen nedenfor i projektmappen og lad terminalen stå åben.
-3. Log ud, og luk en eventuel SSH-forbindelse med **Ctrl+C**. Tjek, at ingen bruger MB FOOD eller Aeris. Vælg **Stop** i Azure på appen først og derefter databasen. Opdatér listen, til begge viser **Stopped (deallocated)**.
+2. Åbn [MBflow](https://mbfood.20-91-193-131.sslip.io/) og følg [trin 2](#2-vis-handlen). Hvis I også vil vise Grafana, så kør SSH-kommandoen nedenfor i projektmappen og lad terminalen stå åben.
+3. Log ud, og luk en eventuel SSH-forbindelse med **Ctrl+C**. Tjek, at ingen bruger MBflow eller Aeris. Vælg **Stop** i Azure på appen først og derefter databasen. Opdatér listen, til begge viser **Stopped (deallocated)**.
 
 ```sh
 ssh -NT -F .platform-secrets/azure/ssh_config -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes -L 127.0.0.1:18200:127.0.0.1:8200 -L 127.0.0.1:13200:127.0.0.1:3200 mbfood-app
@@ -103,7 +103,7 @@ az vm start -g vm-studiegruppe-linux_group -n vm-mbfood-db
 az vm start -g vm-studiegruppe-linux_group -n vm-studiegruppe-linux
 ```
 
-Åbn [MB FOOD via HTTPS](https://mbfood.20-91-193-131.sslip.io/) og tjek, at login vises uden certifikatadvarsel. Stop ved en advarsel. Lad brugeren logge ind.
+Åbn [MBflow via HTTPS](https://mbfood.20-91-193-131.sslip.io/) og tjek, at login vises uden certifikatadvarsel. Stop ved en advarsel. Lad brugeren logge ind.
 
 Når intern kontrol eller Grafana er ønsket og SSH er sat op, så åbn forbindelsen fra **Uden AI**. Brug aldrig en ukendt forbindelse på en optaget port. Tjek `http://localhost:18200/health` for `{"status":"ok"}` og åbn [Grafana](http://127.0.0.1:13200/d/bi-december) efter behov. Hold terminalen åben. Oplys hvilke kontroller du kunne gennemføre. Ved fejl, oplys hvad der kører og hjælp brugeren med at slukke det, I har startet.
 

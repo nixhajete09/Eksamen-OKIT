@@ -30,13 +30,26 @@ metadata = MetaData()
 # installationer fik det en teknisk dato ved opstart og er ikke et nyt salg.
 OPENING_ORDER = 58329
 
+# Kun disse vare- og leverandørpar er godkendt til nye køb i MBflow.
+# Halal er en forudsætning i de fiktive aftaler med Engdal Halal.
+ASSORTMENT = {
+    10001: ("Fiskefilet", "Nordhavn Fisk", 25000),
+    10002: ("Grønne ærter", "Enggård Grønt", 8500),
+    10005: ("Oksekød (halal)", "Engdal Halal", 45000),
+    10006: ("Kylling (halal)", "Engdal Halal", 32500),
+}
+
+
+def approved(number, name, supplier):
+    return number in ASSORTMENT and ASSORTMENT[number][:2] == (name, supplier)
+
 
 def primary(start):
     return Column("id", Integer, Identity(start=start), primary_key=True)
 
 
 products = Table(
-    "mb_products", metadata, primary(10003),
+    "mb_products", metadata, primary(10007),
     Column("name", String(100), nullable=False),
     Column("supplier", String(100), nullable=False),
     Column("price_ore", Integer, CheckConstraint("price_ore > 0"), nullable=False),
@@ -161,19 +174,16 @@ def seed(conn, *, scale=1, today=None):
 
 
 def _seed_trade(conn, scale, today):
-    # Tilføj de nye demovarer også på en installation med køb og historik.
-    new_products = insert(products).values([
-        {"id": 10003, "name": "Svinekam", "supplier": "Engdal Kød", "price_ore": 45000},
-        {"id": 10004, "name": "Stegeflæsk", "supplier": "Engdal Kød", "price_ore": 32500},
+    # Nye varer får egne numre. Tidligere handler beholder deres oprindelige vare.
+    initial = not conn.scalar(select(products.c.id).where(products.c.id == 10001))
+    additions = insert(products).values([
+        {"id": number, "name": name, "supplier": supplier, "price_ore": price}
+        for number, (name, supplier, price) in ASSORTMENT.items()
     ])
-    if conn.execute(new_products.on_conflict_do_nothing(index_elements=["id"])).rowcount:
+    if conn.execute(additions.on_conflict_do_nothing(index_elements=["id"])).rowcount:
         conn.execute(text("SELECT setval(pg_get_serial_sequence('mb_products', 'id'), max(id)) FROM mb_products"))
-    if conn.scalar(select(products.c.id).where(products.c.id == 10001)):
+    if not initial:
         return
-    conn.execute(products.insert(), [
-        {"id": 10001, "name": "Fiskefilet", "supplier": "Nordhavn Fisk", "price_ore": 25000},
-        {"id": 10002, "name": "Grønne ærter", "supplier": "Enggård Grønt", "price_ore": 8500},
-    ])
     conn.execute(customers.insert().values(id=28475, name="Havnekøkkenet"))
     peas, fish, sold = 12 * scale, 6 * scale, 2 * scale
     december = purchasing.delivery_plan("V10001", 12, today, 20, 24)

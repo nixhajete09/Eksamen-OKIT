@@ -1,7 +1,9 @@
 {% from 'ui.html' import date_dk %}
 {% from 'packing.html' import boxes, expected_packing %}
 {% set attempt = attempt | default({}) %}
-{% if k == 'indkoeb' and role == 'modtagelse' and item.remaining %}
+{% if k == 'indkoeb' and item.remaining and not item.approved %}
+  <p class="panel">Varen er udgået. Kontakt Indkøb, før du tager imod leveringen.</p>
+{% elif k == 'indkoeb' and role == 'modtagelse' and item.remaining %}
   <section class="panel action">
     <h2>Modtag leveringen</h2>
     {% if not exercise %}
