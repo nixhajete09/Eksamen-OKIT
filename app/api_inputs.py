@@ -97,7 +97,7 @@ class ActionBody(InputFields):
     fields: Buy | Receive | Place | Customer | Sell | RequestStock | Dispatch | Pay | Note | Decide
 
 
-# Numrene følger en frisk prøvedatabase. Ved senere gennemspilninger bruges de numre appen giver.
+# Numrene følger en frisk prøvedatabase. Ved senere gennemspilninger bruges de numre, MBflow viser.
 def example(number, summary, **fields):
     return {"summary": summary, "value": {"request_id": f"c8ce1e94-1200-4b79-9a52-{number:012d}", "fields": fields}}
 
@@ -119,10 +119,10 @@ def action_examples(today):
         "customer": example(7, "customer · Salg opretter en anden kunde", name="Fjordens Køkken"),
         "note": example(8, "note · Salg skriver på kundens kort", card_id="K28475",
                         text="Kunden vil gerne ringes op inden levering."),
-        "request": example(9, "request · Salg eller lager beder om 12 kasser svinekam",
-                           product_id="V10003", quantity=12,
-                           needed_on=purchasing.delivery_date("V10003", today.month, today).isoformat()),
+        "request": example(9, "request · Salg eller lager beder om 12 kasser oksekød (halal)",
+                           product_id="V10005", quantity=12,
+                           needed_on=purchasing.delivery_date("V10005", today.month, today).isoformat()),
         "decide": example(10, "decide · Indkøb bestiller de 12 kasser", demand_id="F70002",
                           decision="order", quantity=12,
-                          delivery_date=purchasing.delivery_date("V10003", today.month, today).isoformat()),
+                          delivery_date=purchasing.delivery_date("V10005", today.month, today).isoformat()),
     }

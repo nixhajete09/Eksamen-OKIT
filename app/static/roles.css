@@ -188,7 +188,7 @@ nav .on, nav a:hover, .railfoot a:hover, .railfoot .link:hover { background: #00
   .route li:last-child { flex: 1; }
   .route span { width: 32px; height: 32px; }
   .intro h1 { font-size: clamp(1.8rem, 7.65vw, 2.4rem); margin: 0; }
-  .intro .eyebrow { display: none; }
+  .intro .eyebrow { font-size: .64rem; letter-spacing: .06em; }
   .intro { padding: 16px 18px; border-width: 4px; }
   .login-layout { align-content: start; }
   .loginpanel { padding: 16px; }

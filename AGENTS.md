@@ -1,8 +1,12 @@
-# Sådan udvikler vi MB FOOD
+# Sådan udvikler vi MBflow
+
+Produktet hedder **MBflow**. MB FOOD er virksomheden. Brug betegnelsen **Indkøbs-, salgs- og lagerplatform** og sloganet **Fra indkøb til levering**.
+
+Tillad kun køb fra [det godkendte sortiment](docs/faelles-lager.md#hvilke-varer-kan-vi-købe), også via API og C5. Kød skal være halal. Tjek varenummer, vare og leverandør, og bevar tidligere handler.
 
 **Skal du hjælpe med en Azure-demo?** Følg [gruppens demoguide](ops/azure/demo.md) og kun den del, brugeren beder om. Hold tjek, start og sluk adskilt. En demo kræver ingen kodeændringer, udgivelse eller ny Kanban-opgave.
 
-Du hjælper med kode, prøver og [Kanban](https://github.com/users/nixhajete09/projects/4/views/7). Gruppen afprøver, godkender og fletter ændringerne.
+Du hjælper med kode, prøver og [Kanban](https://github.com/users/nixhajete09/projects/4/views/7). Gruppen afprøver, godkender og fletter ændringerne. Brug helst GitHubs API. Hvis du skal bruge browseren til GitHub, så arbejd kun i den relevante fane og lad brugerens mus og tastatur være i fred.
 
 1. **Tjek tavlen.** Læs [README](README.md), opgaver, kommentarer og åbne PR’er. Tjek først, om noget i **In review** er blevet flettet siden sidst. Afslut det efter reglen nedenfor. Vælg derefter én ledig opgave med mærket `produkt` fra **Ready**. Tildel den til den, der arbejder på den, og sæt kortet i **In progress**. Brug gruppemedlemmets egen GitHub-konto. Vi bruger ingen milestones.
 2. **Bevar andres arbejde.** Kør `git status -sb` og `git fetch origin`. Fortsæt på opgavens gren eller opret en fra `origin/dev`.

@@ -1,6 +1,6 @@
 # Test, drift og udgivelse
 
-[Start appen lokalt](../README.md#start-lokalt) før prøverne. Kør kommandoerne fra projektmappen. Se [guiden til Azure](../ops/azure/demo.md), hvis I skal vise den fælles installation.
+[Start MBflow lokalt](../README.md#start-lokalt) før prøverne. Kør kommandoerne fra projektmappen. Se [guiden til Azure](../ops/azure/demo.md), hvis I skal vise den fælles installation.
 
 ## Hvordan prøver vi på vores egen computer?
 
@@ -33,7 +33,7 @@ Er prøven rød, så åbn det første røde trin under **Actions**. Ret fejlen o
 
 **Medarbejderen** giver fejlnummeret fra skærmen til den driftsansvarlige. Hvis fejlen opstod under fx en bestilling, så tjek først historikken, når appen svarer igen. Ordren kan allerede være gemt.
 
-**Den driftsansvarlige** åbner [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift). Grafana opdaterer hvert 10. sekund.
+**Den driftsansvarlige** åbner [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift) og finder **Kan MBflow svare?** Grafana opdaterer hvert 10. sekund.
 
 | Det ser vi | Betydning |
 | --- | --- |
@@ -53,7 +53,7 @@ Loggen viser tidspunkt, hvilken slags side der fejlede, status og fejltype. Ved 
 
 Åbn [testindbakken](http://127.0.0.1:8025) efter `./ops/start.sh`. Mailpit beholder beskederne lokalt. Ingen i gruppen får en rigtig mail.
 
-Prometheus henter tal fra appen hvert 10. sekund. Appen læser samtidig databasen. Hvis målingerne mangler i et minut, sender Grafana **MB FOOD mangler svar**. Når målingerne er tilbage, kommer **MB FOOD svarer igen**. Et kort udfald kan nå at farve Grafana rød uden at udløse mail.
+Prometheus henter tal fra appen hvert 10. sekund. Appen læser samtidig databasen. Hvis målingerne mangler i et minut, sender Grafana **MBflow mangler svar**. Når målingerne er tilbage, kommer **MBflow svarer igen**. Et kort udfald kan nå at farve Grafana rød uden at udløse mail.
 
 **Prøv det på din egen computer**, når ingen bruger den lokale app. Lad Grafana køre, og stop kun den lokale webapp.
 
@@ -75,7 +75,7 @@ Kør `./ops/database/backup.sh` på din lokale installation, når ingen registre
 
 **Fra Azure til din computer** kan du køre `./ops/azure/installer.sh hent-backup`, mens begge maskiner allerede er i gang. Kommandoen prøver kopien i en separat lokal database og gemmer den, når alle handelstabeller stemmer. [Det skal være klar på forhånd](../ops/azure/README.md#tag-en-sikkerhedskopi).
 
-## Hvordan får vi den nye version ud til MB FOOD?
+## Hvordan udgiver vi MBflow?
 
 **GitHub tester → GitHub gemmer → vi godkender og installerer → Azure tjekker.**
 

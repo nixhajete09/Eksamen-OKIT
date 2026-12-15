@@ -1,6 +1,6 @@
-# AI-deklaration for MB FOOD
+# AI-deklaration for MBflow
 
-**Teknisk produkt · 14. december 2026**
+**Indkøbs-, salgs- og lagerplatform** for MB FOOD · 15. december 2026
 
 Vi brugte OpenAIs Codex-app med **GPT-6.3 Astra Ultra** og **GPT-6.2 Astra Ultra**. Modelnavnene er oplyst af gruppen.
 

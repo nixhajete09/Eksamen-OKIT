@@ -1,14 +1,14 @@
-# MB FOOD på to maskiner i Azure
+# MBflow på to maskiner i Azure
 
-**Skal I vise den installerede app?** Følg [den korte guide til start, demo og nedlukning](demo.md). Resten af denne side er til den driftsansvarlige.
+**Skal I vise MBflow?** Følg [den korte guide til start, demo og nedlukning](demo.md). Resten af denne side er til den driftsansvarlige.
 
-**[Åbn MB FOOD](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
+**[Åbn MBflow](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
 
 Når begge maskiner kører, kan alle med linket åbne login, designgennemgangen og Swagger i browseren. Hver af de fem roller har sin egen kode. Grafana og testindbakken kræver en privat forbindelse.
 
 | Virtuel maskine i Sweden Central | Opgave |
 | --- | --- |
-| `vm-studiegruppe-linux` | Kører webappen, Prometheus, Grafana og testindbakken Mailpit i Docker-projektet `mbfood-platform-azure`. Caddy deler den offentlige HTTPS-adgang mellem MB FOOD og Aeris ud fra adressen. MB FOODs porte 8200, 3200 og 8025 lytter kun på maskinens localhost. |
+| `vm-studiegruppe-linux` | Kører webappen, Prometheus, Grafana og testindbakken Mailpit i Docker-projektet `mbfood-platform-azure`. Caddy deler den offentlige HTTPS-adgang mellem MBflow og Aeris ud fra adressen. Portene 8200, 3200 og 8025 til MBflow lytter kun på maskinens localhost. |
 | `vm-mbfood-db` | Kører PostgreSQL med en vedvarende disk. Databasen lytter på maskinens private adresse, port 5432. Dens firewall tillader PostgreSQL og SSH fra appmaskinens private adresse. |
 
 ## Start maskinerne
@@ -22,11 +22,11 @@ az vm start -g vm-studiegruppe-linux_group -n vm-studiegruppe-linux
 
 ## Tjek HTTPS
 
-**Ved almindelig start** åbner du [MB FOOD](https://mbfood.20-91-193-131.sslip.io/) i browseren. Stop ved en certifikatadvarsel. Vælg **Start demo som Salg** og prøv skiftet til Lageransvarlig med prøvedata.
+**Ved almindelig start** åbner du [MBflow](https://mbfood.20-91-193-131.sslip.io/) i browseren. Stop ved en certifikatadvarsel. Vælg **Start demo som Salg** og prøv skiftet til Lageransvarlig med prøvedata.
 
 **Hvis Docker har genskabt webcontaineren** ved fx en opdatering eller en tilbageførsel, skal den driftsansvarlige først køre `~/mbfood-platform/private/https/web.sh https` på gruppens appmaskine. Hjælperen ligger på maskinen uden for Git og kobler den aktive version til Caddy igen. Gentag derefter browserprøven.
 
-**Hvis Caddy er genskabt**, så kontrollér også MB FOODs værtsnavn og forbindelsen til webappen på Docker-netværket `mbfood-https`. Bevar Aeris’ opsætning og prøv begge adresser.
+**Hvis Caddy er genskabt**, så kontrollér også værtsnavnet for MBflow og forbindelsen til webappen på Docker-netværket `mbfood-https`. Bevar Aeris’ opsætning og prøv begge adresser.
 
 Adressen afhænger af den faste offentlige IP og navneopslaget hos `sslip.io`. Stop med at dele linket, inden IP-adressen frigives. Ved ændring af IP skal værtsnavnet i Caddy, appens opsætning og de delte links opdateres.
 
@@ -177,7 +177,7 @@ ssh -F .platform-secrets/azure/ssh_config mbfood-db 'sudo -n docker ps --filter 
 
 Ved en almindelig demo følger I [trin 3 i demoguiden](demo.md#3-sluk). Brug kun fremgangsmåden herunder, hvis Aeris skal køre videre.
 
-Hvis kun MB FOOD skal holde pause, kan den driftsansvarlige stoppe de fire MB FOOD-containere på appmaskinen (app, Prometheus, Grafana og Mailpit) og slukke den særskilte DB-maskine. Aeris kan blive ved med at køre. Undlad at stoppe hele den delte appmaskine, mens andre i gruppen bruger den.
+Hvis kun MBflow skal holde pause, kan den driftsansvarlige stoppe de fire containere til MBflow på appmaskinen (app, Prometheus, Grafana og Mailpit) og slukke den særskilte DB-maskine. Aeris kan blive ved med at køre. Undlad at stoppe hele den delte appmaskine, mens andre i gruppen bruger den.
 
 Kommandoen stopper også testindbakken. Skifter I tilbage til en version fra før Mailpit, så tjek med [oversigten ovenfor](#se-hvad-der-kører), om testindbakken stadig kører. Stop i så fald kun `mbfood-platform-azure-mailpit-1` på appmaskinen.
 

@@ -192,29 +192,29 @@ def test_purchaser_can_approve_the_selected_months_proposal_for_one_product(clie
         plan = response.json()
         assert (plan["year"], plan["month"]) == (2026, month)
         if month == 12:
-            assert plan["seasonal_rises"] == ["stegeflæsk", "svinekam"]
+            assert plan["seasonal_rises"] == ["kylling (halal)", "oksekød (halal)"]
         items = {item["product_id"]: item for item in plan["items"]}
         forms = Forms(client.get("/", params={"maaned": month}).text).purchases
-        for product in ("V10003", "V10004"):
+        for product in ("V10005", "V10006"):
             assert forms[product]["month"] == str(month)
             assert forms[product]["quantity"] == str(items[product]["quantity"])
         return items, forms
 
     november, _ = proposals(11)
     december, forms = proposals(12)
-    for product in ("V10003", "V10004"):
+    for product in ("V10005", "V10006"):
         assert december[product]["target"] > november[product]["target"]
 
     # Et ændret antal i de skjulte felter må ikke oprette et køb.
-    pork = forms["V10003"]
-    changed = pork | {"quantity": str(int(pork["quantity"]) + 1)}
+    beef = forms["V10005"]
+    changed = beef | {"quantity": str(int(beef["quantity"]) + 1)}
     assert client.post("/arbejde/buy", data=changed).status_code == 409
-    bought = client.post("/arbejde/buy", data=pork)
+    bought = client.post("/arbejde/buy", data=beef)
     assert bought.status_code == 200
     assert 'href="/?maaned=12"' in bought.text
     order_id = bought.url.path.split("/")[-1]
     order = client.get("/api/kort/" + order_id, auth=auth).json()
-    assert (order["product_id"], order["ordered"]) == ("V10003", december["V10003"]["quantity"])
+    assert (order["product_id"], order["ordered"]) == ("V10005", december["V10005"]["quantity"])
     assert [(e["kind"], e["role"]) for e in order["history"]] == [("event", "indkoeb")]
     assert "december 2026" in order["history"][0]["text"]
 
@@ -264,7 +264,7 @@ def test_c5_wrong_unit_on_second_line_stops_the_whole_file(client, db, monkeypat
     monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
     login(client, "indkoeb")
     first = client.get("/C5/eksempel.csv").content.rstrip()
-    second = "C5-9901;2;V10003;Engdal Kød;80;KG;2026-12-20".encode()
+    second = "C5-9901;2;V10005;Engdal Halal;80;KG;2026-12-20".encode()
     rejected = c5_preview(client, first + b"\n" + second)
     assert rejected.status_code == 422
     assert "/C5/godkend" not in Forms(rejected.text).values
@@ -654,7 +654,7 @@ def test_guided_requests_through_payment_after_new_year(client, db, monkeypatch)
     assert "Start demo som Salg" in page.text
     for role, step, message, fields in [
         ("salg", "kunde", "18 kasser", {"product_id": "V10001", "quantity": "22", "needed_on": "2026-12-26"}),
-        ("lager", "lagerbehov", "svinekam", {"product_id": "V10003", "quantity": "26", "needed_on": "2026-12-19"}),
+        ("lager", "lagerbehov", "oksekød (halal)", {"product_id": "V10005", "quantity": "26", "needed_on": "2026-12-19"}),
         ("indkoeb", "frist", "3 dage for sent", {}),
         ("indkoeb", "forslag", "20 foreslået", {}),
         ("indkoeb", "daekning", "Bekræft dækning uden nyt køb", {}),
