@@ -1,6 +1,8 @@
-# Én app, én handel og to maskiner
+# Sådan hænger MBflow sammen
 
-Medarbejderne bruger samme FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gemmer handlen. Ét køb kan blive modtaget ad flere omgange. Hver modtagelse opretter et parti. Salgsordren reserverer kasser af en vare. Appen vælger det salgsklare parti, der udløber først. Når Salg bekræfter udleveringen, trækkes kasserne fra lageret. Betalingen hører til salgsordren og kan registreres efter fuld udlevering.
+**Indkøbs-, salgs- og lagerplatform** for MB FOOD · **Fra indkøb til levering**
+
+MBflow samler de fem roller i én FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gemmer handlen. Ét køb kan blive modtaget ad flere omgange. Hver modtagelse opretter et parti. Salgsordren reserverer kasser af en vare. MBflow vælger det salgsklare parti, der udløber først. Når Salg bekræfter udleveringen, trækkes kasserne fra lageret. Betalingen hører til salgsordren og kan registreres efter fuld udlevering.
 
 ```mermaid
 flowchart LR
@@ -17,9 +19,13 @@ flowchart LR
    O --> B[Betaling]
 ```
 
-## Hvordan hænger lagerappen sammen med C5?
+## Hvilke indkøb tillader MBflow?
 
-![Fra en C5-prøvefil til lagerappen og fælleslagerets indkøbsplan i Grafana](docs/systemkort.svg)
+Ved nye køb skal varenummer, vare og leverandør passe sammen i [det godkendte sortiment](docs/faelles-lager.md#hvilke-varer-kan-vi-købe). Det gælder også via API’et og ved import fra C5. De to kødvarer er **Oksekød (halal)** og **Kylling (halal)** fra den fiktive leverandør Engdal Halal. Godkendelsen bygger på prøvedata. MBflow kontrollerer ingen faktiske halalcertifikater.
+
+## Hvordan hænger MBflow sammen med C5?
+
+![Fra en C5-prøvefil til MBflow og fælleslagerets indkøbsplan i Grafana](docs/systemkort.svg)
 
 I C5-øvelsen godkender indkøberen linjen `C5-4711/1`. Varemodtageren kan følge de 200 kasser på indkøb `I40002`. Grafana viser stadig fælleslagerets tal. De stiplede felter viser, hvor en håndscanner og en webshop senere kunne kobles på.
 
@@ -118,13 +124,13 @@ Ved første start opretter appen tabellen `mb_history` ved siden af de eksistere
 
 ## Hvor kører det?
 
-På Azure går browseren til [MB FOOD](https://mbfood.20-91-193-131.sslip.io/) via HTTPS. På den delte appmaskine tager Caddy imod den krypterede forbindelse og bruger adressen til at sende besøgende til den rigtige app. MB FOOD og Aeris har hver sit navn.
+På Azure går browseren til [MBflow](https://mbfood.20-91-193-131.sslip.io/) via HTTPS. På den delte appmaskine tager Caddy imod den krypterede forbindelse og bruger adressen til at sende besøgende til den rigtige app. MBflow og Aeris har hver sit navn.
 
 ```mermaid
 flowchart LR
    B[Browser] -->|HTTPS| C
    subgraph Appmaskine
-      C[Caddy] --> A[MB FOOD]
+      C[Caddy] --> A[MBflow]
       G[Grafana]
    end
    A -->|Privat net| D[(PostgreSQL på databasemaskinen)]

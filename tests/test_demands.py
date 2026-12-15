@@ -71,14 +71,14 @@ def test_sales_can_ask_for_out_of_stock_goods_and_only_buyer_can_decide(db, clie
     monkeypatch.setattr(purchasing, "today_dk", lambda: date(2026, 12, 30))
     client.cookies.set(COOKIE, security.new_session("salg"))
     page = client.get("/Kunder/K28475")
-    assert "Svinekam · 0 ledige kasser · 7 dage" in page.text
+    assert "Oksekød (halal) · 0 ledige kasser · 7 dage" in page.text
     assert 'formaction="/arbejde/request"' in page.text
     with pytest.raises(backend.Problem, match="nok ledige"):
         request_boxes(db, 4)
-    demand = request_boxes(db, 12, "V10003")
+    demand = request_boxes(db, 12, "V10005")
     assert approval(db, demand)["delivery_date"] == "2027-01-06"
     with pytest.raises(backend.Problem, match="allerede"):
-        request_boxes(db, 12, "V10003")
+        request_boxes(db, 12, "V10005")
     for role in security.ROLES:
         if role not in ("salg", "lager"):
             with pytest.raises(backend.Problem) as denied:
@@ -95,7 +95,7 @@ def test_sales_can_ask_for_out_of_stock_goods_and_only_buyer_can_decide(db, clie
     act(db, "indkoeb", "decide", demand_id=demand, decision="decline")
     assert backend.detail(db, "salg", demand)["status"] == "Afvist"
     assert backend.metrics(db)["aabne_koeb"] == 0
-    assert request_boxes(db, 14, "V10003") != demand
+    assert request_boxes(db, 14, "V10005") != demand
 
 
 def test_recheck_supply_before_approval_and_never_count_the_same_delivery_twice(db):
@@ -124,11 +124,11 @@ def test_ignore_expiring_stock_on_delivery_and_reject_yesterdays_form(db, monkey
 
 def test_buyer_sees_both_sources_and_each_sender_only_their_own(db):
     sale = request_boxes(db)
-    stock = act(db, "lager", "request", product_id="V10003", quantity=25,
+    stock = act(db, "lager", "request", product_id="V10005", quantity=25,
                 needed_on="2026-12-29", comment="Til nytår")["id"]
     inbox = backend.dashboard(db, "indkoeb")["lists"]["behov"]
     assert {(sale, "salg"), (stock, "lager")} <= {(row["id"], row["source"]) for row in inbox}
-    for role, own, other, product in (("lager", stock, sale, "V10001"), ("salg", sale, stock, "V10003")):
+    for role, own, other, product in (("lager", stock, sale, "V10001"), ("salg", sale, stock, "V10005")):
         assert {row["id"] for row in backend.dashboard(db, role)["lists"]["behov"]} == {own}
         assert backend.search(db, role, other) == []
         assert other not in {row["id"] for row in backend.detail(db, role, product)["links"]}
@@ -160,7 +160,7 @@ def test_warehouse_request_uses_stock_that_lasts_until_needed_and_reaches_receiv
 
 
 def test_late_delivery_requires_explicit_approval_even_for_requests_without_customer(db):
-    card = act(db, "salg", "request", product_id="V10003", quantity=20, needed_on="2026-12-15")["id"]
+    card = act(db, "salg", "request", product_id="V10005", quantity=20, needed_on="2026-12-15")["id"]
     plan = backend.detail(db, "indkoeb", card)["proposal"]
     assert plan["late"] and plan["delivery_date"] == "2026-12-20"
     fields = approval(db, card)
@@ -226,7 +226,7 @@ def test_current_sale_does_not_close_a_future_request_if_stock_expires_first(db)
 
 def test_ai_and_both_staff_roles_in_one_inbox_without_duplicate_orders(db, client):
     sales = request_boxes(db)
-    stock = act(db, "lager", "request", product_id="V10003", quantity=12,
+    stock = act(db, "lager", "request", product_id="V10005", quantity=12,
                 needed_on="2026-12-16", comment="<script>Ekstra til jul</script>")["id"]
     client.cookies.set(COOKIE, security.new_session("indkoeb"))
     screen = client.get("/Forespoergsler")
@@ -283,7 +283,7 @@ def test_declined_ai_proposal_stays_out_of_queue_and_cannot_be_bought_from_old_t
 @pytest.mark.parametrize(("needed", "delay"), [("2027-01-03", "3 dage"), ("2027-01-05", "1 dag")])
 def test_late_delivery_shows_the_actual_delay_across_new_year(db, client, monkeypatch, needed, delay):
     monkeypatch.setattr(purchasing, "today_dk", lambda: date(2026, 12, 30))
-    card = act(db, "lager", "request", product_id="V10003", quantity=26, needed_on=needed)
+    card = act(db, "lager", "request", product_id="V10005", quantity=26, needed_on=needed)
     client.cookies.set(COOKIE, security.new_session("lager"))
     assert f"{delay} for sent" in client.get(card["path"]).text
     client.cookies.set(COOKIE, security.new_session("indkoeb"))

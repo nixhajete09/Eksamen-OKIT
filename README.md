@@ -1,10 +1,12 @@
-# MB FOOD · Fra indkøb til levering
+# MBflow · Fra indkøb til levering
+
+**Indkøbs-, salgs- og lagerplatform** for MB FOOD
 
 Havnekøkkenet vil købe 22 kasser fiskefilet. MB FOOD har kun 4. Følg fem medarbejdere, der sammen sørger for, at kunden får sine varer, og at MB FOOD får sin betaling.
 
-**[Åbn MB FOOD på Azure](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
+**[Åbn MBflow på Azure](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
 
-Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo.md). Vælg **Start demo som Salg** og brug rollens kode. Du kan åbne appen i en almindelig browser uden SSH. Grafana kræver en [privat forbindelse](ops/azure/README.md#vis-indkøberens-tal).
+Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo.md). Vælg **Start demo som Salg** og brug rollens kode. Du kan åbne MBflow i en almindelig browser uden SSH. Grafana kræver en [privat forbindelse](ops/azure/README.md#vis-indkøberens-tal).
 
 ## Hvad vil du prøve?
 
@@ -13,6 +15,8 @@ Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo
 | **Start demo som Salg** | Kunden ønsker 22 kasser. Vi har 4 og mangler 18. Assistenten forventer et samlet salg på 24 i december, så vi køber 20. Efter leveringen er der 2 tilbage. |
 | **Prøv C5-import** | I en separat øvelse henter du et køb på 200 kasser fra en prøvefil. Kunden køber 120. De 80 tilbage i det nye parti og de 40 fra før giver 120 på lager i alt. |
 | **Fælles lager** | Her gemmes ændringerne. Grafana viser indkøbsbehovet ud fra de fælles tal. De to øvelser bruger egne prøvedata og ændrer hverken lageret eller Grafana. |
+
+**Hvilke varer kan vi købe?** Fiskefilet, grønne ærter, oksekød (halal) og kylling (halal). MBflow tjekker, at varenummer, vare og leverandør passer sammen i [det godkendte prøvesortiment](docs/faelles-lager.md#hvilke-varer-kan-vi-købe). Halalstatus er en del af prøvedataene. Vi kontrollerer ingen faktiske certifikater.
 
 [Følg demoen trin for trin](#fra-forespørgsel-til-betaling) · [Systemkort](docs/systemkort.svg) · [Arkitektur](ARCHITECTURE.md) · [Test og drift](docs/drift.md) · [AI-deklaration](docs/ai-deklaration.md)
 
@@ -24,7 +28,7 @@ Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3, 
 ./ops/start.sh
 ```
 
-Åbn [MB FOOD på din computer](http://127.0.0.1:8200/login), og vælg **Start demo som Salg**. Lokalt kan du skifte rolle med ét klik.
+Åbn [MBflow på din computer](http://127.0.0.1:8200/login), og vælg **Start demo som Salg**. Lokalt kan du skifte rolle med ét klik.
 
 <details>
 <summary>Se startsiden og kvitteringen fra C5-øvelsen</summary>
@@ -42,8 +46,8 @@ Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3, 
 | Rolle | Det gør du i øvelsen |
 | --- | --- |
 | 1. Salg | Havnekøkkenet skal bruge 22 kasser fiskefilet den 26. december. Der mangler 18. Send det samlede ønske til Indkøb. |
-| 2. Lageransvarlig | Bed om 26 kasser svinekam til 19. december. De kan tidligst komme den 22. |
-| 3. Indkøber | Afvis svinekammen, som kommer tre dage for sent. Assistenten forventer et salg på 24 kasser fiskefilet. Godkend købet af 20. Med de 4 på lager er Salgs behov dækket. Bekræft det uden at købe mere. |
+| 2. Lageransvarlig | Vælg **Oksekød (halal)** og bed om 26 kasser til 19. december. De kan tidligst komme den 22. |
+| 3. Indkøber | Afvis forespørgslen om oksekød, fordi leveringen kommer tre dage for sent. Assistenten forventer et salg på 24 kasser fiskefilet. Godkend købet af 20. Med de 4 på lager er Salgs behov dækket. Bekræft det uden at købe mere. |
 | 4. Varemodtager | Modtag de 20 kasser fra Nordhavn Fisk. Registrér partiet `FISK-02` og udløbsdatoen **23.01.2027**. |
 | 5. Lageransvarlig | Placér de to paller med 10 kasser på hver i `Køl A2` og `Køl B3`. Vælg **Klar til salg**. |
 | 6. Salg | Opret ordren fra `F70001`. Udlevér først 20 fra `FISK-02`, som udløber først, og derefter 2 fra `FISK-01`. |
@@ -55,7 +59,7 @@ Nu er 22 af månedens forventede 24 kasser udleveret. Der er 2 tilbage på lager
 
 ## Prøv fælleslageret
 
-De direkte links nedenfor åbner den lokale app. På Azure finder du de samme sider via menuen og søgefeltet.
+De direkte links nedenfor åbner MBflow på din computer. På Azure finder du de samme sider via menuen og søgefeltet.
 
 - **Bed om en vare.** Vælg **Salg** eller **Lageransvarlig**. Under [Forespørgsler](http://127.0.0.1:8200/Forespoergsler) kan du angive vare, samlet antal og ønskedato. Appen viser den tidligste levering. Salg kan også starte på kundens kort.
 - **Godkend et køb.** Som **Indkøber** ser du ønsker fra begge roller og forslag fra AI-indkøbsassistenten under **Forespørgsler**. Vælg **Gennemgå** for at tjekke datoer og bestille det, der mangler. [Prøv hele forløbet](docs/faelles-lager.md#når-kunden-ønsker-mere-end-vi-har).
@@ -64,7 +68,7 @@ De direkte links nedenfor åbner den lokale app. På Azure finder du de samme si
 
 ## Test og stop lokalt
 
-Kør `./ops/start.sh --test` for at teste i en separat database. Når du er færdig, stopper denne kommando både appen og testdatabasen. Fælleslagerets data bevares.
+Kør `./ops/start.sh --test` for at teste i en separat database. Når du er færdig, stopper denne kommando både MBflow og testdatabasen. Fælleslagerets data bevares.
 
 ```sh
 docker compose --env-file .env.platform --profile test stop
@@ -74,9 +78,9 @@ docker compose --env-file .env.platform --profile test stop
 
 | Jeg vil … | Her kan du begynde |
 | --- | --- |
-| Se skærmbilleder og prøve API’et, mens appen kører | [Design og UI](http://127.0.0.1:8200/design) · [Swagger](http://127.0.0.1:8200/docs) |
+| Se skærmbilleder og prøve API’et, mens MBflow kører | [Design og UI](http://127.0.0.1:8200/design) · [Swagger](http://127.0.0.1:8200/docs) |
 | Forstå indkøb, holdbarhed og salg | [Arkitekturen](ARCHITECTURE.md) · [Forretningsreglerne](app/domain.py) · [Prognosen](app/purchasing.py) |
-| Se, hvad der er testet, og hvordan appen udgives | [Automatiske tests](tests/) · [GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions) · [Drift, alarmer og backup](docs/drift.md) |
+| Se, hvad der er testet, og hvordan MBflow udgives | [Automatiske tests](tests/) · [GitHub Actions](https://github.com/nixhajete09/Eksamen-OKIT/actions) · [Drift, alarmer og backup](docs/drift.md) |
 | Se, hvordan gruppen arbejder | [Kanban](https://github.com/users/nixhajete09/projects/4/views/7) · [Fra opgave til udgivelse](CONTRIBUTING.md) · [Arbejdsregler for Codex](AGENTS.md) |
 
 Vi brugte Codex til at skrive størstedelen af koden. Gruppen valgte funktionerne, afprøvede løsningen og godkendte ændringerne. [AI-deklarationen](docs/ai-deklaration.md) forklarer, hvorfor vi primært udviklede fra én computer. [AI-loggen](.agents/memory/ai-bidrag.md) viser konkrete ændringer og prøver.

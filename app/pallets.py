@@ -6,7 +6,9 @@ from sqlalchemy import text
 from .domain import StorageLocation
 
 # Opdigtede pakninger og lagerpladser til de fire varer i demoen.
-BOXES = {"V10001": 10, "V10002": 25, "V10003": 20, "V10004": 15}
+BOXES = {"V10001": 10, "V10002": 25, "V10005": 20, "V10006": 15}
+# Ældre partier skal fortsat kunne vises med deres oprindelige pakning.
+BOXES.update({"V10003": 20, "V10004": 15})
 CAPACITY = {"Køl A3": 20, "Frost B2": 5}
 MAX_PALLETS = 40
 

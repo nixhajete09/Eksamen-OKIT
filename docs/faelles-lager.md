@@ -1,6 +1,6 @@
-# Prøv det fælles lager
+# Prøv det fælles lager i MBflow
 
-[Start appen lokalt](../README.md#start-lokalt), og vælg en rolle under **Fælles lager**. Her arbejder de fem roller med de samme gemte oplysninger. Brug kun opdigtede data. Vil du prøve uden at gemme noget, så vælg **Start demo som Salg** på login eller **Prøv min rolle** i appen.
+[Start MBflow lokalt](../README.md#start-lokalt), og vælg en rolle under **Fælles lager**. Her arbejder de fem roller med de samme gemte oplysninger. Brug kun opdigtede data. Vil du prøve uden at gemme noget, så vælg **Start demo som Salg** på login eller **Prøv min rolle** i menuen.
 
 **Se en handel uden at ændre noget.** Log ind som **Salg** eller **Økonomi**, søg efter `K28475`, og vælg kundens nummer. Under **Tilknyttede kort** kan du følge ordren til betalingen.
 
@@ -20,7 +20,7 @@ Her bestiller Indkøber præcis det, kunden mangler. I den [guidede demo](../REA
 
 ## Når lageret eller assistenten foreslår et køb
 
-**Lageransvarlig** vælger **Ny forespørgsel til Indkøb**. Vælg fx svinekam, skriv 26 kasser i alt, og vælg en dato fire dage frem. Leveringen tager syv dage. Du og Indkøber kan se, at varen kommer tre dage for sent. Skriv eventuelt en besked. Brug fiktive oplysninger, og udelad kundenavne.
+**Lageransvarlig** vælger **Ny forespørgsel til Indkøb**. Vælg **Oksekød (halal)**, skriv 26 kasser i alt, og vælg en dato fire dage frem. Leveringen tager syv dage. Du og Indkøber kan se, at varen kommer tre dage for sent. Skriv eventuelt en besked. Brug fiktive oplysninger, og udelad kundenavne.
 
 **Indkøber** kan aftale en senere levering med lageret og bekræfte datoen ved bestilling. Hvis der allerede er nok på vej, kan du bekræfte dækningen uden at købe dobbelt. Afsenderen kan følge svaret under **Forespørgsler**.
 
@@ -28,27 +28,31 @@ Her bestiller Indkøber præcis det, kunden mangler. I den [guidede demo](../REA
 
 **Prøv samspillet.** I eksemplet fra december 2026 foreslår assistenten først 20 kasser fiskefilet. Når Indkøber bestiller 18 til Salg til samme dato, falder forslaget til 2. Godkender du i stedet assistentens 20 først, kan du bekræfte Salgs behov uden et ekstra køb.
 
-Vi bruger opdigtede vilkår for de fire varer. En leveringsdato fra C5 gælder for det konkrete køb.
+## Hvilke varer kan vi købe?
 
-| Vare | Normal leveringstid | Kasser pr. hel palle | Opbevaring |
-| --- | ---: | ---: | --- |
-| Fiskefilet | 11 dage | 10 | Køl |
-| Grønne ærter | 4 dage | 25 | Frost |
-| Svinekam | 7 dage | 20 | Køl |
-| Stegeflæsk | 5 dage | 15 | Køl |
+MBflow godkender kun disse kombinationer af varenummer, vare og leverandør ved nye indkøb. Kød skal være halal. Det gælder også forslag fra assistenten og indkøb fra C5.
+
+| Nummer | Vare | Leverandør | Normal leveringstid | Kasser pr. hel palle | Opbevaring |
+| --- | --- | --- | ---: | ---: | --- |
+| V10001 | Fiskefilet | Nordhavn Fisk | 11 dage | 10 | Køl |
+| V10002 | Grønne ærter | Enggård Grønt | 4 dage | 25 | Frost |
+| V10005 | Oksekød (halal) | Engdal Halal | 7 dage | 20 | Køl |
+| V10006 | Kylling (halal) | Engdal Halal | 5 dage | 15 | Køl |
+
+Leverandørerne, halalstatus og vilkårene er opdigtede. MBflow kontrollerer ingen faktiske halalcertifikater. En leveringsdato fra C5 gælder for det konkrete køb. Når sortimentet ændres, beholder tidligere handler deres oprindelige varenumre.
 
 ## Hvad skal vi købe?
 
 Et nyt lager og den guidede demo starter begge med **4 kasser fiskefilet**. Den separate C5-øvelse starter med 40.
 
-Log ind som **Indkøber** og skift mellem **november** og **december** i søjlediagrammet. I alle ti år med opdigtede salgstal stiger salget af svinekam og stegeflæsk op til jul. Assistenten bruger salgstallene fra 2016–2025 til at skønne salget i det aktuelle kalenderår. Ved nytår skifter både appen og Grafana år. Den guidede øvelse bliver i 2026.
+Log ind som **Indkøber** og skift mellem **november** og **december** i søjlediagrammet. I alle ti år med opdigtede salgstal stiger salget af både oksekød og kylling i december. Assistenten bruger salgstallene fra 2016–2025 til at skønne salget i det aktuelle kalenderår. Ved nytår skifter både MBflow og Grafana år. Den guidede øvelse bliver i 2026.
 
 **Regneeksempel fra 13. december 2026.** Tallene her og i handlen nedenfor gælder et nyt fælleslager på den dato. Når I selv prøver, så følg årets forslag og datoerne på jeres egne kort.
 
 | Vare | Forventet salg i november | Forventet salg i december | Købsforslag til december |
 | --- | ---: | ---: | ---: |
-| Svinekam | 44 | 80 | 80 |
-| Stegeflæsk | 33 | 59 | 59 |
+| Oksekød (halal) | 44 | 80 | 80 |
+| Kylling (halal) | 33 | 59 | 59 |
 | Fiskefilet | 22 | 24 | 20 |
 | Grønne ærter | 9 | 10 | 0 |
 
@@ -62,18 +66,19 @@ Vi simulerer en eksport fra Microsoft Dynamics C5 med en CSV-fil. Brug kun opdig
 
 1. Log ind som **Indkøber** under **Fælles lager**. Vælg **Indlæs fra C5** og **Hent prøvefilen som CSV**. Antallet følger lagerets behov og kan derfor afvige fra C5-øvelsens 200 kasser.
 2. Vælg filen og tryk på **Vis indhold**. Sammenlign vare, antal, levering, forventet salg og holdbarhed. Først når du trykker **Gem**, ser varemodtageren købet. Kasserne er nu på vej. De tæller først med på lageret, når varemodtageren registrerer dem.
-3. Vælg samme fil igen. Appen viser det eksisterende indkøb. Hvis du ændrer enheden fra `BOX` til `KG`, stopper appen hele filen, så du kan rette den.
+3. Vælg samme fil igen. MBflow viser det eksisterende indkøb. Hvis du ændrer enheden fra `BOX` til `KG`, stopper MBflow hele filen, så du kan rette den.
+4. Lav en ny kopi af prøvefilen. Skift til en leverandør, der ikke passer til varen. Brug fx `Engdal Halal` til fiskefilet. Vælg **Vis indhold**. MBflow skal afvise kombinationen.
 
 ## Hvad bestiller vi først?
 
 1. Åbn [Indkøb til december i Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue. Log ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i den lokale `.env.platform`.
 2. Før købet viser Grafana **159 kasser** i regneeksemplet. Grafana viser den tidligste bestillingsfrist først. Her har alle tre varer samme frist. Fiskefilet står øverst, fordi den har længst leveringstid.
-3. Har du allerede gemt C5-købet på 20 kasser, så gå til trin 4. Ellers kan du åbne [decemberplanen i MB FOOD](http://127.0.0.1:8200/?maaned=12), vælge **Se datoer** ved fiskefilet og bestille de 20 kasser.
-4. Vent op til 15 sekunder. Nu er der **139 kasser** tilbage at bestille, og svinekam står først. En levering tæller kun med i beregningen, hvis den kan nå frem og blive solgt inden udløb.
+3. Har du allerede gemt C5-købet på 20 kasser, så gå til trin 4. Ellers kan du åbne [decemberplanen i MBflow](http://127.0.0.1:8200/?maaned=12), vælge **Se datoer** ved fiskefilet og bestille de 20 kasser.
+4. Vent op til 15 sekunder. Nu er der **139 kasser** tilbage at bestille, og **Oksekød (halal)** står først. En levering tæller kun med i beregningen, hvis den kan nå frem og blive solgt inden udløb.
 
 Søjlerne sammenligner salget i december 2025 med årets prognose. Året står ved varen. Nederst kan du se, om varen kan holde, til den sidste kasse er solgt. Grafana viser den senest beregnede plan. Begge øvelser bruger egne data og ændrer aldrig tallene her.
 
-**Hvad sker der efter nytår?** I en prøve den 13. januar 2027 har vi stadig 4 kasser fiskefilet, 12 kasser ærter og 20 kasser fiskefilet på vej. Ingen af dem holder til december 2027. Derfor er forslaget hele månedens forventede salg på **176 kasser**. Heraf er 25 fiskefilet, 10 ærter, 81 svinekam og 60 stegeflæsk.
+**Hvad sker der efter nytår?** I en prøve den 13. januar 2027 har vi stadig 4 kasser fiskefilet, 12 kasser ærter og 20 kasser fiskefilet på vej. Ingen af dem holder til december 2027. Derfor er forslaget hele månedens forventede salg på **176 kasser**. Heraf er 25 fiskefilet, 10 ærter, 81 oksekød og 60 kylling.
 
 ## Hvad kommer til varemodtagelsen i dag?
 
@@ -83,7 +88,7 @@ Log ind som **Varemodtager** på det fælles lager. **Dagens leveringer** viser,
 
 ## Gennemfør en handel på det fælles lager
 
-Åbn [MB FOOD](http://127.0.0.1:8200). Følg numrene og antallet på dine egne kort. Tabellen viser eksemplet fra december 2026. Ved lokalt login med adgangskode finder du koderne ved `MBFOOD_PASSWORD_…` i din egen `.env.platform`. Hold filen privat.
+Åbn [MBflow](http://127.0.0.1:8200). Følg numrene og antallet på dine egne kort. Tabellen viser eksemplet fra december 2026. Ved lokalt login med adgangskode finder du koderne ved `MBFOOD_PASSWORD_…` i din egen `.env.platform`. Hold filen privat.
 
 | Log ind som | Det gør du | Det kan den næste se |
 | --- | --- | --- |

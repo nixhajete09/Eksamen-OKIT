@@ -20,7 +20,7 @@ for role in indkoeb modtagelse lager salg oekonomi; do
     test -n "$password"
     draft=$(mktemp "$cards/kort.XXXXXXXX")
     trap 'rm -f "$draft"' EXIT HUP INT TERM
-    printf 'MB FOOD i Azure\nRolle: %s\nBrugernavn til API: %s\nAdgangskode: %s\nAdresse via gruppens SSH-tunnel: http://localhost:18200\n' \
+    printf 'MBflow i Azure\nRolle: %s\nBrugernavn til API: %s\nAdgangskode: %s\nAdresse via gruppens SSH-tunnel: http://localhost:18200\n' \
         "$label" "$role" "$password" > "$draft"
     mv "$draft" "$cards/$label.txt"
 done

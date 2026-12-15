@@ -1,9 +1,9 @@
 {
   "uid": "mbfood-lager",
   "title": "Lager og handel",
-  "description": "Kasser på lager og handler, der mangler modtagelse, udlevering eller betaling.",
+  "description": "Se kasserne på fælleslageret i MBflow og de handler, der mangler modtagelse, udlevering eller betaling.",
   "tags": [
-    "MB FOOD"
+    "MBflow"
   ],
   "timezone": "browser",
   "schemaVersion": 40,

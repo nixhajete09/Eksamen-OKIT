@@ -88,6 +88,9 @@ def read_delivery_terms(path=DELIVERY_FILE):
 
 
 def delivery_terms(product_id):
+    # Historiske kort kan stadig vises. De udgåede varer indgår ikke i prognosen.
+    if product_id in ("V10003", "V10004"):
+        return {"lead_days": 7 if product_id == "V10003" else 5, "shelf_days": 35, "storage": "Køl"}
     return read_delivery_terms()[product_id]
 
 

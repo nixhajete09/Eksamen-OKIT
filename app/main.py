@@ -1,4 +1,4 @@
-"""Den fælles arbejdsplads for MB FOODs fem medarbejderroller."""
+"""MBflow er den fælles arbejdsplads for MB FOODs fem medarbejderroller."""
 import hashlib
 import logging
 import os
@@ -89,7 +89,7 @@ def server_error(request, exc):
         isinstance(exc, DBAPIError) and exc.connection_invalidated
     )
     status = 503 if unavailable else 500
-    message = "Vi kan ikke få kontakt til databasen lige nu." if unavailable else "Der opstod en fejl i lagerplatformen."
+    message = "Vi kan ikke få kontakt til databasen lige nu." if unavailable else "Der opstod en fejl i MBflow."
     if request.method == "POST" and request.url.path.startswith(("/arbejde/", "/api/handlinger/", "/C5/godkend")):
         message += " Din ændring kan være gemt. Tjek historikken, før du prøver igen."
     else:
@@ -123,9 +123,9 @@ def create_app(engine=None):
             if engine is None:
                 db.dispose()
 
-    app = FastAPI(title="MB FOOD · Lagerplatform", version="1.0", lifespan=lifespan,
+    app = FastAPI(title="MBflow · Indkøbs-, salgs- og lagerplatform", version="1.0", lifespan=lifespan,
                   responses={503: {"description": "Databasen svarer ikke. Oplys error_id til den driftsansvarlige."}},
-                  description="[Åbn designgennemgangen](/design) uden login. "
+                  description="**Fra indkøb til levering**\n\n[Åbn designgennemgangen](/design) uden login. "
                               "Log ind med en af de fem medarbejderkonti under Authorize. "
                               "Adgangen til opslag og handlinger følger rollen.", redoc_url=None)
     hosts = ["127.0.0.1", "localhost", "testserver", "web"] + os.getenv("MBFOOD_HOSTS", "").split(",")
@@ -187,7 +187,7 @@ def create_app(engine=None):
     def verify_form(request, csrf):
         origin = request.headers.get("origin")
         if origin and origin != str(request.base_url).rstrip("/"):
-            raise HTTPException(403, "Åbn formularen fra lagerplatformen.")
+            raise HTTPException(403, "Åbn formularen fra MBflow.")
         identity = session(request)
         if not security.valid_csrf(identity, csrf):
             raise HTTPException(403, "Formularen er udløbet. Genåbn siden.")
@@ -280,6 +280,7 @@ def create_app(engine=None):
 
     @app.get("/api/indkoebsforslag", tags=["Indkøb"], summary="Se forventet salg og indkøbsforslag",
              description="Kun for indkøberen. Prognosen bygger på 10 års simuleret salg. "
+                         "MBflow tillader kun kød fra demoens godkendte halal-sortiment. "
                          "Brug product_id, year, month og quantity til at godkende et køb med buy.")
     def proposals(maaned: int = Query(12, ge=1, le=12, description="Måned i det aktuelle kalenderår"),
                   role: str = Depends(api_role)):
@@ -293,7 +294,7 @@ def create_app(engine=None):
 
     @app.post("/api/handlinger/{handling}", tags=["Arbejde"], summary="Udfør en handling med din rolle",
               description="Vælg en handling og eksemplet med samme navn. I en frisk demo kan du følge buy, "
-                          "receive, place, sell, dispatch og pay. Brug de numre, din platform viser. "
+                          "receive, place, sell, dispatch og pay. Brug de numre, MBflow viser. "
                           "Skift konto under Authorize til den medarbejder, som udfører næste trin. "
                           "Salg og Lageransvarlig kan sende et behov med request. Indkøber behandler "
                           "det med decide og kan godkende eller afvise forslag fra assistenten med buy. "
@@ -306,7 +307,7 @@ def create_app(engine=None):
 
     @app.get("/design", tags=["Design"], response_class=HTMLResponse,
              summary="Se designet fra login til betaling",
-             description="[Åbn gennemgangen i browseren](/design). Seks sider med appens skærmbilleder "
+             description="[Åbn gennemgangen i browseren](/design). Seks sider med skærmbilleder fra MBflow "
                          "og vores valg for hver rolle. Viser kun øvedata og kræver ingen konto.")
     def design(request: Request, side: int = Query(1, ge=1, le=6, description="Login er side 1, Økonomi er side 6")):
         slides = ["login", *security.ROLES]
@@ -428,7 +429,7 @@ def create_app(engine=None):
     def download_example(request: Request, oevelse: bool = False):
         require_buyer(request)
         return PlainTextResponse(c5_example(oevelse), media_type="text/csv",
-                                 headers={"Content-Disposition": "attachment; filename=mbfood-c5.csv"})
+                                 headers={"Content-Disposition": "attachment; filename=MBflow-c5.csv"})
 
     def check_orders(role, lines, exercise, expected_dates):
         if exercise:
