@@ -20,7 +20,7 @@ Kør `./ops/start.sh --test`. Prøverne bruger deres egen database. Når du er f
 1. **Kode.** Ruff finder fx stavefejl i variabelnavne. Bandit leder efter sikkerhedsproblemer i Python-koden. Et fund stopper prøven, når Bandit vurderer både alvoren og sikkerheden i vurderingen som mindst middel. Så sparer vi tiden til at starte Docker.
 2. **Pakker.** GitHub starter appen i Docker. pip-audit tjekker de installerede Python-pakker for kendte sårbarheder, også de pakker, som andre pakker har hentet.
 3. **En handel.** GitHub afprøver de fem roller og deres adgang. Prøven læser Grafana før og efter et køb, tjekker holdbarhed og lagerplads og følger de først udløbende kasser frem til betaling.
-4. **Adgang og sikkerhedskopi.** GitHub tjekker, at Salg kan åbne kunden, mens Lager bliver afvist. Så gendannes en kopi af handlen i en tom testdatabase, og GitHub sammenligner de ni tabeller samt indkøbsudtrækket og dets læseadgang.
+4. **Adgang og sikkerhedskopi.** GitHub tjekker, at Salg kan åbne kunden, mens Lager bliver afvist. Så gendannes en kopi af handlen i en tom testdatabase, og GitHub sammenligner handelstabellerne samt indkøbsudtrækket og dets læseadgang.
 
 Er prøven rød, så åbn det første røde trin under **Actions**. Ret fejlen og send ændringen igen. Ved push til `main` eller et versionsmærke som `v1.0` kører [udgivelsen](../.github/workflows/udgiv-platformen.yml) den samme prøve én gang, før den gemmer Docker-imaget.
 
@@ -73,7 +73,7 @@ Tjek den anden mail og [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/
 
 Kør `./ops/database/backup.sh` på din lokale installation, når ingen registrerer nye handler. Du får en privat kopi og svar på, om lager, historik og betalinger stemmer efter gendannelse. Testdatabasen fjernes automatisk. Det fælles lager er uændret.
 
-**Fra Azure til din computer** kan du køre `./ops/azure/installer.sh hent-backup`, mens begge maskiner allerede er i gang. Kommandoen prøver kopien i en separat lokal database og gemmer den, når alle ni tabeller stemmer. [Det skal være klar på forhånd](../ops/azure/README.md#tag-en-sikkerhedskopi).
+**Fra Azure til din computer** kan du køre `./ops/azure/installer.sh hent-backup`, mens begge maskiner allerede er i gang. Kommandoen prøver kopien i en separat lokal database og gemmer den, når alle handelstabeller stemmer. [Det skal være klar på forhånd](../ops/azure/README.md#tag-en-sikkerhedskopi).
 
 ## Hvordan får vi den nye version ud til MB FOOD?
 

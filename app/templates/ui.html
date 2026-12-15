@@ -1,3 +1,4 @@
+{% from 'packing.html' import expected_packing, actual_packing %}
 {% macro icon(name) -%}
   <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"
        stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -32,7 +33,21 @@
 {%- endmacro %}
 
 {% macro storage_info(item) -%}
+  {% if item.kind in ('vare', 'indkoeb', 'behov') %}
+    <div><dt>Normal leveringstid</dt><dd>{{ item.lead_days }} {{ 'dag' if item.lead_days == 1 else 'dage' }}</dd></div>
+  {% endif %}
+  {% if item.kind == 'vare' %}
+    <div><dt>Kasser pr. hel palle</dt><dd>{{ item.boxes_per_pallet }}</dd></div>
+  {% elif item.kind == 'behov' %}
+    <div><dt>Skal bruges den</dt><dd>{{ date_dk(item.needed_on) if item.needed_on else 'Snarest muligt' }}</dd></div>
+    {% if item.delivery_date %}
+      <div><dt>Forventet levering</dt><dd>{{ date_dk(item.delivery_date) }}</dd></div>
+    {% elif item.pending %}
+      <div><dt>Tidligste nye levering</dt><dd>{{ date_dk(item.earliest) }}</dd></div>
+    {% endif %}
+  {% endif %}
   {% if item.kind == 'indkoeb' %}
+    <div><dt>Planlagt pakning</dt><dd>{{ expected_packing(item.ordered, item.boxes_per_pallet) }}</dd></div>
     {% if item.c5_reference %}
       <div><dt>C5-ordre og linje</dt><dd>{{ item.c5_reference }}</dd></div>
     {% endif %}
@@ -42,13 +57,19 @@
     {% if item.sale_date %}<div><dt>Forventet udsolgt</dt><dd>{{ date_dk(item.sale_date) }}</dd></div>{% endif %}
     {% if item.expires_on %}<div><dt>Lovet holdbarhed til</dt><dd>{{ date_dk(item.expires_on) }}</dd></div>{% endif %}
   {% elif item.kind == 'parti' %}
+    <div><dt>Ved modtagelse</dt><dd>{{ actual_packing(item.pallets|map(attribute='received')|list) }}</dd></div>
+    {% if item.quantity and item.quantity != item.received %}
+      <div><dt>Tilbage</dt><dd>{{ actual_packing(item.pallets|selectattr('quantity')|map(attribute='quantity')|list) }}</dd></div>
+    {% endif %}
     <div><dt>Udløbsdato på varen</dt><dd>{{ date_dk(item.expires_on) }}</dd></div>
   {% endif %}
   {% if item.storage %}<div><dt>Opbevaring</dt><dd>{{ item.storage }}</dd></div>{% endif %}
 {%- endmacro %}
 
 {% macro status_tag(item) -%}
-  {% if item.kind == 'parti' and (item.expired or not item.expires_on) %}
+  {% if item.kind == 'parti' and not item.quantity %}
+    <span class="tag">Udleveret</span>
+  {% elif item.kind == 'parti' and (item.expired or not item.expires_on) %}
     <span class="tag caution">{{ 'Udløbet' if item.expired else 'Mangler dato' }}</span>
   {% else %}
     <span class="tag">{{ item.status }}</span>
@@ -75,6 +96,10 @@
                 {{ i.title }}
                 {% if i.kind == 'parti' %}
                   <small class="lot-info">{{ i.location }}{% if i.expires_on %} · Udløb {{ date_dk(i.expires_on) }}{% endif %}</small>
+                {% elif i.kind == 'behov' %}
+                  <small class="lot-info">{{ i.sender }} · {{ i.quantity }} ønsket{% if i.needed_on %} til {{ date_dk(i.needed_on) }}{% endif %}{% if i.delivery_date %} · Levering {{ date_dk(i.delivery_date) }}{% endif %}</small>
+                {% elif i.kind == 'vare' %}
+                  <small class="lot-info">{{ i.lead_days }} {{ 'dags' if i.lead_days == 1 else 'dages' }} levering · {{ i.boxes_per_pallet }} kasser pr. palle</small>
                 {% endif %}
               </td>
               <td>
@@ -100,12 +125,14 @@
   </svg>
 {%- endmacro %}
 
-{% macro route(selected) -%}
-  <ol class="route" aria-label="Fra indkøb til betaling">
-    {% set position = roles.keys()|list %}
-    {% for key, name in roles.items() %}
-      {% set done = selected and loop.index0 < position.index(selected) %}
-      <li aria-label="{{ name }}{{ ', gennemført' if done }}" class="role-{{ key }}{% if done %} passed{% endif %}" {% if key == selected %}aria-current="step"{% endif %}>
+{% macro route(selected, sequence=none, position=0) -%}
+  {% set order = sequence or roles.keys()|list %}
+  {% set current = position or (order.index(selected) + 1 if selected else 0) %}
+  <ol class="route{{ ' guided-route' if sequence }}" aria-label="Roller frem til betaling">
+    {% for key in order %}
+      {% set name = roles[key] %}
+      {% set done = loop.index < current %}
+      <li aria-label="{{ name }}{{ ', gennemført' if done }}" class="role-{{ key }}{% if done %} passed{% endif %}" {% if loop.index == current %}aria-current="step"{% endif %}>
         <span>{{ icon('check' if done else 'role-' ~ key) }}</span>
         <b>{{ name }}</b>
       </li>

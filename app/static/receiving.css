@@ -13,6 +13,7 @@
 .arrival strong, .board-links { justify-content: space-between; }
 .arrival strong { font-size: 1rem; }
 .arrival b { color: #924411; }
+.arrival-count { border-top: 1px solid #172e2926; margin-top: 4px; padding-top: 7px; font-weight: 650; }
 .receiving .panel:nth-child(2) .arrival { background: var(--fog); }
 .receiving .panel:last-child .arrival { background: var(--mint); }
 .arrival:hover strong, .arrival:focus-visible strong { text-decoration: underline; }

@@ -17,11 +17,12 @@
   </div>
   {% if saved %}
     <p class="saved" role="status">
-      {{ icon('check') }} Gemt på {{ item.id }}.
+      {{ icon('check') }} {{ 'Forespørgslen er sendt.' if k == 'behov' and role in ('salg', 'lager') else 'Gemt på ' ~ item.id ~ '.' }}
       {% if role == 'modtagelse' and k == 'parti' %}
         <a href="/">Tilbage til dagens leveringer</a>
-      {% elif role == 'indkoeb' and k == 'indkoeb' and plan_month %}
-        <a href="/?maaned={{ plan_month }}">Tilbage til forslag for {{ months[plan_month - 1] }}</a>
+      {% elif role == 'indkoeb' and k in ('indkoeb','behov') %}
+        <a href="/Forespoergsler{% if plan_month %}?maaned={{ plan_month }}{% endif %}">Tilbage til forespørgsler</a>
+        {% if plan_month %}<a href="/?maaned={{ plan_month }}">Se {{ months[plan_month - 1] }}s plan</a>{% endif %}
       {% endif %}
     </p>
   {% endif %}
@@ -46,6 +47,23 @@
     {% set action_path = '/arbejde' %}
     {% include 'actions.html' %}
   </div>
+
+  {% if k == 'parti' and item.pallets %}
+    <section class="panel tablepanel">
+      <div class="sectionhead"><h2>Paller i {{ item.id }}</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Palle</th><th>Modtaget</th><th>Tilbage</th><th>Plads</th></tr></thead>
+          <tbody>
+            {% for p in item.pallets %}
+              <tr><td>{{ p.number }}</td><td>{{ p.received }}</td><td>{{ p.quantity }}</td>
+                <td>{{ p.location if p.quantity else 'Udleveret' }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
 
   {% if item.links %}
     <section class="panel tablepanel">

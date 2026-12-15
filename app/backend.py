@@ -4,14 +4,14 @@ import json
 import re
 from calendar import monthrange
 from contextlib import nullcontext
-from datetime import date
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import Connection, func, select, text
 
-from . import analytics, c5, purchasing
+from . import analytics, c5, pallets, purchasing
 from . import models as db
-from .domain import SalesOrder, StorageLocation
+from .domain import SalesOrder
 from .security import ROLES
 
 
@@ -31,21 +31,26 @@ def refresh_december(engine, *, setup=False):
 
 def _today(conn):
     # Øvelsen er et fast forløb, fælleslageret følger den danske kalender.
-    return purchasing.DEMO_TODAY if conn.get_execution_options().get("demo_scale") else purchasing.today_dk()
+    options = conn.get_execution_options()
+    if options.get("demo_scale"):
+        return options.get("demo_date") or purchasing.DEMO_TODAY
+    return purchasing.today_dk()
 
 
 KINDS = {
+    "behov": ("F", "Forespoergsler"),
     "vare": ("V", "Varer"), "indkoeb": ("I", "Indkoeb"), "parti": ("P", "Partier"),
     "kunde": ("K", "Kunder"), "ordre": ("O", "Ordre"), "betaling": ("B", "Betalinger"),
 }
 READ = {
-    "indkoeb": ("vare", "indkoeb", "parti"),
+    "indkoeb": ("vare", "indkoeb", "parti", "behov"),
     "modtagelse": ("indkoeb", "vare", "parti"),
-    "lager": ("parti", "vare", "indkoeb"),
-    "salg": ("kunde", "ordre", "vare", "parti", "betaling"),
+    "lager": ("parti", "vare", "indkoeb", "behov"),
+    "salg": ("kunde", "ordre", "vare", "parti", "betaling", "behov"),
     "oekonomi": ("betaling", "ordre", "kunde"),
 }
 WRITE = {"buy": "indkoeb", "receive": "modtagelse", "place": "lager",
+         "request": ("salg", "lager"), "decide": "indkoeb",
          "customer": "salg", "sell": "salg", "dispatch": "salg", "pay": "oekonomi"}
 LOT_STATUSES = ("Modtaget", "Klar til salg", "Til kontrol")
 
@@ -61,7 +66,7 @@ QUERIES = {
     "vare": """
         SELECT p.id, p.name AS title, p.supplier, p.price_ore,
                coalesce(l.stock, 0) AS stock, coalesce(l.ready, 0) AS ready,
-               coalesce(l.held, 0) AS held, coalesce(s.reserved, 0) AS reserved
+               coalesce(l.held, 0) AS held, CAST(coalesce(s.reserved, 0) AS bigint) AS reserved
         FROM mb_products p
         LEFT JOIN (
             SELECT i.product_id, sum(l.quantity) AS stock,
@@ -114,6 +119,17 @@ QUERIES = {
         JOIN mb_customers c ON c.id = s.customer_id""",
 }
 
+QUERIES["behov"] = f"""
+    SELECT f.*, v.title, v.supplier, greatest(v.ready - v.reserved, 0) AS available,
+           coalesce(i.delivery_date, f.covered_on) AS delivery_date, f.covered_on IS NOT NULL AS covered,
+           :today AS today,
+           greatest(0, (SELECT coalesce(sum(l.quantity), 0)
+              FROM mb_lots l JOIN mb_purchases p ON p.id = l.purchase_id
+              WHERE p.product_id = f.product_id AND l.status = 'Klar til salg'
+                AND l.expires_on >= greatest(f.needed_on, f.covered_on, i.delivery_date, :today)) - v.reserved) AS usable_ready
+    FROM mb_demands f JOIN ({QUERIES['vare']}) v ON v.id = f.product_id
+    LEFT JOIN mb_purchases i ON i.id = f.purchase_id"""
+
 REFERENCES = {"product_id": "vare", "purchase_id": "indkoeb", "customer_id": "kunde",
               "order_id": "ordre", "payment_id": "betaling"}
 
@@ -153,11 +169,14 @@ def _present(kind, row):
     data["kind"] = kind
     data["path"] = "/" + KINDS[kind][1] + "/" + data["id"]
     for field, referenced in REFERENCES.items():
-        if field in data:
+        if data.get(field) is not None:
             data[field] = _id(referenced, data[field])
-    if kind in ("indkoeb", "parti"):
-        data["storage"] = purchasing.delivery_terms(data["product_id"])["storage"]
-        for field in ("delivery_date", "sale_date", "expires_on", "required_until"):
+    if kind in ("indkoeb", "parti", "vare", "behov"):
+        code = data["id"] if kind == "vare" else data["product_id"]
+        terms = purchasing.delivery_terms(code)
+        data.update(storage=terms["storage"], lead_days=terms["lead_days"],
+                    boxes_per_pallet=pallets.capacity_per_pallet(code))
+        for field in ("delivery_date", "sale_date", "expires_on", "required_until", "needed_on", "forecast_month", "covered_on"):
             if data.get(field):
                 data[field] = data[field].isoformat()
     if kind == "vare":
@@ -167,6 +186,19 @@ def _present(kind, row):
         data["remaining"] = data["ordered"] - data["received"]
         data["status"] = ("Modtaget" if not data["remaining"] else
                           "Delvist modtaget" if data["received"] else "Bestilt")
+    elif kind == "behov":
+        today = data.pop("today")
+        data["sender"] = "AI-indkøbsassistent" if data["source"] == "ai" else ROLES[data["source"]]
+        data["for_customer"] = bool(data["customer_id"])
+        data["pending"] = not (data["declined"] or data["order_id"] or data["purchase_id"] or data["covered"])
+        data["open"] = data["pending"] or (data["for_customer"] and not data["declined"] and not data["order_id"])
+        data["can_sell"] = data["open"] and data["for_customer"] and data["usable_ready"] >= data["quantity"]
+        data.update(_timing(today, data["lead_days"], data["needed_on"]))
+        if data["delivery_date"] and data["needed_on"]:
+            data["late"] = data["delivery_date"] > data["needed_on"]
+        data["status"] = ("Afvist" if data["declined"] else "Ordre oprettet" if data["order_id"] else
+                          "Klar til salg" if data["can_sell"] else "Dækket" if data["covered"] else
+                          "Bestilt" if data["purchase_id"] else "Afventer indkøb")
     elif kind == "ordre":
         order = _sales_order(data)
         data["remaining"] = order.remaining
@@ -180,9 +212,12 @@ def _present(kind, row):
     return data
 
 
-def _rows(conn, kind, condition="", limit=None, **values):
+def _rows(conn, kind, condition="", limit=None, *, viewer=None, **values):
     # Betingelserne kommer udelukkende fra koden herunder. Brugerværdier er parametre.
     sql = "SELECT * FROM (" + QUERIES[kind] + ") AS a"
+    if kind == "behov" and viewer and viewer != "indkoeb":
+        condition = (f"({condition}) AND " if condition else "") + "source = :viewer"
+        values["viewer"] = viewer
     if condition:
         sql += " WHERE " + condition
     sql += " ORDER BY id DESC"
@@ -197,11 +232,23 @@ def _next_lot(conn, product_id):
     return rows[0] if rows else None
 
 
-def _one(conn, kind, number):
-    rows = _rows(conn, kind, "id = :number", number=number)
+def _one(conn, kind, number, *, viewer=None):
+    rows = _rows(conn, kind, "id = :number", number=number, viewer=viewer)
     if not rows:
         raise Problem(404, "Vi kunne ikke finde siden med det nummer.")
     return rows[0]
+
+
+def _shipped(conn, day):
+    """Tæl hver deludlevering i den danske måned, hvor den forlod lageret."""
+    rows = conn.execute(text("""
+        SELECT 'V' || s.product_id, sum(d.quantity)
+        FROM mb_shipments d JOIN mb_sales s ON s.id = d.sale_id
+        WHERE s.id <> :opening_order
+          AND date_trunc('month', d.created_at AT TIME ZONE 'Europe/Copenhagen')::date = :month
+        GROUP BY s.product_id
+    """), {"opening_order": db.OPENING_ORDER, "month": day.replace(day=1)})
+    return dict(rows.all())
 
 
 def _purchase_plan(conn, role, month):
@@ -213,7 +260,15 @@ def _purchase_plan(conn, role, month):
     incoming, batches = _supply(conn, lambda code: purchasing.delivery_date(code, int(month), today))
     # Kun øvelsens forbindelse bruger større mængder, både ved visning og ved køb.
     scale = conn.get_execution_options().get("demo_scale", 1)
-    return purchasing.plan(_rows(conn, "vare"), incoming, int(month), scale=scale, today=today, batches=batches)
+    start = date(today.year, int(month), 1)
+    plan = purchasing.plan(_rows(conn, "vare"), incoming, int(month), scale=scale, today=today,
+                           batches=batches, shipped=_shipped(conn, start))
+    # Forslag følger altid de aktuelle lagertal. Kun beslutninger gemmes som F-kort.
+    declined = set(conn.execute(select(db.demands.c.product_id, db.demands.c.quantity).where(
+        db.demands.c.forecast_month == start, db.demands.c.declined)))
+    for item in plan["items"]:
+        item["declined"] = (_number("vare", item["product_id"]), item["quantity"]) in declined
+    return plan
 
 
 def _supply(conn, delivery):
@@ -236,6 +291,8 @@ def purchase_plan(engine, role, month):
 
 
 def _visible(role, row):
+    if role == "indkoeb" and row["kind"] == "behov":
+        return {key: value for key, value in row.items() if key not in ("customer_id", "order_id")}
     if role not in ("salg", "oekonomi") and "price_ore" in row:
         return {key: value for key, value in row.items() if key != "price_ore"}
     return row
@@ -259,7 +316,8 @@ def receiving_board(engine, role):
         # Hvert modtaget parti har én modtagelseshændelse. Noter og flytninger tæller ikke.
         received = conn.execute(text("""
             SELECT 'P' || l.id AS id, 'I' || l.purchase_id AS purchase_id, l.label,
-                   l.received, p.name AS title, h.created_at
+                   l.received, p.name AS title, h.created_at,
+                   ARRAY(SELECT a.received FROM mb_pallets a WHERE a.lot_id = l.id ORDER BY a.number) AS pallet_sizes
             FROM mb_lots l JOIN mb_purchases i ON i.id = l.purchase_id
             JOIN mb_products p ON p.id = i.product_id
             JOIN mb_history h ON h.card_id = 'P' || l.id
@@ -275,14 +333,38 @@ def receiving_board(engine, role):
     }
 
 
-def dashboard(engine, role, month=None):
+def dashboard(engine, role, month=None, *, review=False):
     kinds = _access(role)
     with _read(engine) as conn:
-        lists = {kind: [_visible(role, row) for row in _rows(conn, kind, limit=100)] for kind in kinds}
+        lists = {kind: [_visible(role, row) for row in _rows(
+            conn, kind, viewer=role, limit=None if kind == "behov" else 100)] for kind in kinds}
         counts = {kind: conn.scalar(text("SELECT count(*) FROM (" + QUERIES[kind] + ") a"),
-                                    {"today": _today(conn)}) for kind in kinds}
+                                    {"today": _today(conn)}) for kind in kinds if kind != "behov"}
+        if "behov" in kinds:
+            counts["behov"] = len(lists["behov"])
         plan = _purchase_plan(conn, role, month) if role == "indkoeb" and month is not None else None
-    return {"role": role, "lists": lists, "counts": counts, "plan": plan}
+        spaces = {zone: pallets.spaces(conn, zone) for zone in ("Køl", "Frost")} if role == "lager" else {}
+        inbox = [row for row in lists.get("behov", []) if row["pending" if role == "indkoeb" else "open"]]
+        suggestions = [item for item in plan["items"] if item["quantity"] and not item["declined"]] if plan else []
+        if review and role == "indkoeb":
+            supply = _request_supply(conn)
+            suggested = {item["product_id"] for item in suggestions}
+            senders = {}
+            for row in inbox:
+                row["proposal"] = _demand_plan(conn, row, supply)
+                senders.setdefault(row["product_id"], set()).add(row["sender"])
+                row["also_from"] = "AI" if row["product_id"] in suggested else ""
+            # Forslag ændres med lageret. De får først F-nummer, når indkøber træffer sit valg.
+            for item in suggestions:
+                inbox.append({"source": "ai", "sender": "AI-indkøbsassistent",
+                              "also_from": " og ".join(sorted(senders.get(item["product_id"], ()))),
+                              "id": item["product_id"], "title": item["product"], "proposal": item,
+                              "order_by": item["order_by"], "needed_on": item["delivery_date"],
+                              "lead_days": item["lead_days"], "supplier": item["supplier"]})
+        inbox.sort(key=lambda row: (row["order_by"], row["id"]))
+        today = _today(conn).isoformat()
+    return {"role": role, "lists": lists, "counts": counts, "plan": plan, "spaces": spaces,
+            "inbox": inbox, "suggestions": suggestions, "today": today}
 
 
 def search(engine, role, query=""):
@@ -297,15 +379,22 @@ def search(engine, role, query=""):
         for kind in kinds:
             columns = {
                 "vare": "supplier", "indkoeb": "supplier, c5_reference", "parti": "product, location, status",
-                "ordre": "customer", "betaling": "'B' || id", "kunde": "title",
+                "ordre": "customer", "betaling": "'B' || id", "kunde": "title", "behov": "supplier",
             }[kind]
             condition = f"position(lower(:q) in lower(concat_ws(' ', :prefix || CAST(id AS text), title, {columns}))) > 0"
-            rows = _rows(conn, kind, condition, limit=50, q=query, prefix=KINDS[kind][0])
+            if kind == "parti":
+                condition += """ OR EXISTS (
+                    SELECT 1 FROM mb_pallets pal WHERE pal.lot_id = a.id AND pal.quantity > 0
+                    AND lower(pal.location) = lower(:q)
+                )"""
+            rows = _rows(conn, kind, condition, limit=50, viewer=role, q=query, prefix=KINDS[kind][0])
             result.extend(_visible(role, row) for row in rows)
     return result
 
 
 FIELD_LABELS = {
+    "behov": [("sender", "Fra"), ("customer_id", "Kunde"), ("quantity", "Kasser ønsket"), ("shortage", "Manglede ved forespørgsel"),
+              ("available", "Ledige kasser nu"), ("supplier", "Leverandør")],
     "vare": [("supplier", "Forhandler"), ("stock", "På lager"), ("ready", "Klar til salg"),
              ("reserved", "Lovet til kunder"), ("available", "Ledige til nye salg"), ("price_ore", "Pris pr. kasse")],
     "indkoeb": [("supplier", "Forhandler"), ("ordered", "Bestilte kasser"), ("received", "Modtaget"), ("remaining", "Mangler")],
@@ -345,35 +434,43 @@ def detail(engine, role, id, *, before=None):
     kind, number = _card_key(role, id)
     kinds = READ[role]
     with _read(engine) as conn:
-        row = _visible(role, _one(conn, kind, number))
+        row = _visible(role, _one(conn, kind, number, viewer=role))
         row["history"], row["older"] = _history(conn, row["id"], before)
         links = []
 
         def related(target, condition, **params):
             if target in kinds:
-                links.extend(_visible(role, x) for x in _rows(conn, target, condition, **params))
+                links.extend(_visible(role, x) for x in _rows(conn, target, condition, viewer=role, **params))
 
         for field, target in REFERENCES.items():
-            if field in row:
+            if row.get(field) is not None:
                 related(target, "id = :number", number=_number(target, row[field]))
         if kind == "vare":
-            for target in ("indkoeb", "parti", "ordre"):
+            for target in ("indkoeb", "parti", "ordre", "behov"):
                 related(target, "product_id = :number", number=number)
+        elif kind == "behov" and row["pending"]:
+            row["proposal"] = _demand_plan(conn, row)
         elif kind == "kunde":
             related("ordre", "customer_id = :number", number=number)
+            related("behov", "customer_id = :number", number=number)
         elif kind == "indkoeb":
             related("parti", "purchase_id = :number", number=number)
+            related("behov", "purchase_id = :number", number=number)
         elif kind == "parti":
+            row["pallets"] = pallets.positions(conn, number)
             related("ordre", "id IN (SELECT sale_id FROM mb_shipments WHERE lot_id = :number)", number=number)
         elif kind == "ordre":
+            related("behov", "order_id = :number", number=number)
             if role == "salg":
                 first = _next_lot(conn, row["product_id"]) if row["remaining"] else None
+                if first:
+                    first["pallets"] = pallets.positions(conn, _number("parti", first["id"]))
                 row["next_lot"] = first
                 row["next_lot_id"] = first["id"] if first else None
                 row["next_lot_quantity"] = min(row["remaining"], first["quantity"]) if first else 0
             related("parti", "id IN (SELECT lot_id FROM mb_shipments WHERE sale_id = :number)", number=number)
         row["fields"] = [(label, _money(row[field]) if field.endswith("_ore") else row[field])
-                         for field, label in FIELD_LABELS[kind] if field in row]
+                         for field, label in FIELD_LABELS[kind] if field in row and row[field] is not None]
         row["links"] = links
     return row
 
@@ -416,7 +513,7 @@ def _record(conn, role, message, *cards, kind="event"):
 
 def _note(conn, role, fields):
     kind, number = _card_key(role, fields["card_id"])
-    card = _one(conn, kind, number)
+    card = _one(conn, kind, number, viewer=role)
     value = fields["text"]
     if not isinstance(value, str):
         raise Problem(422, "Skriv en note som tekst.")
@@ -441,13 +538,29 @@ def _buy(conn, role, fields):
         raise Problem(409, "Planåret er skiftet. Åbn overblikket igen før køb.")
     if _quantity(fields["quantity"]) != proposal["quantity"]:
         raise Problem(409, "Antallet passer ikke længere til forslaget. Åbn overblikket igen før køb.")
-    if not proposal["can_buy"]:
-        raise Problem(409, "Købet er stoppet. Varen kan ikke forventes solgt inden udløb.")
+    if "delivery_date" in fields and fields["delivery_date"] != proposal["delivery_date"]:
+        raise Problem(409, "Leveringsdatoen er ændret. Tjek forslaget igen.")
+    if proposal["declined"]:
+        raise Problem(409, "Forslaget er allerede afvist.")
+    if fields.get("decision", "order") not in ("order", "decline"):
+        raise Problem(422, "Vælg godkend eller afvis.")
+    declined = fields.get("decision") == "decline"
     month = purchasing.MONTHS[plan["month"] - 1]
-    # Andre roller må følge købet på kortet. Prognosen er kun til indkøberen.
-    message = (f'Bestilte {_boxes(proposal["quantity"])} {proposal["product"].lower()} hos {proposal["supplier"]} '
+    if not declined and not proposal["can_buy"]:
+        raise Problem(409, "Købet er stoppet. Varen kan ikke forventes solgt inden udløb.")
+    message = (f'{"Afviste" if declined else "Bestilte"} {_boxes(proposal["quantity"])} '
+               f'{proposal["product"].lower()} hos {proposal["supplier"]} '
                f'til {month} {plan["year"]} efter indkøbsassistentens forslag.')
-    return _save_purchase(conn, role, proposal, message)
+    purchase = None if declined else _save_purchase(conn, role, proposal, message)
+    number = conn.scalar(db.demands.insert().values(
+        source="ai", product_id=_number("vare", proposal["product_id"]),
+        quantity=proposal["quantity"], shortage=proposal["quantity"],
+        forecast_month=date(plan["year"], plan["month"], 1), declined=declined,
+        needed_on=date.fromisoformat(proposal["delivery_date"]),
+        purchase_id=_number("indkoeb", purchase["id"]) if purchase else None,
+    ).returning(db.demands.c.id))
+    _record(conn, role, message, _id("behov", number))
+    return purchase or _result("behov", number, message)
 
 
 def _save_purchase(conn, role, proposal, message, *, reference=None):
@@ -484,8 +597,10 @@ def c5_sample(engine):
 def _c5_need(conn, product, day, batches):
     target = purchasing.models(day.year)[product["id"]]["forecast"][day.month - 1]
     target *= conn.get_execution_options().get("demo_scale", 1)
+    current = day.replace(day=1) == _today(conn).replace(day=1)
+    sold = _shipped(conn, day).get(product["id"], 0) if current else 0
     usable, _, needed = purchasing.coverage(batches, day, monthrange(day.year, day.month)[1],
-                                            target, product["reserved"])
+                                            target, product["reserved"], shipped=sold, current_month=current)
     return target, usable, needed
 
 
@@ -575,6 +690,10 @@ def _receive(conn, role, fields):
         purchase_id=number, label=label, location="Varemodtagelse", expires_on=expires,
         status="Modtaget", received=boxes, quantity=boxes,
     ).returning(db.lots.c.id))
+    try:
+        pallets.create(conn, lot, order["product_id"], boxes, sizes=fields.get("pallet_sizes"))
+    except ValueError as exc:
+        raise Problem(422, str(exc)) from exc
     remaining = order["remaining"] - boxes
     progress = f"Der mangler {_boxes(remaining)}." if remaining else "Hele indkøbet er modtaget."
     _record(conn, role, f"Modtog {_boxes(boxes)} i parti P{lot} ({label}). Udløb {expires:%d.%m.%Y}. {progress}",
@@ -587,7 +706,6 @@ def _place(conn, role, fields):
     lot = _one(conn, "parti", number)
     if not lot["quantity"]:
         raise Problem(409, "Alle kasser fra dette parti er udleveret.")
-    entered = _label(fields.get("location"), 64, "en lagerplads")
     status = fields.get("status")
     if status not in LOT_STATUSES:
         raise Problem(422, "Vælg en af de viste lagerstatusser.")
@@ -600,19 +718,159 @@ def _place(conn, role, fields):
         changes.append(f"Partiet udløber {expires}.")
     if status == "Klar til salg" and (not expires or expires < _today(conn).isoformat()):
         raise Problem(409, "Partiet mangler en gyldig udløbsdato. Vælg Til kontrol.")
+    active = [p for p in pallets.positions(conn, number) if p["quantity"]]
+    entered = fields.get("locations", [fields.get("location")] * len(active))
+    if not isinstance(entered, list):
+        raise Problem(422, "Vælg en lagerplads til hver palle.")
     try:
-        location = StorageLocation.parse(entered, lot["storage"])
+        location = pallets.place(conn, number, lot["storage"], [_label(v, 64, "en lagerplads") for v in entered])
     except ValueError as exc:
         raise Problem(422, str(exc)) from exc
-    if not location.matches(lot["location"]):
-        changes.append(f'Flyttet fra {lot["location"]} til {location}.')
+    moved = [f'{p["number"]} → {name.strip()}' for p, name in zip(active, entered, strict=True)
+             if p["location"].casefold() != name.strip().casefold()]
+    if moved:
+        if location != "Flere pladser":
+            changes.append(f'Flyttet fra {lot["location"]} til {location}.')
+        else:
+            changes.append("Flyttede paller. " + ", ".join(moved) + ".")
     if lot["status"] != status:
         changes.append(f'Status ændret fra »{lot["status"]}« til »{status}«.')
     if changes:
         conn.execute(db.lots.update().where(db.lots.c.id == number).values(
-            location=str(location), status=status, expires_on=date.fromisoformat(expires) if expires else None))
+            location=location, status=status, expires_on=date.fromisoformat(expires) if expires else None))
         _record(conn, role, f'Parti {lot["id"]} · ' + " ".join(changes), lot["id"], lot["product_id"])
     return _result("parti", number, "Partiets lagerplads og status er gemt.")
+
+
+def _timing(today, lead_days, needed_on):
+    lead = timedelta(days=lead_days)
+    earliest = today + lead
+    need = date.fromisoformat(needed_on) if needed_on else earliest
+    return {"earliest": earliest.isoformat(), "order_by": (need - lead).isoformat(),
+            "planned": max(need, earliest).isoformat(), "late": need < earliest}
+
+
+def _request(conn, role, fields):
+    """Salg og lager angiver det samlede behov. Kun et salg kan være knyttet til en kunde."""
+    customer = None
+    if fields.get("customer_id"):
+        if role != "salg":
+            raise Problem(403, "Kun Salg kan vælge en kunde.")
+        customer = _number("kunde", fields["customer_id"])
+        _one(conn, "kunde", customer)
+    product_id = _number("vare", fields["product_id"])
+    product = _one(conn, "vare", product_id)
+    quantity = _quantity(fields["quantity"])
+    today = _today(conn)
+    try:
+        # Et ældre kundekort uden datofelt betyder hurtigst muligt.
+        value = fields.get("needed_on")
+        if not value and customer:
+            need = today + timedelta(days=product["lead_days"])
+        else:
+            need = date.fromisoformat(str(value))
+            if need.isoformat() != value or need < today or need.year == 9999:
+                raise ValueError
+    except ValueError as exc:
+        raise Problem(422, "Vælg en gyldig dato fra i dag og frem.") from exc
+    comment = _label(fields["comment"], 200, "beskeden") if fields.get("comment") else None
+    ready = conn.scalar(text("""
+        SELECT coalesce(sum(l.quantity), 0) FROM mb_lots l JOIN mb_purchases p ON p.id = l.purchase_id
+        WHERE p.product_id = :product AND l.status = 'Klar til salg' AND l.expires_on >= :need
+    """), {"product": product_id, "need": need})
+    missing = quantity - max(0, ready - product["reserved"])
+    if missing <= 0:
+        raise Problem(409, "Der er nok ledige kasser, der holder til den valgte dato. Tjek varens lagerkort.")
+    existing = _rows(conn, "behov", "source = :source AND product_id = :product AND NOT declined "
+                     "AND order_id IS NULL AND (customer_id = :customer OR (customer_id IS NULL "
+                     "AND :generic AND purchase_id IS NULL AND NOT covered AND needed_on = :need))",
+                     source=role, product=product_id, customer=customer, generic=customer is None, need=need)
+    if existing:
+        raise Problem(409, f'Der er allerede en åben forespørgsel på varen. Se {existing[0]["id"]}.')
+    number = conn.scalar(db.demands.insert().values(
+        source=role, customer_id=customer, product_id=product_id, quantity=quantity, shortage=missing,
+        needed_on=need, comment=comment,
+    ).returning(db.demands.c.id))
+    message = (f'{ROLES[role]} har brug for {_boxes(quantity)} {product["title"].lower()} '
+               f'den {need:%d.%m.%Y}. Der mangler {_boxes(missing)} på lageret.')
+    _record(conn, role, message, _id("behov", number), *([_id("kunde", customer)] if customer else []))
+    return _result("behov", number, "Forespørgslen er sendt til Indkøb.")
+
+
+def _request_supply(conn):
+    """Hent én fælles oversigt til alle de forespørgsler, der er åbne på siden."""
+    today = _today(conn).isoformat()
+    batches = {}
+    for lot in _rows(conn, "parti", "quantity > 0 AND status <> 'Til kontrol' AND expires_on >= :today"):
+        batches.setdefault(lot["product_id"], []).append((today, lot["expires_on"], lot["quantity"]))
+    for order in _rows(conn, "indkoeb", "ordered > received AND delivery_date IS NOT NULL AND expires_on >= :today"):
+        batches.setdefault(order["product_id"], []).append(
+            (order["delivery_date"], order["expires_on"], order["remaining"]))
+    # Kun kundeønsker er særskilte salg. Lagerønsker og AI-skøn er mål for beholdningen.
+    reserved = {v["id"]: v["reserved"] for v in _rows(conn, "vare")}
+    customers = _rows(conn, "behov", "customer_id IS NOT NULL AND NOT declined AND order_id IS NULL")
+    return batches, reserved, customers
+
+
+def _demand_plan(conn, demand, supply=None):
+    """Et tidligere kundeønske kommer først, også når det blev skrevet ind sidst."""
+    code = demand["product_id"]
+    today = _today(conn).isoformat()
+    batches, reserved, customers = supply or _request_supply(conn)
+
+    def priority(row):
+        return (row["needed_on"] or row["earliest"], _number("behov", row["id"]))
+
+    commitments = [(today, reserved[code])]
+    for row in sorted(customers, key=priority):
+        if row["product_id"] == code and priority(row) < priority(demand):
+            day = row["delivery_date"] or row["needed_on"] or row["earliest"]
+            commitments.append((max(today, day), row["quantity"]))
+    need = demand["needed_on"] or demand["earliest"]
+    day, covered = purchasing.cover_on_date(batches.get(code, []), commitments, demand["quantity"],
+                                           max(today, need), demand["planned"])
+    delivery = date.fromisoformat(day)
+    expiry = delivery + timedelta(days=purchasing.delivery_terms(code)["shelf_days"])
+    return {"product_id": code, "quantity": demand["quantity"] - covered, "covered": covered,
+            "delivery_date": day, "sale_date": day, "late": day > need,
+            "late_days": (delivery - date.fromisoformat(need)).days,
+            "order_by": demand["order_by"], "expires_on": expiry.isoformat()}
+
+
+def _decide(conn, role, fields):
+    number = _number("behov", fields["demand_id"])
+    demand = _one(conn, "behov", number)
+    if not demand["pending"]:
+        raise Problem(409, "Forespørgslen er allerede behandlet.")
+    change = db.demands.update().where(db.demands.c.id == number)
+    cards = [demand["id"]]
+    if demand["customer_id"]:
+        cards.append(demand["customer_id"])
+    if fields["decision"] == "decline":
+        conn.execute(change.values(declined=True))
+        message = "Indkøb har afvist forespørgslen."
+        _record(conn, role, message, *cards)
+        return _result("behov", number, message)
+    plan = _demand_plan(conn, demand)
+    if fields.get("delivery_date") != plan["delivery_date"]:
+        raise Problem(409, "Leveringsdatoen har ændret sig. Åbn forespørgslen igen.")
+    if plan["late"] and fields.get("accept_late") != "1":
+        raise Problem(409, "Bekræft den senere levering, før du godkender.")
+    if fields["decision"] == "covered" and not plan["quantity"]:
+        day = date.fromisoformat(plan["delivery_date"])
+        conn.execute(change.values(covered_on=day))
+        message = f"Indkøb har bekræftet, at lageret og planlagte leveringer dækker behovet den {day:%d.%m.%Y}."
+        _record(conn, role, message, *cards)
+        return _result("behov", number, message)
+    if (fields["decision"] != "order" or not plan["quantity"]
+            or _quantity(fields.get("quantity")) != plan["quantity"]):
+        raise Problem(409, "Behovet eller leveringsdatoen har ændret sig. Åbn forespørgslen igen.")
+    message = (f'Bestilte {_boxes(plan["quantity"])} {demand["title"].lower()} '
+               f'hos {demand["supplier"]} efter en forespørgsel fra {demand["sender"]}.')
+    result = _save_purchase(conn, role, plan, message)
+    conn.execute(change.values(purchase_id=_number("indkoeb", result["id"])))
+    _record(conn, role, f'{message} Indkøb {result["id"]}.', *cards)
+    return result
 
 
 def _customer(conn, role, fields):
@@ -629,11 +887,21 @@ def _sell(conn, role, fields):
     product = _one(conn, "vare", number)
     boxes = _quantity(fields.get("quantity"))
     if boxes > product["available"]:
-        raise Problem(409, f'Kun {product["available"]} kasser er ledige til et nyt salg.')
+        raise Problem(409, f'Kun {product["available"]} kasser er ledige til et nyt salg. '
+                      'Åbn kunden igen, og send en forespørgsel til Indkøb.')
+    matching = _rows(conn, "behov", "customer_id = :customer AND product_id = :product "
+                     "AND quantity = :boxes AND order_id IS NULL AND NOT declined",
+                     customer=customer, product=number, boxes=boxes)
+    linked = matching[0]["id"] if matching and matching[0]["can_sell"] else None
+    if fields.get("demand_id") and linked != fields["demand_id"]:
+        raise Problem(409, "Tjek forespørgslen igen. Varen skal holde til den aftalte dato.")
     order_id = conn.scalar(db.orders.insert().values(
         customer_id=customer, product_id=number, ordered=boxes, price_ore=product["price_ore"],
     ).returning(db.orders.c.id))
     order = SalesOrder(_id("ordre", order_id), boxes, product["price_ore"])
+    if linked:
+        conn.execute(db.demands.update().where(db.demands.c.id == _number("behov", linked)).values(order_id=order_id))
+        _record(conn, role, "Salg har oprettet ordren og reserveret kasserne.", linked)
     payment = conn.scalar(db.payments.insert().values(
         order_id=order_id, amount_ore=order.total_ore,
     ).returning(db.payments.c.id))
@@ -656,7 +924,13 @@ def _dispatch(conn, role, fields):
         raise Problem(409, "Udlevér først det parti, der udløber tidligst. Åbn ordren igen.")
     if boxes > order["remaining"] or boxes > lot["quantity"]:
         raise Problem(409, "Antallet overstiger de kasser, der mangler på ordren eller er tilbage i partiet.")
-    conn.execute(db.shipments.insert().values(sale_id=number, lot_id=lot_id, quantity=boxes))
+    try:
+        pallets.dispatch(conn, lot_id, boxes)
+    except ValueError as exc:
+        raise Problem(409, str(exc)) from exc
+    # Også i øvelsen skal udleveringen tælle med i den måned, der vises.
+    sent = datetime.combine(_today(conn), datetime.now(purchasing.DANISH_TIME).timetz())
+    conn.execute(db.shipments.insert().values(sale_id=number, lot_id=lot_id, quantity=boxes, created_at=sent))
     conn.execute(db.lots.update().where(db.lots.c.id == lot_id).values(quantity=db.lots.c.quantity - boxes))
     # Lagerkort deles med flere roller. Kunden og ordren hører kun til på salgssiden.
     _record(conn, role, f'Udleverede {_boxes(boxes)} fra parti {lot["id"]}.',
@@ -684,6 +958,7 @@ def _pay(conn, role, fields):
 
 
 HANDLERS = {"buy": _buy, "receive": _receive, "place": _place, "customer": _customer,
+            "request": _request, "decide": _decide,
             "sell": _sell, "dispatch": _dispatch, "pay": _pay, "note": _note}
 
 
@@ -691,6 +966,8 @@ ACTION_FIELDS = {
     "buy": {"product_id", "month", "quantity"}, "receive": {"purchase_id", "quantity", "lot", "expires_on"},
     "place": {"lot_id", "location", "status"}, "customer": {"name"},
     "sell": {"customer_id", "product_id", "quantity"},
+    "request": {"product_id", "quantity"},
+    "decide": {"demand_id", "decision"},
     "dispatch": {"order_id", "lot_id", "quantity"}, "pay": {"order_id"},
     "note": {"card_id", "text"},
 }
@@ -698,13 +975,28 @@ ACTION_FIELDS = {
 
 def act(engine, role, action, /, *, request_id=None, **fields):
     _access(role)
-    if action not in HANDLERS or (action != "note" and WRITE[action] != role):
+    allowed = WRITE.get(action)
+    if action not in HANDLERS or (action != "note" and
+                                  (role not in allowed if isinstance(allowed, tuple) else role != allowed)):
         raise Problem(403, "Din rolle har ikke adgang til denne handling.")
     expected = ACTION_FIELDS[action]
-    if action == "buy" and "year" in fields:
-        expected = expected | {"year"}
-    if action == "place" and "expires_on" in fields:
-        expected = expected | {"expires_on"}
+    if action == "buy":
+        expected = expected | (fields.keys() & {"year", "decision", "delivery_date"})
+    if action == "request":
+        expected = expected | (fields.keys() & {"customer_id", "needed_on", "comment"})
+    if action == "place":
+        if "expires_on" in fields:
+            expected = expected | {"expires_on"}
+        if "locations" in fields:
+            expected = expected - {"location"} | {"locations"}
+    if action == "receive" and "pallet_sizes" in fields:
+        expected = expected | {"pallet_sizes"}
+    if action == "decide" and fields.get("decision") in ("order", "covered"):
+        expected = expected | {"delivery_date"} | (fields.keys() & {"accept_late"})
+        if fields["decision"] == "order":
+            expected = expected | {"quantity"}
+    if action == "sell" and "demand_id" in fields:
+        expected = expected | {"demand_id"}
     if fields.keys() != expected:
         raise Problem(422, "Brug de viste felter til denne handling.")
     try:
@@ -722,7 +1014,7 @@ def act(engine, role, action, /, *, request_id=None, **fields):
                 raise Problem(409, "Handlingsnummeret er brugt til andre oplysninger. Åbn formularen igen.")
             return previous["result"]
         result = HANDLERS[action](conn, role, fields)
-        if action in ("buy", "receive", "place", "sell", "dispatch"):
+        if action in ("buy", "receive", "place", "sell", "dispatch", "decide"):
             analytics.refresh(conn, _purchase_plan(conn, "indkoeb", 12))
         conn.execute(db.requests.insert().values(request_id=key, fingerprint=fingerprint, result=result))
         return result

@@ -58,7 +58,7 @@
       {% elif role == 'lager' %}
         {% if step == 0 %}
           Tjek mærket <strong>FISK-02</strong> og datoen <strong>{{ date_dk(item.expires_on) }}</strong>.
-          Se, hvordan de 200 kasser skal opbevares.
+          Se, hvordan de 200 kasser på 20 paller skal opbevares.
         {% elif step == 1 %}
           Partiet er kontrolleret. Flyt det til <strong>Køl A3</strong> og vælg <strong>Klar til salg</strong>,
           så sælgeren kan love kasserne til en kunde.
@@ -179,11 +179,11 @@
           <a class="primary" href="/C5?oevelse=1">Indlæs 200 kasser fra en C5-fil {{ icon('arrow') }}</a>
         {% elif action == 'levering' %}
           <h2>Følgeseddel fra Nordhavn Fisk</h2>
-          <p>Indkøb I40002 · Fiskefilet<br>200 kasser med mærket FISK-02<br>Udløb {{ date_dk(label_date) }}</p>
+          <p>Indkøb I40002 · Fiskefilet<br>200 kasser med mærket FISK-02<br>20 paller med 10 kasser hver<br>Udløb {{ date_dk(label_date) }}</p>
           <p>Tjek også datoen på selve kasserne ved rampen.</p>
         {% elif action == 'placering' %}
           <h2>Fra rampen til kølerummet</h2>
-          <p>Fiskefileten skal på køl. Der er plads til alle 200 kasser på <strong>Køl A3</strong>.
+          <p>Fiskefileten skal på køl. Der er plads til alle 20 paller med 200 kasser på <strong>Køl A3</strong>.
             Vælg <strong>Klar til salg</strong>, når du har tjekket partiet.</p>
         {% else %}
           <h2>Fra ordre til betaling</h2>

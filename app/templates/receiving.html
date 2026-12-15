@@ -1,5 +1,5 @@
 {% from 'ui.html' import date_dk, icon %}
-{% macro boxes(n) %}{{ n }} {{ 'kasse' if n == 1 else 'kasser' }}{% endmacro %}
+{% from 'packing.html' import boxes, expected_packing, actual_packing %}
 <div class="sectionhead board-title">
   <h2>Dagens leveringer <small>{{ date_dk(board.today) }}</small></h2>
   <a href="/">Opdatér tavlen</a>
@@ -20,7 +20,12 @@
           {% if not order.delivery_date %}<b>Leveringsdato mangler</b>
           {% elif order.delivery_date < board.today.isoformat() %}<b>Forsinket fra {{ date_dk(order.delivery_date) }}</b>
           {% else %}<span>Forventet {{ date_dk(order.delivery_date) }}</span>{% endif %}
-          <span>{{ order.remaining }} af {{ boxes(order.ordered) }} mangler</span>
+          <span>Normal leveringstid · {{ order.lead_days }} {{ 'dag' if order.lead_days == 1 else 'dage' }}</span>
+          <span class="arrival-count">{{ order.remaining }} af {{ boxes(order.ordered) }} mangler</span>
+          <span>Planlagt · {{ expected_packing(order.ordered, order.boxes_per_pallet) }}</span>
+          {% if order.remaining < order.ordered %}
+            <span>Forventet rest · {{ expected_packing(order.remaining, order.boxes_per_pallet) }}</span>
+          {% endif %}
         </a>
       {% else %}
         <p>{{ empty }}</p>
@@ -34,7 +39,8 @@
       <a class="arrival" href="/Partier/{{ lot.id }}">
         <strong>{{ lot.title }} {{ icon('arrow') }}</strong>
         <span>{{ lot.purchase_id }} · {{ lot.label }}</span>
-        <span>{{ boxes(lot.received) }} kl. {{ lot.created_at.astimezone(danish_time).strftime('%H.%M') }}</span>
+        <span class="arrival-count">{{ boxes(lot.received) }} kl. {{ lot.created_at.astimezone(danish_time).strftime('%H.%M') }}</span>
+        <span>{{ actual_packing(lot.pallet_sizes) }}</span>
       </a>
     {% else %}
       <p>Her vises partierne, når du har gemt en modtagelse.</p>

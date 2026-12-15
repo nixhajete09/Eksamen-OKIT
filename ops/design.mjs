@@ -55,7 +55,8 @@ try {
 
   await page.goto(origin + '/login')
   await capture('login')
-  await page.locator('.demo-start button').click()
+  await page.locator('.c5-exercise').click()
+  await page.locator('.demo-login button').click()
   for (const [role, first, second] of [
     ['indkoeb', 'forslag', 'C5'], ['modtagelse', 'levering', 'receive'],
     ['lager', 'placering', 'place'], ['salg', 'sell', 'dispatch'], ['oekonomi', 'betaling', 'pay'],

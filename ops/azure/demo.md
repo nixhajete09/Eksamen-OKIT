@@ -26,23 +26,25 @@ Hold forbindelsen åben. Hvis AI’en ikke kan åbne browseren, så åbn [login]
 
 ## 2. Vis handlen
 
-Vælg **Start demo som indkøber**. Log ind med rollekoden. Tjek, at der står **Demo · Prøvedata**. Så kan I øve uden at ændre det fælles lager.
+Vælg **Start demo som Salg** og log ind med rollekoden. Tjek, at der står **Demo · Prøvedata**. Efter hver rolles sidste handling viser login automatisk den næste rolle. Den næste medarbejder logger ind med sin egen kode.
 
 | Rolle | Det gør du |
 | --- | --- |
-| Indkøber | Vælg **Se forslag til fiskefilet**. Vi forventer at sælge 240 og har 40. De 200 er allerede bestilt. Vælg **Indlæs 200 kasser fra en C5-fil** → **Vis prøvefil**. Sidste kasse forventes solgt 26. december og holder til den 31. Vælg **Godkend i øvelsen**. |
-| Varemodtager | Find `C5-4711/1` på indkøb `I40002`. Vælg **Tjek leveringen**. Skriv `FISK-02`, tjek **200** kasser, og angiv udløbsdatoen **31.12.2026**. Vælg **Gem modtagelse**. |
-| Lageransvarlig | Vælg **Placér FISK-02**. Skriv `Køl A3`, vælg **Klar til salg** og **Opdatér lagerparti**. |
-| Salg | Skriv `120` og vælg **Opret ordre**. Vis, at `FISK-02` udløber først. Tjek **120** kasser. Vælg **Registrér udlevering**. |
-| Økonomi | Tjek ordre `O58330`. Vælg **Åbn betalingen**, tjek **30.000 kr.** og vælg **Markér som betalt**. |
+| Salg | Havnekøkkenet ønsker 22 kasser fiskefilet den 26. december. Vi har 4. Send forespørgslen til Indkøb. |
+| Lageransvarlig | Bed om 26 kasser svinekam til den 19. december. |
+| Indkøber | Afvis svinekammen, der først kommer den 22. december. Godkend assistentens forslag på 20 kasser fiskefilet. Bekræft derefter, at det dækker Salgs behov. |
+| Varemodtager | Modtag de 20 kasser. Registrér `FISK-02` med udløb **23.01.2027**. |
+| Lageransvarlig | Placér de to paller i `Køl A2` og `Køl B3`. Vælg **Klar til salg**. |
+| Salg | Opret ordren fra `F70001`. Udlevér 20 fra `FISK-02` og 2 fra `FISK-01` i den rækkefølge, fordi `FISK-02` udløber først. |
+| Økonomi | Tjek ordre `O58330` og markér betaling `B60002` på **5.500 kr.** som betalt. |
 
-Prøvefilen viser, hvordan et køb fra C5 kan hentes uden at bestille igen. Vælg **Giv videre til …** ved hvert rolleskift. Den næste logger ind på samme skærm. Har du brug for stikord, så åbn **Hvad kan jeg fortælle undervejs?** nederst på siden.
+**Vis resultatet.** Kunden har fået 22 kasser. De 2 på lager dækker resten af månedens forventede salg på 24.
 
-**Vis kvitteringen.** Af de 200 kasser har kunden fået 120 og betalt 30.000 kr. Der er 80 tilbage i FISK-02 og 40 i FISK-01.
+**Vil I også vise C5?** Vælg **Start forfra** på kvitteringen og derefter **Prøv C5-import** på login. I denne separate øvelse er 200 kasser allerede bestilt. Vis, hvordan Indkøber henter købet fra en prøvefil.
 
-**Vil I også vise tavlen?** Vælg **Start forfra** på kvitteringen og **Tilbage til startsiden**. Log ind som **Varemodtager** under **Fælles lager**. Vis **Dagens leveringer** uden at gemme noget. De 200 kasser hører kun til øvelsen. En tom tavle betyder, at der hverken er åbne indkøb eller modtagelser i dag. Log ud igen.
+**Vil I vise tavlen?** Log ind som **Varemodtager** under **Fælles lager**. Vis **Dagens leveringer** uden at gemme noget. Log ud igen.
 
-**Slut i [Grafana](http://127.0.0.1:13200/d/bi-december).** Log ind som `indkoeb` med den [særskilte Grafana-kode](README.md#vis-indkøberens-tal). Vis **Bestil først** og **Kasser at bestille**. Sammenlign salgstallene fra 2025 med prognosen, og tjek holdbarheden nederst. Tallene gælder fælleslageret. De 200 kasser fra øvelsen ændrer dem ikke.
+**Slut i [Grafana](http://127.0.0.1:13200/d/bi-december).** Log ind som `indkoeb` med den [særskilte Grafana-kode](README.md#vis-indkøberens-tal). Vis **Bestil først** og **Kasser at bestille**. Sammenlign salgstallene fra 2025 med prognosen, og tjek holdbarheden nederst. Tallene gælder fælleslageret. Øvelserne ændrer dem ikke.
 
 ## 3. Sluk
 
