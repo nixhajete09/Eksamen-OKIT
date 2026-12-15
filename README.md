@@ -4,7 +4,7 @@
 
 Havnekøkkenet vil købe 22 kasser fiskefilet. MB FOOD har kun 4. Følg fem medarbejdere, der sammen sørger for, at kunden får sine varer, og at MB FOOD får sin betaling.
 
-**På denne gren** advarer MBflow indkøberen, når et gammelt køb stadig er åbent og leveringen er usikker. [Start lokalt](#start-lokalt) for at prøve den nye version. [Se, hvad prognosen rammer rigtigt og forkert](docs/beslutningsgrundlag.md).
+**På denne gren** tjekker MBflow ved hver udlevering, at varen holder til kundens dato. Indkøberen får også en advarsel, når et tidligere køb har en usikker levering. [Start lokalt](#start-lokalt) for at prøve den nye version. [Se, hvad prognosen rammer rigtigt og forkert](docs/beslutningsgrundlag.md).
 
 **Gruppens udgivne version** kører separat på Azure. Ændringerne på denne gren er ikke lagt på Azure.
 
@@ -72,6 +72,8 @@ Start MBflow fra projektmappen.
 | 7. Økonomi | Afstem ordre `O58330` med betaling `B60002` på **5.500 kr.** og markér den som betalt. |
 
 Nu er 22 af månedens forventede 24 kasser udleveret. Der er 2 tilbage på lager, så assistenten foreslår intet nyt køb af fiskefilet. Vælg **Start forfra** for at vende tilbage til login.
+
+**Hvorfor skal vi tjekke kundens dato?** Forestil dig, at du pakker den 16. december til en kunde, der skal bruge varen den 18. Et parti med udløb den 17. kan stadig bruges til et direkte salg i dag. Til denne ordre vælger MBflow partiet med udløb den 19. [Se prøverne af udleveringen](tests/test_demands.py).
 
 **Vis indkøbsplanen.** På Azure følger du [guiden til privat adgang](ops/azure/README.md#vis-indkøberens-tal). Lokalt åbner du [Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue og logger ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i din lokale `.env.platform`. Vis **Bestil først** og **Kasser at bestille**.
 

@@ -110,7 +110,7 @@ Log ind som **Varemodtager** på det fælles lager. **Dagens leveringer** viser,
 
 Vi forventede at sælge 24 kasser fiskefilet i december. Vi har udleveret 6 og har 18 tilbage på lager. Det dækker resten af månedens forventede salg. Grafana viser stadig **139 kasser** at bestille i alt, alle fra andre varer.
 
-**Prøv også at lave en fejl.** Brug en dato før det forventede salg, eller forsøg at lægge fiskefileten på `Frost B2`. Begge dele bliver afvist. Salg får automatisk det godkendte parti med den tidligste gyldige udløbsdato. Hvis partiet ikke rækker, viser ordren det næste parti efter deludleveringen.
+**Prøv også at lave en fejl.** Brug en dato før det forventede salg, eller forsøg at lægge fiskefileten på `Frost B2`. Begge dele bliver afvist. Ved direkte salg skal varen holde til plukdagen. På en ordre fra en forespørgsel kan kundens dato kræve længere holdbarhed. Salg får automatisk det egnede parti med tidligst udløb. Efter en deludlevering tjekker MBflow de resterende partier igen. Hvis ingen holder længe nok, må ordren vente.
 
 **Har I allerede data fra en tidligere version?** Lageransvarlig skal åbne partier med **Mangler dato**, aflæse mærkningen og registrere udløbsdatoen én gang. Datoen låses, når du gemmer. Hvis I bruger simulerede datoer til fiktive prøvevarer, så skriv det i partiets historik. De kasser tæller først med som salgsklare, når dato og opbevaring er i orden. Tallene i eksemplet gælder et nyt lager.
 

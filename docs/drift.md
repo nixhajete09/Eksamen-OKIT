@@ -13,6 +13,7 @@ Kør `./ops/start.sh --test`. Prøverne bruger deres egen database. Når du er f
 | Kan vi følge en vare fra indkøb til betaling? | [Gennemgang af handlen](../tests/test_platform.py) |
 | Hvad sker der med decemberplanen ved nytår? | [Indkøbsforslag og årsskifte](../tests/test_purchasing.py) |
 | Kan en gammel bekræftelse genbruges efter en dellevering? | [Forespørgsler](../tests/test_demands.py) · [Web, API og C5](../tests/test_browser_flow.py) |
+| Kan en kasse være salgsklar i dag og stadig holde for kort til en ordre? | [Tidligt pluk, deludlevering og kontrol](../tests/test_demands.py) |
 
 Kør `python3 -m ops.evaluer_prognose` for at [sammenligne modellen med sidste års salg](beslutningsgrundlag.md). Du behøver hverken adgangskoder eller en kørende database.
 

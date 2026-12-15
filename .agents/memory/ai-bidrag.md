@@ -2,6 +2,12 @@
 
 Gruppen bruger Codex til kode, prøver, vejledning og Kanban. Gruppemedlemmerne står for beslutninger, egen afprøvning og godkendelser.
 
+## Holder varen til kundens dato?
+
+På eksamensgrenen viste [to nye prøver](../../tests/test_demands.py) fejlen ved tidligt pluk. Salg plukkede 16. december til en kunde med behov den 18. Ordren foreslog partiet med udløb den 17., og serveren accepterede det. Codex samlede valget af parti i [`_pick`](../../app/backend.py). Derefter bestod begge prøver. Med syv ekstra kontroller bestod alle 130 lokale tests.
+
+Codex gentog de to øvelser i Brave. På det isolerede fælleslager faldt forslaget i Grafana fra 159 til 139 kasser efter indkøbet af fiskefilet. En særskilt ordre på fem kasser oksekød blev udleveret ad to gange. Efter de første to kom resten af partiet til kontrol. Ordren ventede, indtil et nyt parti kunne levere de sidste tre.
+
 ## Uafklarede indkøb og kontrol af prognosen
 
 På den selvstændige eksamensgren tilføjede Codex en fælles leveringskontrol til indkøbsforslag, forespørgsler og C5. Codex udvidede Grafana, skrev [prøven over fem år](../../ops/evaluer_prognose.py) og [beskrev resultaterne](../../docs/beslutningsgrundlag.md).

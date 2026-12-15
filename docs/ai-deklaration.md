@@ -12,6 +12,8 @@ Codex skrev størstedelen af koden, bl.a. til skærmbilleder, lagerregler og imp
 
 På denne særskilte gren arbejdede en Codex-agent selvstændigt med åbne indkøb, Grafana og afprøvning af salgsprognosen. [AI-loggen](../.agents/memory/ai-bidrag.md) beskriver de lokale prøver. Gruppens tidligere godkendelser vedrører de tidligere udgivelser.
 
+Ved den næste gennemgang skrev Codex to prøver, der viste en fejl ved tidligt pluk. Agenten rettede valget af parti på ordrekortet og ved selve udleveringen, tilføjede flere prøver og afprøvede løsningen i Brave med fiktive konti. Gruppen skal selv gennemgå ændringen før en eventuel udgivelse.
+
 ## Hvorfor brugte vi primært én computer?
 
 På Johans computer kunne vi fortsætte i samme Codex-samtale. Når en anden hentede koden fra GitHub, fulgte samtalen ikke automatisk med. Med præcise og opdaterede oplysninger om krav, tidligere forsøg og vores begrundelser kunne Codex bedre tilpasse næste ændring til vores behov.

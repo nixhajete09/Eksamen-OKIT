@@ -124,7 +124,7 @@
               </td>
               <td>
                 {{ status_tag(i) }}
-                {% if i.kind == 'parti' and i.fefo_first %}<small class="lot-info">Udlevér først</small>{% endif %}
+                {% if i.kind == 'parti' and i.fefo_first %}<small class="lot-info">Udløber først</small>{% endif %}
               </td>
               <td>
                 <a class="arrow" href="{{ i.path }}" aria-label="Åbn {{ i.id }}">{{ icon('arrow') }}</a>

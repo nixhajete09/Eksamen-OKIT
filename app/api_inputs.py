@@ -80,7 +80,7 @@ class Decide(InputFields):
 
 
 class Dispatch(InputFields):
-    """Udlevér fra det salgsklare parti, der udløber først."""
+    """Brug ordrens next_lot_id. Partiet skal holde til og med required_until."""
 
     order_id: str
     lot_id: str

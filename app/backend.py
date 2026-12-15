@@ -216,7 +216,7 @@ def _present(kind, row):
     return data
 
 
-def _rows(conn, kind, condition="", limit=None, *, viewer=None, **values):
+def _rows(conn, kind, condition="", limit=None, *, viewer=None, as_of=None, **values):
     # Betingelserne kommer udelukkende fra koden herunder. Brugerværdier er parametre.
     sql = "SELECT * FROM (" + QUERIES[kind] + ") AS a"
     if kind == "behov" and viewer and viewer != "indkoeb":
@@ -228,7 +228,7 @@ def _rows(conn, kind, condition="", limit=None, *, viewer=None, **values):
     if limit is not None and kind != "vare":
         sql += " LIMIT :limit"
         values["limit"] = limit
-    rows = conn.execute(text(sql), values | {"today": _today(conn)}).mappings()
+    rows = conn.execute(text(sql), values | {"today": as_of or _today(conn)}).mappings()
     # Samme sortiment i varevalg, forespørgsler, prognoser, Grafana og C5.
     if kind == "vare":
         rows = [row for row in rows if db.approved(row["id"], row["title"], row["supplier"])][:limit]
@@ -239,9 +239,17 @@ def _open_purchases(conn):
     return [order for order in _rows(conn, "indkoeb", "ordered > received") if order["approved"]]
 
 
-def _next_lot(conn, product_id):
-    rows = _rows(conn, "parti", "product_id = :product AND fefo_first", product=_number("vare", product_id))
-    return rows[0] if rows else None
+def _pick(conn, order):
+    """Ved direkte salg gælder plukdagen. Et F-kort kan kræve længere holdbarhed."""
+    required = conn.scalar(text("""
+        SELECT greatest(:today, max(f.needed_on), max(f.covered_on), max(i.delivery_date))
+        FROM mb_demands f LEFT JOIN mb_purchases i ON i.id = f.purchase_id
+        WHERE f.order_id = :sale
+    """), {"today": _today(conn), "sale": _number("ordre", order["id"])})
+    # Vælg først blandt de partier, der stadig er gyldige på den krævede dato.
+    rows = _rows(conn, "parti", "product_id = :product AND fefo_first",
+                 product=_number("vare", order["product_id"]), as_of=required)
+    return required, rows[0] if rows else None
 
 
 def _one(conn, kind, number, *, viewer=None):
@@ -409,7 +417,7 @@ FIELD_LABELS = {
               ("received", "Modtaget i alt"), ("quantity", "Kasser tilbage")],
     "kunde": [("title", "Kundenavn")],
     "ordre": [("customer", "Kunde"), ("ordered", "Bestilte kasser"), ("shipped", "Udleveret"),
-              ("remaining", "Klar til udlevering"), ("total_ore", "Ordrebeløb")],
+              ("remaining", "Mangler at udlevere"), ("total_ore", "Ordrebeløb")],
     "betaling": [("order_id", "Salgsordre"), ("amount_ore", "Beløb"), ("status", "Betalingsstatus")],
 }
 
@@ -469,7 +477,10 @@ def detail(engine, role, id, *, before=None):
         elif kind == "ordre":
             related("behov", "order_id = :number", number=number)
             if role == "salg":
-                first = _next_lot(conn, row["product_id"]) if row["remaining"] else None
+                first = None
+                if row["remaining"]:
+                    required, first = _pick(conn, row)
+                    row["required_until"] = required.isoformat()
                 if first:
                     first["pallets"] = pallets.positions(conn, _number("parti", first["id"]))
                 row["next_lot"] = first
@@ -939,8 +950,11 @@ def _dispatch(conn, role, fields):
     boxes = _quantity(fields.get("quantity"))
     if lot["product_id"] != order["product_id"] or not lot["eligible"]:
         raise Problem(409, "Vælg et salgsklart parti med varen på denne ordre.")
-    if not lot["fefo_first"]:
-        raise Problem(409, "Udlevér først det parti, der udløber tidligst. Åbn ordren igen.")
+    required, first = _pick(conn, order)
+    if lot["expires_on"] < required.isoformat():
+        raise Problem(409, f"Varen skal holde til og med {required:%d.%m.%Y}. Åbn ordren igen.")
+    if not first or first["id"] != lot["id"]:
+        raise Problem(409, "Udlevér det egnede parti, der udløber tidligst. Åbn ordren igen.")
     if boxes > order["remaining"] or boxes > lot["quantity"]:
         raise Problem(409, "Antallet overstiger de kasser, der mangler på ordren eller er tilbage i partiet.")
     try:

@@ -2,7 +2,7 @@
 
 **Indkøbs-, salgs- og lagerplatform** for MB FOOD · **Fra indkøb til levering**
 
-MBflow samler de fem roller i én FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gemmer handlen. Ét køb kan blive modtaget ad flere omgange. Hver modtagelse opretter et parti. Salgsordren reserverer kasser af en vare. MBflow vælger det salgsklare parti, der udløber først. Når Salg bekræfter udleveringen, trækkes kasserne fra lageret. Betalingen hører til salgsordren og kan registreres efter fuld udlevering.
+MBflow samler de fem roller i én FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gemmer handlen. Ét køb kan blive modtaget ad flere omgange. Hver modtagelse opretter et parti. Salgsordren reserverer kasser af en vare. Blandt de salgsklare partier, der holder længe nok til kunden, vælger MBflow det med tidligst udløb. Når Salg bekræfter udleveringen, trækkes kasserne fra lageret. Betalingen hører til salgsordren og kan registreres efter fuld udlevering.
 
 ```mermaid
 flowchart LR
@@ -99,7 +99,11 @@ Modellen skønner salget. Assistenten fordeler det jævnt over måneden og tæll
 
 Indkøberen kan kun bestille, når datoen rækker. Varemodtageren sammenligner med mærkningen. Ved forsinkelse flyttes kravet lige så mange dage. Lageret skal vælge en plads til køl eller frost. Systemet kontrollerer pladsens navn. Den fysiske opbevaring skal medarbejderen selv tjekke.
 
-Vi bruger **FEFO**. Blandt salgsklare partier med kasser tilbage går det med tidligst udløb først. Ved samme dato går det først registrerede parti først. Udløbsdagen tæller med i øvelsen og på fælleslageret. Udløbne partier, varer til kontrol og partier uden dato bliver på lagerkortet, men kan ikke sælges. Serveren kontrollerer dette igen ved udlevering.
+**Hvilket parti skal Salg tage?** Ved direkte salg gælder plukdagen. Ved en ordre fra en forespørgsel sammenligner [`_pick`](app/backend.py) også med kundens ønskedato, en bekræftet dækningsdato og en eventuel tilknyttet indkøbsordres leveringsdato. Den seneste dato bliver kravet til holdbarhed. Vi henter datoerne fra de tilknyttede kort, så ordren ikke har sin egen kopi.
+
+Vi bruger **FEFO**. Blandt salgsklare partier med kasser tilbage, der holder til og med den krævede dato, går det med tidligst udløb først. Ved samme dato går det først registrerede parti først. Partier uden dato eller til kontrol kan ikke sælges.
+
+Ordrekort og server bruger samme regel. Serveren tjekker igen ved hver deludlevering. Hvis resten af det valgte parti sættes til kontrol, kan Salg kun fortsætte med et andet egnet parti. Ellers afventer ordren. [Prøver i PostgreSQL](tests/test_demands.py)
 
 ## Hvor får Grafana indkøbstallene fra?
 
