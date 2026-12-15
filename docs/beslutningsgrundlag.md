@@ -63,6 +63,8 @@ Følg én kølevare hos samme leverandør på sammenlignelige vagter. I første 
 | Kostede det ekstra varer? | Lageret følger partierne til salg eller udløb. Mål udløbne kasser pr. 100 modtagne og gennemsnitlig lagerværdi til faste kostpriser. |
 | Kan ændringen betale sig? | Økonomi skelner mellem frigivet tid og faktisk sparede udgifter. Træk oplæring, integration og drift fra. Et indbetalt beløb i prøven fortæller intet om fortjenesten. |
 
+**Holdt vi det, vi lovede?** For de ønsker, hvor Salg først svarede ja, måler vi også, hvor ofte kunden manglede varer på den først lovede dato. Notér, hvornår varen ankom til lageret og blev frigivet, hvornår den senest skulle afsted, og hvornår den faktisk forlod lageret. Så kan vi skelne ventetid på lageret fra forsinkelse under transporten.
+
 **Et fiktivt regneeksempel.** Ved 1.200 modtagelser om året frigiver tre minutter pr. gang 60 timer. Med 250 kr. i timen er det 15.000 kr. Ved 12.000 kr. i opstart og 6.000 kr. i årlig drift mangler der 3.000 kr. det første år, selv hvis al tiden bliver til besparelser. Kan kun halvdelen omsættes, mangler der 10.500 kr. For at dække første års udgifter kræves henholdsvis 3,6 og 7,2 minutter pr. modtagelse.
 
 Det kræver et særskilt måleark og faktiske data fra MB FOOD. De fem rollekonti dokumenterer kun rollen bag en handling. Et eventuelt værktøj, der læser leverandørbeskeder, bør vise originalen sammen med den foreslåede dato og afvente Indkøbers godkendelse.
