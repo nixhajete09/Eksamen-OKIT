@@ -117,6 +117,7 @@
 .order-window summary { font-weight: 650; }
 .order-window .shipment-dates { font-size: .8rem; }
 .recommendations form + small { margin-top: 4px; }
+.recommendations :is(.order-check, .late-confirm) { max-width: 32ch; margin-left: auto; text-align: left; }
 .recommendations .too-short {
   max-width: 22ch;
   margin-left: auto;

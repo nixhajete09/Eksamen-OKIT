@@ -269,32 +269,26 @@ def _purchase_plan(conn, role, month):
     if not re.fullmatch(r"[1-9]|1[0-2]", str(month)):
         raise Problem(422, "Vælg en måned fra januar til december.")
     today = _today(conn)
-    incoming, batches = _supply(conn, lambda code: purchasing.delivery_date(code, int(month), today))
+    supply = _supply(conn)
+    batches = {code: supply.available_by(code, purchasing.delivery_date(code, int(month), today))
+               for code in supply.batches}
     # Kun øvelsens forbindelse bruger større mængder, både ved visning og ved køb.
     scale = conn.get_execution_options().get("demo_scale", 1)
     start = date(today.year, int(month), 1)
-    plan = purchasing.plan(_rows(conn, "vare"), incoming, int(month), scale=scale, today=today,
+    plan = purchasing.plan(_rows(conn, "vare"), supply.incoming, int(month), scale=scale, today=today,
                            batches=batches, shipped=_shipped(conn, start))
     # Forslag følger altid de aktuelle lagertal. Kun beslutninger gemmes som F-kort.
     declined = set(conn.execute(select(db.demands.c.product_id, db.demands.c.quantity).where(
         db.demands.c.forecast_month == start, db.demands.c.declined)))
     for item in plan["items"]:
+        item.update(supply.review(item["product_id"]))
         item["declined"] = (_number("vare", item["product_id"]), item["quantity"]) in declined
     return plan
 
 
-def _supply(conn, delivery):
-    """Hvilke partier og åbne indkøb er til rådighed ved næste levering?"""
-    incoming, batches = {}, {}
-    for lot in _rows(conn, "parti", "quantity > 0 AND status <> 'Til kontrol' AND expires_on >= :today"):
-        batches.setdefault(lot["product_id"], []).append((lot["expires_on"], lot["quantity"]))
-    for order in _open_purchases(conn):
-        product = order["product_id"]
-        incoming[product] = incoming.get(product, 0) + order["remaining"]
-        start = delivery(product)
-        if order["expires_on"] and order["delivery_date"] and order["delivery_date"] <= start.isoformat():
-            batches.setdefault(product, []).append((order["expires_on"], order["remaining"]))
-    return incoming, batches
+def _supply(conn):
+    lots = _rows(conn, "parti", "quantity > 0 AND status <> 'Til kontrol' AND expires_on >= :today")
+    return purchasing.supply(lots, _open_purchases(conn), _today(conn).isoformat())
 
 
 def purchase_plan(engine, role, month):
@@ -462,7 +456,7 @@ def detail(engine, role, id, *, before=None):
             for target in ("indkoeb", "parti", "ordre", "behov"):
                 related(target, "product_id = :number", number=number)
         elif kind == "behov" and row["pending"]:
-            row["proposal"] = _demand_plan(conn, row)
+            row["proposal"] = _demand_plan(conn, row, buyer=role == "indkoeb")
         elif kind == "kunde":
             related("ordre", "customer_id = :number", number=number)
             related("behov", "customer_id = :number", number=number)
@@ -563,7 +557,7 @@ def _buy(conn, role, fields):
     message = (f'{"Afviste" if declined else "Bestilte"} {_boxes(proposal["quantity"])} '
                f'{proposal["product"].lower()} hos {proposal["supplier"]} '
                f'til {month} {plan["year"]} efter indkøbsassistentens forslag.')
-    purchase = None if declined else _save_purchase(conn, role, proposal, message)
+    purchase = None if declined else _save_purchase(conn, role, proposal, message, checked=fields.get("checked_orders"))
     number = conn.scalar(db.demands.insert().values(
         source="ai", product_id=_number("vare", proposal["product_id"]),
         quantity=proposal["quantity"], shortage=proposal["quantity"],
@@ -575,12 +569,16 @@ def _buy(conn, role, fields):
     return purchase or _result("behov", number, message)
 
 
-def _save_purchase(conn, role, proposal, message, *, reference=None):
+def _save_purchase(conn, role, proposal, message, *, reference=None, checked=None):
     # Tjek også ved selve købet, uanset om det kommer fra AI, et F-kort eller C5.
     product_id = _number("vare", proposal["product_id"])
     product = conn.execute(select(db.products).where(db.products.c.id == product_id).with_for_update()).first()
     if not product or not db.approved(product_id, product.name, product.supplier):
         raise Problem(422, "Varen og leverandøren er ikke godkendt til indkøb i MBflow.")
+    if checked != proposal["check_reference"]:
+        raise Problem(409, "Tjek de åbne indkøb med leverandøren, før du godkender. Åbn forslaget igen.")
+    if checked:
+        message += f' Indkøber bekræftede tjek af {_boxes(proposal["unconfirmed"])} på åbne indkøb.'
     number = conn.scalar(db.purchases.insert().values(
         product_id=product_id, ordered=proposal["quantity"],
         delivery_date=date.fromisoformat(proposal["delivery_date"]), c5_reference=reference,
@@ -606,11 +604,11 @@ def c5_sample(engine):
                                date.fromisoformat(item["delivery_date"]))
             line += 1
         # Brug den måned, hvor varerne faktisk kommer, også ved levering efter nytår.
+        supply = _supply(conn)
         for product in reversed(_rows(conn, "vare")):
             code = product["id"]
             day = purchasing.delivery_date(code, 12, today)
-            _, batches = _supply(conn, lambda _, day=day: day)
-            _, _, needed = _c5_need(conn, product, day, batches.get(code, []))
+            _, _, needed = _c5_need(conn, product, day, supply.available_by(code, day))
             if needed:
                 return c5.Line(order, line, code, product["supplier"], needed, day)
     raise Problem(409, "Behovet er dækket. Vælg øvelsen med 200 kasser i stedet.")
@@ -643,16 +641,18 @@ def _c5_purchase(conn, line, product, batches):
 
 
 def c5_dates(rows):
-    return ",".join(f'{row["sale_date"]}/{row["expires_on"]}' for row in rows)
+    # Den signerede forhåndsvisning gælder også de viste åbne indkøb.
+    return ",".join(f'{r["sale_date"]}/{r["expires_on"]}/{r.get("check_reference") or ""}' for r in rows)
 
 
-def c5_orders(conn, role, lines, *, save=False, expected_dates=None):
+def c5_orders(conn, role, lines, *, save=False, expected_dates=None, checked=False):
     """Tjek igen ved godkendelse. Gem alle nye linjer samlet eller ingen af dem."""
     if role != WRITE["buy"]:
         raise Problem(403, "Kun indkøberen må læse C5-filer.")
     if save:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('mbfood.platform.write'))"))
     products = {p["id"]: p for p in _rows(conn, "vare")}
+    supply = _supply(conn)
     rows = []
     pending = {}
     for line in sorted(lines, key=lambda row: row.delivery):
@@ -668,20 +668,21 @@ def c5_orders(conn, role, lines, *, save=False, expected_dates=None):
             rows.append({"line": line, "product": order["title"], "path": order["path"], "id": order["id"],
                          "sale_date": order["sale_date"], "expires_on": order["expires_on"], "existing": True})
             continue
-        _, batches = _supply(conn, lambda _, day=line.delivery: day)
+        batches = supply.available_by(line.product_id, line.delivery)
         before = pending.setdefault(line.product_id, [])
-        proposal = _c5_purchase(conn, line, product, batches.get(line.product_id, []) + before)
+        proposal = _c5_purchase(conn, line, product, batches + before)
         before.append((proposal["expires_on"], line.quantity))
-        rows.append({"line": line, "existing": False, **proposal})
+        rows.append({"line": line, "existing": False, **proposal, **supply.review(line.product_id)})
 
     if save:
         if expected_dates is not None and c5_dates(rows) != expected_dates:
-            raise Problem(409, "Datoerne har ændret sig. Vis filen igen, og tjek holdbarheden.")
+            raise Problem(409, "Datoerne eller de åbne indkøb har ændret sig. Vis filen igen, og tjek holdbarheden.")
         for row in rows:
             if not row["existing"]:
                 ref = row["line"].reference
                 message = f'Indlæste {_boxes(row["quantity"])} fra {ref} i en simuleret C5-fil.'
-                row.update(_save_purchase(conn, role, row, message, reference=ref))
+                confirmation = row["check_reference"] if checked and expected_dates is not None else None
+                row.update(_save_purchase(conn, role, row, message, reference=ref, checked=confirmation))
         if not conn.get_execution_options().get("demo_scale"):
             analytics.refresh(conn, _purchase_plan(conn, role, 12))
     return rows
@@ -823,26 +824,17 @@ def _request(conn, role, fields):
 
 def _request_supply(conn):
     """Hent én fælles oversigt til alle de forespørgsler, der er åbne på siden."""
-    today = _today(conn).isoformat()
-    batches = {}
-    for lot in _rows(conn, "parti", "quantity > 0 AND status <> 'Til kontrol' AND expires_on >= :today"):
-        batches.setdefault(lot["product_id"], []).append((today, lot["expires_on"], lot["quantity"]))
-    for order in _open_purchases(conn):
-        if not order["delivery_date"] or not order["expires_on"] or order["expires_on"] < today:
-            continue
-        batches.setdefault(order["product_id"], []).append(
-            (order["delivery_date"], order["expires_on"], order["remaining"]))
     # Kun kundeønsker er særskilte salg. Lagerønsker og AI-skøn er mål for beholdningen.
     reserved = {v["id"]: v["reserved"] for v in _rows(conn, "vare")}
     customers = _rows(conn, "behov", "customer_id IS NOT NULL AND NOT declined AND order_id IS NULL")
-    return batches, reserved, customers
+    return _supply(conn), reserved, customers
 
 
-def _demand_plan(conn, demand, supply=None):
+def _demand_plan(conn, demand, supply=None, *, buyer=True):
     """Et tidligere kundeønske kommer først, også når det blev skrevet ind sidst."""
     code = demand["product_id"]
     today = _today(conn).isoformat()
-    batches, reserved, customers = supply or _request_supply(conn)
+    stock, reserved, customers = supply or _request_supply(conn)
 
     def priority(row):
         return (row["needed_on"] or row["earliest"], _number("behov", row["id"]))
@@ -853,11 +845,12 @@ def _demand_plan(conn, demand, supply=None):
             day = row["delivery_date"] or row["needed_on"] or row["earliest"]
             commitments.append((max(today, day), row["quantity"]))
     need = demand["needed_on"] or demand["earliest"]
-    day, covered = purchasing.cover_on_date(batches.get(code, []), commitments, demand["quantity"],
+    day, covered = purchasing.cover_on_date(stock.batches.get(code, []), commitments, demand["quantity"],
                                            max(today, need), demand["planned"])
     delivery = date.fromisoformat(day)
     expiry = delivery + timedelta(days=purchasing.delivery_terms(code)["shelf_days"])
     return {"product_id": code, "quantity": demand["quantity"] - covered, "covered": covered,
+            **(stock.review(code) if buyer else {}),
             "delivery_date": day, "sale_date": day, "late": day > need,
             "late_days": (delivery - date.fromisoformat(need)).days,
             "order_by": demand["order_by"], "expires_on": expiry.isoformat()}
@@ -893,7 +886,7 @@ def _decide(conn, role, fields):
         raise Problem(409, "Behovet eller leveringsdatoen har ændret sig. Åbn forespørgslen igen.")
     message = (f'Bestilte {_boxes(plan["quantity"])} {demand["title"].lower()} '
                f'hos {demand["supplier"]} efter en forespørgsel fra {demand["sender"]}.')
-    result = _save_purchase(conn, role, plan, message)
+    result = _save_purchase(conn, role, plan, message, checked=fields.get("checked_orders"))
     conn.execute(change.values(purchase_id=_number("indkoeb", result["id"])))
     _record(conn, role, f'{message} Indkøb {result["id"]}.', *cards)
     return result
@@ -1006,6 +999,8 @@ def act(engine, role, action, /, *, request_id=None, **fields):
                                   (role not in allowed if isinstance(allowed, tuple) else role != allowed)):
         raise Problem(403, "Din rolle har ikke adgang til denne handling.")
     expected = ACTION_FIELDS[action]
+    if action in ("buy", "decide") and "checked_orders" in fields:
+        expected = expected | {"checked_orders"}
     if action == "buy":
         expected = expected | (fields.keys() & {"year", "decision", "delivery_date"})
     if action == "request":

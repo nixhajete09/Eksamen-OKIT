@@ -16,8 +16,10 @@ def initialize(conn):
             updated_at timestamptz NOT NULL DEFAULT statement_timestamp()
         )
     """))
-    # Også eksisterende installationer får året. Ved opstart gendanner vi alle fire rækker.
-    conn.execute(text("ALTER TABLE mb_indkoeb_bi ADD COLUMN IF NOT EXISTS plan_year integer"))
+    # Tilføj felter på eksisterende installationer. Tidligere versioner kan stadig gemme en plan.
+    conn.execute(text("""ALTER TABLE mb_indkoeb_bi
+        ADD COLUMN IF NOT EXISTS plan_year integer,
+        ADD COLUMN IF NOT EXISTS unconfirmed bigint NOT NULL DEFAULT 0"""))
     # Opsætningen på databaseværten opretter rollen. Prøvedatabasen behøver den ikke.
     if conn.scalar(text("SELECT current_user = 'mbfood' AND current_schema = 'public'")):
         conn.execute(text("GRANT SELECT ON mb_indkoeb_bi TO mbfood_bi"))
@@ -32,10 +34,10 @@ def refresh(conn, plan):
     if rows:
         conn.execute(text("""
             INSERT INTO mb_indkoeb_bi (
-                product_id, product, target, last_year, plan_year, stock, incoming, quantity,
+                product_id, product, target, last_year, plan_year, stock, incoming, unconfirmed, quantity,
                 lead_days, order_by, sale_date, delivery_date, expires_on, storage, can_buy
             ) VALUES (
-                :product_id, :product, :target, :last_year, :plan_year, :stock, :incoming, :quantity,
+                :product_id, :product, :target, :last_year, :plan_year, :stock, :incoming, :unconfirmed, :quantity,
                 :lead_days, :order_by, :sale_date, :delivery_date, :expires_on, :storage, :can_buy
             )
         """), rows)

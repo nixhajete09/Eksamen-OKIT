@@ -10,6 +10,8 @@ Vi beskrev de fem medarbejderes opgaver, valgte mellem forslag og bad om rettels
 
 Codex skrev størstedelen af koden, bl.a. til skærmbilleder, lagerregler og import af indkøb fra en C5-prøvefil. Vi brugte også Codex til automatiske tests, opsætning af driften, tekniske vejledninger og denne deklaration.
 
+På denne særskilte gren arbejdede en Codex-agent selvstændigt med åbne indkøb, Grafana og afprøvning af salgsprognosen. [AI-loggen](../.agents/memory/ai-bidrag.md) beskriver de lokale prøver. Gruppens tidligere godkendelser vedrører de tidligere udgivelser.
+
 ## Hvorfor brugte vi primært én computer?
 
 På Johans computer kunne vi fortsætte i samme Codex-samtale. Når en anden hentede koden fra GitHub, fulgte samtalen ikke automatisk med. Med præcise og opdaterede oplysninger om krav, tidligere forsøg og vores begrundelser kunne Codex bedre tilpasse næste ændring til vores behov.

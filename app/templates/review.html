@@ -1,10 +1,12 @@
 {# Samme godkendelse på oversigten og på et F-kort. #}
+{% from 'ui.html' import check_open, confirm_check %}
 {% if item.comment %}<p class="request-note"><strong>{{ item.sender }}</strong> · {{ item.comment }}</p>{% endif %}
 {% if not ai %}
   <p>Der er brug for {{ boxes(item.quantity) }}. Lageret og planlagte leveringer dækker {{ plan.covered }} af dem den {{ date_dk(plan.delivery_date) }}.
     Vi tager højde for holdbarhed og det, der er lovet væk.</p>
 {% endif %}
 {% if plan.quantity %}
+  {{ check_open(plan) }}
   <p class="pick-lot"><strong>{{ boxes(plan.quantity) }} · {{ item.supplier }}</strong>
     <span>{{ expected_packing(plan.quantity, item.boxes_per_pallet) if not ai else 'Forventet udsolgt ' ~ date_dk(plan.sale_date) }}</span>
     <span>Levering {{ date_dk(plan.delivery_date) }} · Holder til {{ date_dk(plan.expires_on) }}</span>
@@ -25,8 +27,11 @@
       <input type="hidden" name="month" value="{{ data.plan.month }}">
       <input type="hidden" name="quantity" value="{{ plan.quantity }}">
       <input type="hidden" name="delivery_date" value="{{ plan.delivery_date }}">
-      {% if plan.can_buy %}<button class="primary" name="decision" value="order">Godkend og bestil {{ boxes(plan.quantity) }}</button>{% endif %}
-      <button class="decline" name="decision" value="decline">Afvis forslag</button>
+      {% if plan.can_buy %}
+        {{ confirm_check(plan.check_reference) }}
+        <button class="primary" name="decision" value="order">Godkend og bestil {{ boxes(plan.quantity) }}</button>
+      {% endif %}
+      <button class="decline" name="decision" value="decline" formnovalidate>Afvis forslag</button>
     </form>
   {% else %}
     <form method="post" action="/arbejde/decide">
@@ -40,6 +45,7 @@
       {% if plan.quantity %}
         <input type="hidden" name="decision" value="order">
         <input type="hidden" name="quantity" value="{{ plan.quantity }}">
+        {{ confirm_check(plan.check_reference) }}
         <button class="primary">Bestil {{ boxes(plan.quantity) }}</button>
       {% else %}
         <input type="hidden" name="decision" value="covered">

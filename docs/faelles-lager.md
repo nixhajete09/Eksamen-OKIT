@@ -58,6 +58,16 @@ Log ind som **Indkøber** og skift mellem **november** og **december** i søjled
 
 Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 under **Hvordan er forslaget beregnet?** Alle måneder bruger samme lager. **Bestil** gemmer en indkøbsordre på det fælles lager. Ingen besked går til en virkelig leverandør.
 
+## Undgå at købe samme vare to gange
+
+Et gammelt indkøb kan stadig stå åbent. Hvis datoen mangler, leveringen er forsinket eller holdbarheden ikke rækker til leveringen, viser MBflow **Undgå dobbeltkøb**. Grafana viser den uafklarede del af de bestilte kasser. Forslaget er foreløbigt, fordi det ikke regner med de usikre kasser.
+
+1. Åbn I-nummeret. Tjek restantal og noter. Afklar med leverandøren, om resten stadig kommer.
+2. Skriv svaret i **Historik og noter**. En note ændrer hverken dato eller antal. Vent med at købe, hvis der er tvivl. Når Varemodtageren registrerer kasserne, falder restantallet.
+3. Hvis der stadig er brug for et nyt køb, så åbn forslaget igen, bekræft tjekket og godkend. Det gælder også, når du gemmer nye køb fra C5.
+
+Indkøber kan afvise et forslag. I denne version kan man ikke annullere et gammelt indkøb eller ændre dets leveringsdato. Hvis resten aldrig kommer, vil den derfor blive ved med at fremgå som uafklaret.
+
 ## Prøv et åbent indkøb fra C5 på fælleslageret
 
 Er købet allerede bestilt hos leverandøren, så brug prøvefilen. Vil du selv bestille i decemberplanen, så spring dette afsnit over.

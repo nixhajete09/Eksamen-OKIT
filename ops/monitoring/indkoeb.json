@@ -10,19 +10,19 @@
   "panels": [
     {
       "id": 1, "type": "table", "title": "Bestil først",
-      "description": "Først den tidligste frist. Er fristerne ens, kommer længste leveringstid først. Godkend i MBflow. Varer uden behov eller med for kort holdbarhed er udeladt.",
+      "description": "Først den tidligste frist. Er fristerne ens, kommer længste leveringstid først. Tjek uafklarede leveringer med leverandøren, før du godkender i MBflow. Varer uden behov eller med for kort holdbarhed er udeladt.",
       "gridPos": {"x": 0, "y": 0, "w": 18, "h": 7},
       "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
       "targets": [{
         "refId": "A", "format": "table", "rawQuery": true,
         "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
-        "rawSql": "SELECT product AS \"Vare\", quantity AS \"Kasser\", lead_days AS \"Levering i dage\", to_char(order_by,'DD.MM.YYYY') AS \"Bestil senest\" FROM mb_indkoeb_bi WHERE quantity > 0 AND can_buy ORDER BY order_by, lead_days DESC, quantity DESC, product"
+        "rawSql": "SELECT product AS \"Vare\", quantity AS \"Kasser\", lead_days AS \"Levering i dage\", to_char(order_by,'DD.MM.YYYY') AS \"Bestil senest\", CASE WHEN unconfirmed > 0 THEN 'Afklar ' || unconfirmed || ' først' ELSE '–' END AS \"Åbne køb\" FROM mb_indkoeb_bi WHERE quantity > 0 AND can_buy ORDER BY order_by, lead_days DESC, quantity DESC, product"
       }],
       "fieldConfig": {"defaults": {"noValue": "Intet at bestille"}, "overrides": []}
     },
     {
       "id": 2, "type": "stat", "title": "Kasser at bestille",
-      "description": "Det samlede behov for varer, der kan bestilles. Vi trækker kun kasser på vej fra, når datoerne viser, at de når frem og kan sælges inden udløb.",
+      "description": "Det foreløbige forslag omfatter også varer med åbne indkøb, der skal afklares. Vi trækker kun kasser på vej fra, når datoerne viser, at de når frem og kan sælges inden udløb.",
       "gridPos": {"x": 18, "y": 0, "w": 6, "h": 7},
       "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
       "targets": [{
@@ -47,13 +47,13 @@
     },
     {
       "id": 4, "type": "table", "title": "Fælleslager · kan varerne holde til salget?",
-      "description": "Datoerne gælder et nyt køb. Ved modtagelse tjekker vi datoen på varen. Planen opdateres ved start, ved dagens første forespørgsel og når lager, salg eller indkøb ændres. Øvelsen bruger egne data.",
+      "description": "Bestilt er alle åbne kasser. Uafklaret er den del, som mangler gyldige datoer eller er forsinket. Datoerne gælder et nyt køb. Ved modtagelse tjekker vi datoen på varen. Planen opdateres ved start, ved dagens første forespørgsel og når lager, salg eller indkøb ændres. Øvelsen bruger egne data.",
       "gridPos": {"x": 0, "y": 16, "w": 24, "h": 8},
       "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
       "targets": [{
         "refId": "A", "format": "table", "rawQuery": true,
         "datasource": {"type": "grafana-postgresql-datasource", "uid": "bi-indkoeb"},
-        "rawSql": "SELECT product AS \"Vare\", stock AS \"Lager\", incoming AS \"På vej\", CASE WHEN quantity = 0 THEN 'Dækket' WHEN can_buy THEN 'Kan bestilles' ELSE 'Tjek holdbarhed' END AS \"Status\", CASE WHEN quantity > 0 THEN to_char(sale_date, 'DD.MM.YY') END AS \"Udsolgt ca.\", CASE WHEN quantity > 0 THEN to_char(expires_on, 'DD.MM.YY') END AS \"Holdbar til\", storage AS \"Opbevaring\", to_char(updated_at AT TIME ZONE 'Europe/Copenhagen','DD.MM. HH24:MI') AS \"Opdateret\" FROM mb_indkoeb_bi ORDER BY order_by, product"
+        "rawSql": "SELECT product AS \"Vare\", stock AS \"Lager\", incoming AS \"Bestilt\", unconfirmed AS \"Uafklaret\", CASE WHEN unconfirmed > 0 THEN 'Tjek levering' WHEN quantity = 0 THEN 'Dækket' WHEN can_buy THEN 'Kan bestilles' ELSE 'Tjek holdbarhed' END AS \"Status\", CASE WHEN quantity > 0 THEN to_char(sale_date, 'DD.MM.YY') END AS \"Udsolgt ca.\", CASE WHEN quantity > 0 THEN to_char(expires_on, 'DD.MM.YY') END AS \"Holdbar til\", storage AS \"Opbevaring\", to_char(updated_at AT TIME ZONE 'Europe/Copenhagen','DD.MM. HH24:MI') AS \"Opdateret\" FROM mb_indkoeb_bi ORDER BY order_by, product"
       }],
       "fieldConfig": {"defaults": {"noValue": "–", "custom": {"minWidth": 88}}, "overrides": []}
     }

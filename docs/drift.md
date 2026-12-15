@@ -12,6 +12,9 @@ Kør `./ops/start.sh --test`. Prøverne bruger deres egen database. Når du er f
 | Hvad viser tavlen ved en dellevering omkring midnat? | [Varemodtagelse med dansk tid](../tests/test_receiving.py) |
 | Kan vi følge en vare fra indkøb til betaling? | [Gennemgang af handlen](../tests/test_platform.py) |
 | Hvad sker der med decemberplanen ved nytår? | [Indkøbsforslag og årsskifte](../tests/test_purchasing.py) |
+| Kan en gammel bekræftelse genbruges efter en dellevering? | [Forespørgsler](../tests/test_demands.py) · [Web, API og C5](../tests/test_browser_flow.py) |
+
+Kør `python3 -m ops.evaluer_prognose` for at [sammenligne modellen med sidste års salg](beslutningsgrundlag.md). Du behøver hverken adgangskoder eller en kørende database.
 
 ## Hvad tjekker GitHub, når vi sender kode ind?
 

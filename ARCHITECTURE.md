@@ -45,6 +45,8 @@ I C5-øvelsen godkender indkøberen linjen `C5-4711/1`. Varemodtageren kan følg
 - **Salgsordren styrer betalingen.** Ordren samler reglerne for restantal, beløb og betaling. Den er derfor indgangen til aggregatet. Efter 3 af 8 kasser mangler der 5, og Økonomi må vente.
 - **Betaling registreret er en domænehændelse.** Første registrering giver én besked på hvert af kortene for betaling, ordre og kunde. [Appen](app/backend.py) gemmer betalingen og historikken sammen. Hvis det ene fejler, rulles begge dele tilbage.
 
+Se [klasserne, datamodellen og et opslag i PostgreSQL](docs/beslutningsgrundlag.md#fra-kode-til-database).
+
 ## Hvad sker der, hvis der mangler en vare?
 
 Salg og Lageransvarlig sender hver deres ønsker til Indkøber. En forespørgsel får et F-nummer. Kun Salg kan vælge en kunde. Indkøber ser varen, antal, ønskedato og besked. Kundens navn og priser bliver hos Salg. Der kan være én åben forespørgsel pr. kunde og vare.
@@ -81,7 +83,15 @@ Vi regner kun med kasser, der når frem til salgsstart og kan sælges inden udl�
 
 **Hvordan klarede modellen sig?** Vi trænede på 2016–2024 og [holdt hele 2025 ude af træningen](https://otexts.com/fpp3/toolbox.html). De 48 skøn for 2025 ramte i gennemsnit 1,42 kasser ved siden af pr. vare pr. måned. Hvis vi blot gentog samme måned i 2024, var fejlen 2,67. Vi tog den absolutte forskel hver gang, så for høje og for lave skøn ikke udlignede hinanden. Til selve forslagene bruger vi alle ti år og fører tendensen frem til det aktuelle danske kalenderår.
 
-**Hvad kan vi ikke konkludere?** Resultatet siger noget om demodataene. Inden drift skal modellen afprøves på MB FOODs egne salgstal. Vi bruger den lovede leveringsdato, indtil vi modtager varen. Når vi skifter måned, sammenligner vi forskellige behov med samme lager. Vi beregner ingen daglige udsving, og vi fremskriver ikke forbruget mellem måneder. Er fristen passeret, kan en decemberbestilling først blive leveret i januar. Planåret er stadig det år, forslaget gælder. Nye handler på det fælles lager ændrer ikke træningsfilen.
+**Holder resultatet over flere år?** På [fem årlige prøver](docs/beslutningsgrundlag.md) med i alt 240 skøn blev den gennemsnitlige fejl 1,72 mod 2,40 kasser. Prøven fra 2025 indgår i de fem.
+
+**Hvad kan vi ikke konkludere?** Resultatet siger noget om demodataene. Inden drift skal modellen afprøves på MB FOODs egne salgstal. Når vi skifter måned, sammenligner vi forskellige behov med samme lager. Vi beregner ingen daglige udsving, og vi fremskriver ikke forbruget mellem måneder. Er fristen passeret, kan en decemberbestilling først blive leveret i januar. Planåret er stadig det år, forslaget gælder. Nye handler på det fælles lager ændrer ikke træningsfilen.
+
+## Hvad hvis leveringen er usikker?
+
+Indkøbsassistenten, forespørgsler og C5 bruger samme regel i [`supply`](app/purchasing.py). Vi udelader en åben rest fra dækningen, når en leverings- eller udløbsdato mangler, levering er forsinket, eller udløb ligger før levering. Indkøberen ser restantal, årsag og link til indkøbet. I Grafana viser **Uafklaret** hvor mange af de bestilte kasser det gælder.
+
+En ny bestilling af varen kræver så en aktiv bekræftelse. Via API'et sender Indkøber forslagets `check_reference` som `checked_orders` ved `buy` eller `decide`. Ved C5-import er tjekket knyttet til den signerede forhåndsvisning. Serveren genberegner forslaget under skrivelåsen. Ændres de uafklarede I-numre, restantal eller årsager, skal Indkøber gennemgå det igen. Appen gemmer bekræftelsen i det nye indkøbs historik. Den kan ikke kontrollere samtalen med leverandøren.
 
 ## Kan varen holde længe nok?
 

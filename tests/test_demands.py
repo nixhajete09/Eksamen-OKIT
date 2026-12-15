@@ -171,6 +171,24 @@ def test_late_delivery_requires_explicit_approval_even_for_requests_without_cust
     assert backend.detail(db, "modtagelse", purchase)["delivery_date"] == "2026-12-20"
 
 
+def test_late_open_purchase_cannot_be_promised_twice_or_expose_ids_to_sales(db, client):
+    with db.begin() as conn:
+        conn.execute(text("""INSERT INTO mb_purchases (id, product_id, ordered, delivery_date, expires_on)
+                             VALUES (41000, 10001, 20, '2026-12-12', '2027-01-11')"""))
+    card = request_boxes(db)
+    client.cookies.set(COOKIE, security.new_session("indkoeb"))
+    assert "Forsinket levering" in client.get(f"/Forespoergsler/{card}").text
+    assert "I41000" not in str(backend.detail(db, "salg", card))
+    plan = backend.detail(db, "indkoeb", card)["proposal"]
+    assert plan["quantity"] == 18 and plan["unconfirmed"] == 20
+    fields = approval(db, card)
+    with pytest.raises(backend.Problem, match="leverandøren"):
+        act(db, "indkoeb", "decide", **fields)
+    assert backend.detail(db, "indkoeb", card)["pending"]
+    order = act(db, "indkoeb", "decide", checked_orders=plan["check_reference"], **fields)
+    assert backend.detail(db, "indkoeb", order["id"])["ordered"] == 18
+
+
 def test_warehouse_request_api_checks_date_and_source(client, monkeypatch):
     monkeypatch.setenv("MBFOOD_PASSWORD_LAGER", "for-test-only")
 

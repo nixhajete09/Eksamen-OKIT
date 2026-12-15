@@ -350,12 +350,70 @@ def test_c5_asks_for_another_preview_if_the_sale_date_moves(client, db, monkeypa
     assert client.post("/C5/godkend", data=other).status_code == 200
     # Der mangler stadig 19 kasser, men den sidste sælges en dag senere.
     stopped = client.post("/C5/godkend", data=pending)
-    assert stopped.status_code == 409 and "Datoerne har ændret sig" in stopped.text
+    assert stopped.status_code == 409 and "Vis filen igen" in stopped.text
     assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 3
     mixed = c5_preview(client, later + b"\n" + first.splitlines()[1])
     assert "Findes allerede" in mixed.text and "Gem 1 nyt indkøb" in mixed.text
     confirmed = client.post("/C5/godkend", data=Forms(mixed.text).values["/C5/godkend"])
     assert confirmed.status_code == 200 and "I40003" in confirmed.text
+    assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 4
+
+
+def test_c5_requires_review_when_an_undated_purchase_is_open(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    login(client, "indkoeb")
+    sample = client.get("/C5/eksempel.csv").content
+    old = Forms(c5_preview(client, sample).text).values["/C5/godkend"]
+    with db.begin() as conn:
+        conn.execute(text("INSERT INTO mb_purchases (id, product_id, ordered) VALUES (41000, 10001, 20)"))
+    assert client.post("/C5/godkend", data=old | {"checked_orders": "1"}).status_code == 409
+    shown = c5_preview(client, sample).text
+    assert "Undgå dobbeltkøb" in shown and 'href="/Indkoeb/I41000"' in shown
+    form = Forms(shown).values["/C5/godkend"]
+    assert client.post("/C5/godkend", data=form).status_code == 409
+    assert backend.metrics(db)["aabne_koeb"] == 1
+    checked = form | {"checked_orders": "1"}
+    assert client.post("/C5/godkend", data=checked).status_code == 200
+    assert backend.metrics(db)["aabne_koeb"] == 2
+
+
+def test_buyer_checks_the_current_open_quantity_before_ordering_again(client, db, monkeypatch):
+    monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
+    login(client, "indkoeb")
+    with db.begin() as conn:
+        conn.execute(text("INSERT INTO mb_purchases (id, product_id, ordered) VALUES (41000, 10001, 20)"))
+    backend.refresh_december(db)
+    auth = ("indkoeb", "for-test-only")
+
+    def fish():
+        items = client.get("/api/indkoebsforslag?maaned=12", auth=auth).json()["items"]
+        return next(row for row in items if row["product_id"] == "V10001")
+
+    def buy(**changes):
+        fields = {"product_id": "V10001", "month": 12, "quantity": 20} | changes
+        return client.post("/api/handlinger/buy", auth=auth, json={"request_id": str(uuid4()), "fields": fields})
+
+    offer = fish()
+    assert (offer["incoming"], offer["unconfirmed"], offer["quantity"]) == (20, 20, 20)
+    for path in ("/", "/Forespoergsler"):
+        page = client.get(path).text
+        assert 'href="/Indkoeb/I41000"' in page and "Mangler leveringsdato" in page
+        assert f'name="checked_orders" value="{offer["check_reference"]}"' in page
+    with db.connect() as conn:
+        assert conn.execute(text("""
+            SELECT incoming, unconfirmed, quantity FROM mb_indkoeb_bi WHERE product_id = 'V10001'
+        """)).one() == (20, 20, 20)
+    assert buy().status_code == 409
+    # En dellevering til kontrol ændrer restmængden uden at ændre det forventede salg.
+    lot = backend.act(db, "modtagelse", "receive", request_id=str(uuid4()), purchase_id="I41000",
+                      quantity=2, lot="FISK-A", expires_on="2027-01-24")
+    backend.act(db, "lager", "place", request_id=str(uuid4()), lot_id=lot["id"], location="Køl A3", status="Til kontrol")
+    assert fish()["unconfirmed"] == 18
+    assert buy(checked_orders=offer["check_reference"]).status_code == 409
+    saved = buy(checked_orders=fish()["check_reference"])
+    assert saved.status_code == 200
+    order = backend.detail(db, "indkoeb", saved.json()["id"])
+    assert "tjek af 18 kasser" in order["history"][0]["text"] and fish()["quantity"] == 0
     assert backend.dashboard(db, "modtagelse")["counts"]["indkoeb"] == 4
 
 
@@ -409,7 +467,8 @@ def test_december_plan_rolls_over_without_restarting_or_changing_stock(client, d
     fields = Forms(screen.text).purchases["V10001"]
     assert fields["year"] == "2027"
     assert client.post("/arbejde/buy", data=fields | {"year": "2026"}).status_code == 409
-    order = client.post("/arbejde/buy", data=fields)
+    assert client.post("/arbejde/buy", data=fields).status_code == 409  # Den gamle levering er forsinket.
+    order = client.post("/arbejde/buy", data=fields | {"checked_orders": fish["check_reference"]})
     assert order.status_code == 200 and "december 2027" in order.text
     assert bi() == (2027, 2027, 16, 45, 151)
     assert demo.exercise(db, "indkoeb", "buy", demo.TRADE["buy"])["item"]["ordered"] == 200

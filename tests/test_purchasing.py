@@ -60,6 +60,19 @@ def test_all_48_forecasts_are_compared_with_the_same_month_last_year():
     assert mean(m["test"]["last_year"] for m in data.values()) == pytest.approx(128 / 48)
 
 
+def test_five_rolling_years_use_only_the_past_and_compare_the_same_month():
+    sales = purchasing.read_sales(Path("app/demosalg.csv"))
+    rows = list(purchasing.rolling_errors(sales))
+    assert len(rows) == len({row[:3] for row in rows}) == 240
+    assert {row[0] for row in rows} == set(range(2021, 2026))
+    assert sum(abs(guess - actual) for *_, guess, previous, actual in rows) == 412
+    assert sum(abs(previous - actual) for *_, guess, previous, actual in rows) == 577
+    assert (2025, "V10005", 6, 31, 33, 38) in rows
+    # En efterfølgende ændring af salget i 2021 må ikke påvirke skønnet for 2021.
+    sales["V10001"][5] = [900] * 12
+    assert next(purchasing.rolling_errors(sales))[:-1] == rows[0][:-1]
+
+
 def test_sales_file_rejects_missing_year_duplicate_year_and_negative_counts(tmp_path):
     rows = Path("app/demosalg.csv").read_text(encoding="utf-8").splitlines()
     file = tmp_path / "salg.csv"
@@ -78,6 +91,24 @@ def test_future_planning_separates_new_sales_from_existing_promises_and_held_sto
     covered = purchasing.plan([fish], {"V10001": 30}, 12, today=date(2026, 11, 1),
                               batches={"V10001": [("2027-02-01", 41)]})["items"][0]
     assert covered["quantity"] == 0 and not covered["can_buy"]
+
+
+def test_only_dated_and_timely_deliveries_count_towards_a_promise():
+    def order(number, arrival, expiry):
+        return {"id": f"I{number}", "product_id": "V1", "remaining": 3,
+                "delivery_date": arrival, "expires_on": expiry}
+
+    orders = [
+        order(1, None, None), order(2, "2026-12-15", None), order(3, "2026-12-14", "2026-12-31"),
+        order(4, "2026-12-16", "2026-12-15"), order(5, "2026-12-15", "2026-12-31"),
+        order(6, "2026-12-17", "2027-01-02"),
+    ]
+    stock = purchasing.supply([], orders, "2026-12-15")
+    assert stock.incoming["V1"] == 18
+    assert stock.review("V1")["unconfirmed"] == 12
+    assert [row["id"] for row in stock.review("V1")["check_orders"]] == ["I1", "I2", "I3", "I4"]
+    assert stock.available_by("V1", date(2026, 12, 16)) == [("2026-12-31", 3)]
+    assert len(stock.available_by("V1", date(2026, 12, 17))) == 2
 
 
 def test_monthly_forecast_already_includes_firm_orders_and_delivered_boxes():

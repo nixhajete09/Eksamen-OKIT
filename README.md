@@ -4,6 +4,10 @@
 
 Havnekøkkenet vil købe 22 kasser fiskefilet. MB FOOD har kun 4. Følg fem medarbejdere, der sammen sørger for, at kunden får sine varer, og at MB FOOD får sin betaling.
 
+**På denne gren** advarer MBflow indkøberen, når et gammelt køb stadig er åbent og leveringen er usikker. [Start lokalt](#start-lokalt) for at prøve den nye version. [Se, hvad prognosen rammer rigtigt og forkert](docs/beslutningsgrundlag.md).
+
+**Gruppens udgivne version** kører separat på Azure. Ændringerne på denne gren er ikke lagt på Azure.
+
 **[Åbn MBflow på Azure](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
 
 Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo.md). Vælg **Start demo som Salg** og brug rollens kode. Du kan åbne MBflow i en almindelig browser uden SSH. Grafana kræver en [privat forbindelse](ops/azure/README.md#vis-indkøberens-tal).
@@ -22,13 +26,27 @@ Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo
 
 ## Start lokalt
 
-Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3, OpenSSL og Docker med Compose, der understøtter `include`. Start Docker, og kør fra projektmappen.
+Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3.10 eller nyere, OpenSSL og Docker med Compose, der understøtter `include`. Start Docker. Hent denne gren i en ny mappe, hvis du ikke allerede har gjort det.
+
+```sh
+git clone --branch eksamen/mbflow-beslutningsgrundlag-151226 --single-branch https://github.com/nixhajete09/Eksamen-OKIT.git MBflow
+cd MBflow
+```
+
+**Har du allerede en lokal installation af MBflow?** Giv kopien sin egen database, sit eget Docker-image og sine egne porte med disse to linjer, før du starter. Brug samme terminal til start, test og stop. Åbn i så fald [MBflow på 18200](http://127.0.0.1:18200/login) og [Grafana på 13200](http://127.0.0.1:13200/d/bi-december). Genbrug de to linjer i en ny terminal.
+
+```sh
+export COMPOSE_PROJECT_NAME=mbflow-eksamen MBFOOD_WEB_IMAGE=mbflow-eksamen-web:local
+export MBFOOD_PORT=18200 MBFOOD_GRAFANA_PORT=13200 MBFOOD_MAIL_PORT=18025
+```
+
+Start MBflow fra projektmappen.
 
 ```sh
 ./ops/start.sh
 ```
 
-Åbn [MBflow på din computer](http://127.0.0.1:8200/login), og vælg **Start demo som Salg**. Lokalt kan du skifte rolle med ét klik.
+Åbn det link, som terminalen viser, og vælg **Start demo som Salg**. Lokalt kan du skifte rolle med ét klik. Alle links herunder bruger standardportene 8200, 3200 og 8025.
 
 <details>
 <summary>Se startsiden og kvitteringen fra C5-øvelsen</summary>

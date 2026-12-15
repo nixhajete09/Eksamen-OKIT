@@ -2,6 +2,12 @@
 
 Gruppen bruger Codex til kode, prøver, vejledning og Kanban. Gruppemedlemmerne står for beslutninger, egen afprøvning og godkendelser.
 
+## Uafklarede indkøb og kontrol af prognosen
+
+På den selvstændige eksamensgren tilføjede Codex en fælles leveringskontrol til indkøbsforslag, forespørgsler og C5. Codex udvidede Grafana, skrev [prøven over fem år](../../ops/evaluer_prognose.py) og [beskrev resultaterne](../../docs/beslutningsgrundlag.md).
+
+I en isoleret lokal installation bestod 121 automatiske tests og en gendannelse af en sikkerhedskopi. Codex gennemførte begge øvelser i Brave med egne prøvekonti. En supplerende prøve med 26 kasser uden leveringsdato viste en advarsel i MBflow og Grafana. Prøverne gælder denne gren. Der er ikke udgivet en ny version på Azure.
+
 ## Start demoen og find en gemt handel
 
 I forbindelse med [gruppens gennemgang i #32](https://github.com/nixhajete09/Eksamen-OKIT/issues/32) forkortede Codex forsiden og samlede eksemplerne om [fælleslageret](../../docs/faelles-lager.md) og [driften](../../docs/drift.md) i hver sin vejledning.

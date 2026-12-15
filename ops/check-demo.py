@@ -96,6 +96,7 @@ def check_purchasing(year, items, *, boxes, first):
         assert comparison[2][row] == item["target"]
         row = stock[0].index(item["product"])
         assert (stock[1][row], stock[2][row]) == (item["stock"], item["incoming"])
+        assert stock[3][row] == item["unconfirmed"]
     print(f"December {year} i Grafana: {boxes} kasser at bestille. {first} står først.")
 
 
