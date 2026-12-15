@@ -264,7 +264,7 @@ def test_c5_wrong_unit_on_second_line_stops_the_whole_file(client, db, monkeypat
     monkeypatch.setenv("MBFOOD_PASSWORD_INDKOEB", "for-test-only")
     login(client, "indkoeb")
     first = client.get("/C5/eksempel.csv").content.rstrip()
-    second = "C5-9901;2;V10005;Engdal Halal;80;KG;2026-12-20".encode()
+    second = b"C5-9901;2;V10005;Engdal Halal;80;KG;2026-12-20"
     rejected = c5_preview(client, first + b"\n" + second)
     assert rejected.status_code == 422
     assert "/C5/godkend" not in Forms(rejected.text).values
