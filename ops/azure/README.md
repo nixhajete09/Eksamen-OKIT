@@ -50,8 +50,8 @@ Brug driftscomputeren med lokal Docker og SSH-adgang til `mbfood-db` via `mbfood
 ```
 
 1. Computeren henter en ny kopi gennem SSH. Kommandoen starter ingen VM’er og ændrer ingen handler.
-2. Docker gendanner filen i en tom lokal database uden netadgang. Vi sammenligner de ni handelstabeller med Azure og tjekker også indkøbsudtrækket, når det findes. Testdatabasen fjernes bagefter.
-3. Vent på **Alle ni tabeller stemmer efter gendannelse** og stien til `mbfood.dump`. Ved fejl fjernes den ufærdige fil. Behold den seneste godkendte kopi, og prøv igen, når forbindelsen er stabil, og lageret er i ro.
+2. Docker gendanner filen i en tom lokal database uden netadgang. Vi sammenligner handelstabellerne med Azure og tjekker også indkøbsudtrækket, når det findes. Testdatabasen fjernes bagefter.
+3. Vent på **Alle handelstabeller stemmer efter gendannelse** og stien til `mbfood.dump`. Ved fejl fjernes den ufærdige fil. Behold den seneste godkendte kopi, og prøv igen, når forbindelsen er stabil, og lageret er i ro.
 
 På en Mac med FileVault ligger hver kopi i sin egen mappe under `~/MB-FOOD-backup`. Selve filen har ingen adgangskode. På andre computere skal du først sætte `MBFOOD_BACKUP_DIR` til en fuld sti på et privat, krypteret drev. Vælg en mappe uden synkronisering, uden for Git og Drev. Del aldrig filen i en chat.
 
@@ -62,7 +62,7 @@ Kør kommandoen igen efter vigtige ændringer. Den seneste kopi indeholder kun d
 Kør `./ops/azure/installer.sh backup` fra gruppens driftscomputer før databaseændringer. Vælg et tidspunkt, hvor ingen registrerer handler.
 
 1. Databasemaskinen gemmer en kopi og gendanner den i en tom PostgreSQL-container uden netadgang.
-2. Scriptet sammenligner indholdet i de ni handelstabeller og et eventuelt indkøbsudtræk og viser antal kasser, historikposter og betalte ordrer. Ved forskelle stopper prøven. Originalen er uændret.
+2. Scriptet sammenligner indholdet i handelstabellerne og et eventuelt indkøbsudtræk og viser antal kasser, historikposter og betalte ordrer. Ved forskelle stopper prøven. Originalen er uændret.
 3. Testcontaineren fjernes. Ved succes viser scriptet stien til `mbfood.dump` under `~/mbfood-platform/private/` på databasemaskinen.
 
 ### Billig separat backup

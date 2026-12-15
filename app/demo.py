@@ -36,13 +36,13 @@ TRADE = {
 
 
 @contextmanager
-def practice_stock(engine):
-    with engine.connect().execution_options(demo_scale=SCALE) as conn:
+def practice_stock(engine, *, scale=SCALE, today=None):
+    with engine.connect().execution_options(demo_scale=scale, demo_date=today) as conn:
         # Kun forbindelsens egne, midlertidige tabeller er synlige. Ved lukning
         # rulles hele forsøget tilbage, også hvis en handling giver en fejl.
         conn.execute(text("SET LOCAL search_path TO pg_temp"))
         models.metadata.create_all(conn, checkfirst=False)
-        models.seed(conn, scale=SCALE)
+        models.seed(conn, scale=scale, today=today)
         yield conn
 
 

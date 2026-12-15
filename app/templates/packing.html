@@ -1,0 +1,29 @@
+{% macro boxes(n) -%}
+  {{ n }} {{ 'kasse' if n == 1 else 'kasser' }}
+{%- endmacro %}
+
+{% macro expected_packing(quantity, boxes_per_pallet) -%}
+  {%- set full = quantity // boxes_per_pallet -%}
+  {%- set rest = quantity % boxes_per_pallet -%}
+  {%- if not quantity -%}
+    0 paller
+  {%- elif quantity <= boxes_per_pallet -%}
+    1 palle med {{ boxes(quantity) }}
+  {%- elif not rest -%}
+    {{ full }} paller med {{ boxes(boxes_per_pallet) }} hver
+  {%- else -%}
+    {{ full + 1 }} paller · {% if full > 1 %}{{ full }} × {% endif %}{{ boxes_per_pallet }} + {{ rest }} kasser
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro actual_packing(sizes) -%}
+  {# Bevar rækkefølgen, også når medarbejderen har angivet en anden fordeling. #}
+  {%- set sizes = sizes|select|list -%}
+  {%- if not sizes -%}
+    Ingen paller registreret
+  {%- elif sizes[:-1]|unique|list|length <= 1 and sizes[-1] <= sizes[0] -%}
+    {{ expected_packing(sizes|sum, sizes[0]) }}
+  {%- else -%}
+    {{ sizes|length }} paller · {{ sizes|join(' + ') }} kasser
+  {%- endif -%}
+{%- endmacro %}

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import purchasing
 
-ActionName = Literal["buy", "receive", "place", "customer", "sell", "dispatch", "pay", "note"]
+ActionName = Literal["buy", "receive", "place", "customer", "sell", "dispatch", "pay", "note", "request", "decide"]
 Quantity = Annotated[int, Field(strict=True)] | str
 
 
@@ -19,6 +19,8 @@ class Buy(InputFields):
     year: int | None = Field(default=None, description="Året fra forslaget. Et forældet år afvises.")
     month: Quantity = Field(description="Planmåned i det aktuelle kalenderår, fra 1 til 12.")
     quantity: Quantity = Field(description="Det foreslåede køb i kasser. Hent et nyt forslag, hvis det er ændret.")
+    decision: Literal["order", "decline"] | None = Field(default=None, description="Godkend eller afvis AI-forslaget.")
+    delivery_date: str | None = Field(default=None, description="Leveringsdatoen fra den viste prognose.")
 
 
 class Receive(InputFields):
@@ -26,11 +28,14 @@ class Receive(InputFields):
     quantity: Quantity
     lot: str = Field(description="Mærket på kasserne, fx FISK-02. Appen giver partiet et P-nummer.")
     expires_on: str = Field(description="Datoen på partiet i formatet ÅÅÅÅ-MM-DD.")
+    pallet_sizes: list[Annotated[int, Field(strict=True, gt=0)]] | None = Field(
+        default=None, max_length=40, description="Kasser pr. palle, fx [10, 8]. Udelad for standardpakning.")
 
 
 class Place(InputFields):
     lot_id: str
-    location: str = Field(description="Plads på køl eller frost. Køl A3 og køl a3 er samme plads.")
+    location: str | None = Field(default=None, description="Fælles plads til hele partiet, fx Køl A3.")
+    locations: list[str] | None = Field(default=None, description="Alternativt én plads pr. ikke-tom palle i nummerorden.")
     status: Literal["Modtaget", "Klar til salg", "Til kontrol"]
     expires_on: str | None = Field(default=None, description="Kun ved efterregistrering af en manglende dato.")
 
@@ -45,6 +50,27 @@ class Sell(InputFields):
     customer_id: str
     product_id: str
     quantity: Quantity
+    demand_id: str | None = Field(default=None, description="F-nummer ved salg fra en åben forespørgsel.")
+
+
+class RequestStock(InputFields):
+    """Salg og Lageransvarlig sender det samlede behov til Indkøber."""
+
+    product_id: str
+    quantity: Quantity
+    needed_on: str = Field(description="Hvornår skal varen bruges? Skriv ÅÅÅÅ-MM-DD.")
+    customer_id: str | None = Field(default=None, description="Kun Salg kan vælge en kunde.")
+    comment: str | None = Field(default=None, max_length=200)
+
+
+class Decide(InputFields):
+    """Bestil det aktuelle antal eller afvis med decline og forespørgslens F-nummer."""
+
+    demand_id: str
+    decision: Literal["order", "decline", "covered"]
+    accept_late: Literal["1"] | None = Field(default=None, description="Bekræft en senere levering end ønsket.")
+    quantity: Quantity | None = Field(default=None, description="Ved køb bruges proposal.quantity fra F-kortet.")
+    delivery_date: str | None = Field(default=None, description="Ved køb bruges proposal.delivery_date fra F-kortet.")
 
 
 class Dispatch(InputFields):
@@ -68,7 +94,7 @@ class Note(InputFields):
 
 class ActionBody(InputFields):
     request_id: UUID = Field(description="Hver ny handling får et nyt UUID. Brug det samme ved genindsendelse.")
-    fields: Buy | Receive | Place | Customer | Sell | Dispatch | Pay | Note
+    fields: Buy | Receive | Place | Customer | Sell | RequestStock | Dispatch | Pay | Note | Decide
 
 
 # Numrene følger en frisk prøvedatabase. Ved senere gennemspilninger bruges de numre appen giver.
@@ -93,4 +119,10 @@ def action_examples(today):
         "customer": example(7, "customer · Salg opretter en anden kunde", name="Fjordens Køkken"),
         "note": example(8, "note · Salg skriver på kundens kort", card_id="K28475",
                         text="Kunden vil gerne ringes op inden levering."),
+        "request": example(9, "request · Salg eller lager beder om 12 kasser svinekam",
+                           product_id="V10003", quantity=12,
+                           needed_on=purchasing.delivery_date("V10003", today.month, today).isoformat()),
+        "decide": example(10, "decide · Indkøb bestiller de 12 kasser", demand_id="F70002",
+                          decision="order", quantity=12,
+                          delivery_date=purchasing.delivery_date("V10003", today.month, today).isoformat()),
     }

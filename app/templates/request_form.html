@@ -1,0 +1,41 @@
+<section class="panel action" id="ny-forespoergsel">
+  <h2>Ny forespørgsel til Indkøb</h2>
+  <p>Angiv det samlede behov. Indkøberen kan se, hvor mange kasser lageret og planlagte leveringer dækker.</p>
+  <form class="stack" action="/arbejde/request" method="post">
+    {{ inputs(csrf) }}
+    <div class="receipt-fields">
+      <label>Vare
+        <select name="product_id" required>
+          <option value="">Vælg vare</option>
+          {% for v in data.lists.vare %}
+            <option value="{{ v.id }}" data-days="{{ v.lead_days }}">{{ v.title }} · {{ v.available }} ledige kasser · {{ v.lead_days }} dage</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Antal kasser i alt
+        <input type="number" name="quantity" min="1" max="999999" required>
+      </label>
+      <label>Skal bruges den
+        <input type="date" name="needed_on" min="{{ data.today }}" aria-describedby="levering" required>
+      </label>
+    </div>
+    <output id="levering" aria-live="polite"></output>
+    <div class="receipt-fields">
+      {% if role == 'salg' %}
+        <label>Kunde (valgfri)
+          <select name="customer_id">
+            <option value="">Uden kunde</option>
+            {% for customer in data.lists.kunde %}
+              <option value="{{ customer.id }}">{{ customer.title }} · {{ customer.id }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      {% endif %}
+      <label>Besked til Indkøb (valgfri)
+        <input name="comment" maxlength="200" placeholder="Fx ekstra behov før jul">
+      </label>
+    </div>
+    <button class="primary">Send forespørgsel til Indkøb {{ icon('arrow') }}</button>
+  </form>
+  <script defer src="{{ assets['request.js'] }}"></script>
+</section>

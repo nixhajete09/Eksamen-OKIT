@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+{% from 'ui.html' import icon, date_dk, role_banner, route, schedule %}
+{% block title %}Guidet demo · {{ roles[role] }}{% endblock %}
+{% block styles %}<link href="{{ assets['demo.css'] }}" rel="stylesheet">{% endblock %}
+
+{% macro fact(name, value) -%}
+  <div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>
+{%- endmacro %}
+
+{% block body %}
+  {% set fish = data.lists.vare|default([])|selectattr('id','eq','V10001')|first %}
+  {% set buying = role == 'indkoeb' %}
+  {% if buying %}
+    {% set offer = data.plan['items']|selectattr('product_id','eq','V10001')|first %}
+    {% set sales = data.inbox|selectattr('id','eq','F70001')|first %}
+  {% endif %}
+  {% set buttons = {
+    'kunde': 'Send forespørgsel til Indkøb', 'lagerbehov': 'Send forespørgsel til Indkøb',
+    'frist': 'Afvis forespørgslen om svinekam', 'forslag': 'Godkend og bestil 20 kasser',
+    'daekning': 'Bekræft dækning uden nyt køb', 'modtag': 'Gem modtagelse',
+    'placering': 'Gem og giv videre til Salg', 'ordre': 'Opret ordre på 22 kasser',
+    'parti': 'Udlevér 20 fra FISK-02', 'rest': 'Udlevér 2 fra FISK-01',
+    'afstem': 'Markér som betalt', 'slut': 'Start forfra'
+  } %}
+  {{ route(role, sequence, position) }}
+  {{ role_banner(role, 'Trin ' ~ position ~ ' af ' ~ sequence|length ~ ' · ' ~ date_dk(data.today), step.title) }}
+  <div class="demo-context">
+    {% if key in ['lagerbehov', 'frist'] %}
+      <strong>{{ icon('layers') }} Lagerets ønske · 26 kasser svinekam</strong>
+      {% if key == 'frist' %}<span>F70002</span>{% endif %}
+    {% else %}
+      <strong>{{ icon('fish') }} Havnekøkkenet · 22 kasser fiskefilet</strong>
+      <span>{{ {'kunde': 'K28475', 'forslag': 'F70001', 'daekning': 'F70001', 'modtag': 'FISK-02',
+                'placering': 'FISK-02', 'ordre': 'F70001'}.get(key, 'O58330') }}</span>
+    {% endif %}
+  </div>
+  <div class="split demo-work guide-work">
+    <section class="panel">
+      {% if key == 'kunde' %}
+        <h2>{{ icon('users') }} Havnekøkkenet</h2>
+        <p>»Vi skal bruge <strong>22 kasser fiskefilet</strong> den 26. december. Kan I levere?«</p>
+        <dl class="facts">
+          {{ fact('Ledige på lager', fish.available ~ ' kasser') }}
+          {{ fact('Der mangler', (22 - fish.available) ~ ' kasser') }}
+          {{ fact('Leveringstid', fish.lead_days ~ ' dage') }}
+        </dl>
+      {% elif key == 'lagerbehov' %}
+        <h2>{{ icon('layers') }} Ekstra til juleugen</h2>
+        <p>Du mangler <strong>26 kasser svinekam</strong> til den 19. december. Send ønsket, så Indkøber kan tage stilling til fristen.</p>
+      {% elif buying %}
+        <h2>{{ icon('note') }} Forespørgsler</h2>
+        {% if key == 'frist' %}
+          {% set pork = data.inbox|selectattr('id','eq','F70002')|first %}
+          <div class="guide-row current">
+            <strong>{{ icon('role-lager') }} Lageransvarlig · Svinekam</strong>
+            <span>{{ pork.quantity }} kasser · {{ pork.proposal.late_days }} dage for sent</span>
+          </div>
+        {% else %}
+          <div class="guide-row muted">{{ icon('check') }} Svinekam · Afvist</div>
+        {% endif %}
+        <div class="guide-row {{ 'current' if key == 'daekning' }}">
+          <strong>{{ icon('role-salg') }} Salg · Fiskefilet</strong>
+          <span>{{ sales.quantity }} ønsket · {{ 'Behov dækket' if not sales.proposal.quantity else sales.proposal.quantity ~ ' mangler' }}</span>
+        </div>
+        <div class="guide-row {{ 'current' if key == 'forslag' }}">
+          <strong>{{ icon('spark') }} AI-indkøbsassistent · Fiskefilet</strong>
+          <span>{{ offer.quantity ~ ' foreslået' if offer.quantity else offer.incoming ~ ' bestilt · I40002' }}</span>
+        </div>
+      {% elif key == 'modtag' %}
+        {% set purchase = data.lists.indkoeb|selectattr('id','eq','I40002')|first %}
+        <h2>{{ icon('truck') }} Nordhavn Fisk · {{ purchase.id }}</h2>
+        <p>Leveringen er ankommet. Tjek antal, partimærke og dato på kasserne.</p>
+        <dl class="facts">
+          {{ fact('Bestilt', purchase.ordered ~ ' kasser') }}
+          {{ fact('Skal kunne holde til', date_dk(purchase.required_until)) }}
+          {{ fact('Mærke på kasserne', 'FISK-02') }}
+          {{ fact('Udløb på kasserne', '23.01.2027') }}
+        </dl>
+      {% elif key == 'placering' %}
+        {% set lot = data.lists.parti|selectattr('id','eq','P50002')|first %}
+        <h2>{{ icon('layers') }} {{ lot.label }} · {{ lot.id }}</h2>
+        <p>De {{ lot.quantity }} kasser står på to paller. Vælg <strong>Køl A2</strong> til den første og <strong>Køl B3</strong> til den anden. Vælg derefter <strong>Klar til salg</strong>.</p>
+        <dl class="facts">
+          {{ fact('Udløbsdato', date_dk(lot.expires_on)) }}
+          {{ fact('Ledige pladser på køl', data.spaces['Køl']|sum(attribute='free')) }}
+        </dl>
+      {% elif key == 'ordre' %}
+        {% set demand = data.lists.behov|selectattr('id','eq','F70001')|first %}
+        <h2>{{ icon('note') }} Forespørgsel {{ demand.id }}</h2>
+        <dl class="facts">
+          {{ fact('Kundens ønske', demand.quantity ~ ' kasser') }}
+          {{ fact('Ledige nu', fish.available ~ ' kasser') }}
+          {{ fact('Status', demand.status) }}
+        </dl>
+      {% elif key in ('parti', 'rest') %}
+        {% set order = data.lists.ordre|selectattr('id','eq','O58330')|first %}
+        <h2>{{ icon('receipt') }} Ordre {{ order.id }}</h2>
+        <p>{{ order.shipped }} af {{ order.ordered }} kasser udleveret. <strong>{{ order.remaining }} mangler.</strong></p>
+        {% for lot in data.lists.parti if lot.product_id == order.product_id %}
+          <div class="guide-row {{ 'current' if lot.fefo_first }}">
+            <strong>{{ lot.label }} · {{ lot.quantity }} kasser</strong>
+            <span>Udløb {{ date_dk(lot.expires_on) }}{{ ' · Tag herfra' if lot.fefo_first }}</span>
+          </div>
+        {% endfor %}
+      {% else %}
+        {% set order = data.lists.ordre|selectattr('id','eq','O58330')|first %}
+        {% set payment = data.lists.betaling|selectattr('id','eq',order.payment_id)|first %}
+        <h2>{{ icon('card') }} Betaling {{ payment.id }}</h2>
+        <dl class="facts">
+          {{ fact('Kunde', order.customer) }}
+          {{ fact('Ordre', order.id ~ ' · ' ~ order.status) }}
+          {{ fact('Udleveret', order.shipped ~ ' af ' ~ order.ordered ~ ' kasser') }}
+          {{ fact('Beløb', '{:,}'.format(payment.amount_ore // 100)|replace(',', '.') ~ ' kr.') }}
+          {{ fact('Betalingsstatus', payment.status) }}
+        </dl>
+      {% endif %}
+    </section>
+    <section class="panel action">
+      {% if error %}
+        <p class="notice" role="alert">{{ {
+          'kunde': 'Vælg fiskefilet, 22 kasser i alt og den 26.12.2026.',
+          'lagerbehov': 'Vælg svinekam, 26 kasser og den 19.12.2026. Vi vil vise, hvad der sker ved en kort frist.',
+          'modtag': 'Skriv FISK-02, 20 kasser og udløbsdatoen 23.01.2027.',
+          'placering': 'Vælg Køl A2 til palle 1, Køl B3 til palle 2 og status Klar til salg.'
+        }.get(key, 'Åbn trinnet igen, og brug de viste oplysninger.') }}</p>
+      {% endif %}
+      <form class="stack" action="{{ '/logud' if key == 'slut' else '/Guide/' ~ key }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if key in ('kunde', 'lagerbehov') %}
+          <h2>Ny forespørgsel til Indkøb</h2>
+          <label>Vare
+            <select name="product_id" required>
+              {% for v in data.lists.vare %}
+                <option value="{{ v.id }}" data-days="{{ v.lead_days }}" {% if v.id == attempt.get('product_id', step.fields.product_id) %}selected{% endif %}>{{ v.title }} · {{ v.available }} ledige kasser</option>
+              {% endfor %}
+            </select>
+          </label>
+          <div class="receipt-fields">
+            <label>Antal kasser i alt<input name="quantity" type="number" min="1" value="{{ attempt.get('quantity', step.fields.quantity) }}" required></label>
+            <label>Skal bruges den<input name="needed_on" type="date" min="{{ data.today }}" value="{{ attempt.get('needed_on', step.fields.needed_on) }}" required></label>
+          </div>
+          <output id="levering" aria-live="polite"></output>
+          <script defer src="{{ assets['request.js'] }}"></script>
+        {% elif key == 'frist' %}
+          <h2>Svinekam kommer for sent</h2>
+          <p>Lageret skal bruge varen {{ date_dk(pork.needed_on) }}. Med {{ pork.lead_days }} dages levering kan den først være her {{ date_dk(pork.proposal.delivery_date) }}.</p>
+          <p>Vi har aftalt med lageret, at de ikke kan vente de tre ekstra dage.</p>
+        {% elif key == 'forslag' %}
+          <h2>{{ icon('spark') }} Ét køb af fiskefilet er nok</h2>
+          <p>Ud fra ti års simuleret salg forventer assistenten et salg på {{ offer.target }} kasser i december. Vi har {{ offer.stock }}. Køber vi {{ offer.quantity }}, er der også nok til kundens 22.</p>
+          <small>Datoerne er et skøn ud fra det normale salgstempo fra leveringsdagen.</small>
+          {{ schedule(offer) }}
+        {% elif key == 'daekning' %}
+          <h2>{{ icon('check') }} Behov dækket</h2>
+          <p class="demo-sum">{{ offer.stock }} på lager + {{ offer.incoming }} på vej = {{ offer.stock + offer.incoming }} kasser</p>
+          <p>Indkøb I40002 kommer {{ date_dk(sales.proposal.delivery_date) }}. Bekræft, at vi kan levere alle {{ sales.proposal.covered }} kasser til kunden.</p>
+        {% elif key == 'modtag' %}
+          <h2>Modtag leveringen</h2>
+          <div class="receipt-fields">
+            <label>Partimærke<input name="lot" value="{{ attempt.get('lot', '') }}" required maxlength="64"></label>
+            <label>Antal kasser<input name="quantity" type="number" value="{{ attempt.get('quantity', purchase.ordered) }}" min="1" required></label>
+          </div>
+          <label>Udløbsdato på varen<input name="expires_on" type="date" value="{{ attempt.get('expires_on', '') }}" min="{{ purchase.required_until }}" required></label>
+          <small>2 paller med 10 kasser på hver</small>
+        {% elif key == 'placering' %}
+          <h2>Placér FISK-02</h2>
+          <div class="receipt-fields">
+            {% for i in [0, 1] %}
+              <label>Palle {{ i + 1 }} · 10 kasser
+                <select name="locations" required>
+                  <option value="">Vælg plads</option>
+                  {% for s in data.spaces['Køl'] %}
+                    <option value="{{ s.location }}" {% if s.location == attempt.get('locations', [])[i] %}selected{% endif %} {% if not s.free %}disabled{% endif %}>{{ s.location }} · {{ s.free }} ledige</option>
+                  {% endfor %}
+                </select>
+              </label>
+            {% endfor %}
+          </div>
+          <label>Status
+            <select name="status">
+              {% for status in ['Modtaget', 'Til kontrol', 'Klar til salg'] %}
+                <option {% if status == attempt.get('status') %}selected{% endif %}>{{ status }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        {% elif key == 'ordre' %}
+          <h2>Varerne er klar</h2>
+          <p>Brug den oprindelige forespørgsel. Når du opretter ordren, reserverer du de 22 kasser. De forlader først lageret ved udlevering.</p>
+        {% elif key == 'parti' %}
+          <h2>FISK-02 udløber først</h2>
+          <p>Tag 10 kasser fra Køl A2 og 10 fra Køl B3. Vi bruger det parti med kortest holdbarhed først (FEFO).</p>
+        {% elif key == 'rest' %}
+          <h2>FISK-01 · Køl A1</h2>
+          <p>Tag de sidste 2 kasser fra det tidligere parti. Så er hele ordren udleveret, og der er {{ fish.stock - order.remaining }} tilbage på lager.</p>
+        {% elif key == 'afstem' %}
+          <h2>Indbetaling fra Havnekøkkenet</h2>
+          <p class="demo-sum">O58330 · 5.500 kr.</p>
+          <p>Stemmer beløbet og ordrenummeret med betalingen? Tjek, at kunden har fået alle 22 kasser.</p>
+        {% else %}
+          <h2>{{ icon('check') }} Fra forespørgsel til betaling</h2>
+          <p>Vi havde 4 kasser og købte 20. Havnekøkkenet fik 22, og der er 2 tilbage. Kun ét indkøb var nødvendigt.</p>
+          <p>De {{ data.result.shipped }} udleverede kasser tæller med i december. De sidste {{ data.result.stock }} på lager dækker resten af det forventede salg på {{ data.result.target }}.</p>
+          <strong>AI-indkøbsassistent · {{ data.result.quantity }} kasser at bestille</strong>
+        {% endif %}
+        <button class="primary">{{ buttons[key] }} {{ icon('arrow') }}</button>
+      </form>
+    </section>
+  </div>
+  <div class="demo-foot"><small>Øvelsen bruger egne prøvedata. Det fælles lager er uændret.</small></div>
+{% endblock %}

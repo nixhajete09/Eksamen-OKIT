@@ -1,4 +1,5 @@
 {% from 'ui.html' import date_dk %}
+{% from 'packing.html' import boxes, expected_packing %}
 {% set attempt = attempt | default({}) %}
 {% if k == 'indkoeb' and role == 'modtagelse' and item.remaining %}
   <section class="panel action">
@@ -27,11 +28,17 @@
                  {% if item.required_until and not exercise %}min="{{ item.required_until }}"{% endif %} required>
         </label>
       </div>
+      {% if not exercise %}
+        <label>Kasser på hver palle <small class="muted">Lad feltet stå tomt ved normal pakning med op til {{ item.boxes_per_pallet }} kasser pr. palle.
+          Ved en anden fordeling skriver du ét tal pr. palle med komma imellem.</small>
+          <input name="pallet_sizes" placeholder="Fx {{ item.boxes_per_pallet - 1 }}, {{ item.boxes_per_pallet - 1 }}" maxlength="200">
+        </label>
+      {% endif %}
       <button class="primary">Gem modtagelse</button>
     </form>
   </section>
 
-{% elif k == 'parti' and role == 'lager' %}
+{% elif k == 'parti' and role == 'lager' and item.quantity %}
   <section class="panel action">
     {% if item.expired %}
       <h2>Partiet er udløbet</h2>
@@ -42,6 +49,7 @@
     {% elif not exercise and item.status == 'Klar til salg' %}
       <h2>{{ item.title }} er klar til salg</h2>
       {% if item.fefo_first %}<p>Udlevér dette parti først. Det har den tidligste udløbsdato (FEFO).</p>{% endif %}
+      <p class="handoff"><a class="primary" href="/login?rolle=salg">Skift til Salg {{ icon('arrow') }}</a></p>
     {% else %}
       <h2>Placér partiet</h2>
     {% endif %}
@@ -53,12 +61,27 @@
           <input type="date" name="expires_on" required>
         </label>
       {% endif %}
-      <label>Lagerplads
-        <input name="location" value="{{ attempt.get('location', item.location) }}" required maxlength="64">
-        {% if not exercise %}
-          <small class="muted">Vælg en plads på {{ item.storage|lower }}, fx {{ 'Frost B2' if item.storage == 'Frost' else 'Køl A3' }}.</small>
-        {% endif %}
-      </label>
+      {% if exercise %}
+        <label>Lagerplads
+          <input name="location" value="{{ attempt.get('location', item.location) }}" required maxlength="64">
+        </label>
+      {% else %}
+        {% set spaces = data.spaces[item.storage] %}
+        <small class="muted">{{ item.storage }} · {{ spaces|sum(attribute='free') }} ledige pallepladser.
+          Vælg en plads til hver palle. Status gælder hele partiet.</small>
+        {% for p in item.pallets if p.quantity %}
+          <label>Palle {{ p.number }} · {{ boxes(p.quantity) }}
+            <select name="locations"{% if loop.first %} required{% endif %}>
+              <option value="">{{ 'Vælg plads' if loop.first else 'Samme plads som den første palle' }}</option>
+              {% for s in spaces %}
+                <option value="{{ s.location }}"{% if s.location|lower == p.location|lower %} selected{% endif %}>
+                  {{ s.location }} · {{ s.free ~ ' af ' ~ s.capacity ~ ' ledige' if s.free else 'Fyldt' }}
+                </option>
+              {% endfor %}
+            </select>
+          </label>
+        {% endfor %}
+      {% endif %}
       <label>Status
         <select name="status">
           {% set selected = 'Til kontrol' if item.expired else attempt.get('status', item.status) %}
@@ -73,7 +96,10 @@
 
 {% elif k == 'kunde' and role == 'salg' %}
   <section class="panel action">
-    <h2>Opret en salgsordre</h2>
+    <h2>{{ 'Opret en salgsordre' if exercise else 'Hvad ønsker kunden?' }}</h2>
+    {% if not exercise %}
+      <p>Er der for få kasser, kan du bede Indkøb om resten. Varerne reserveres først, når du opretter ordren.</p>
+    {% endif %}
     <form class="stack" action="{{ action_path }}/sell" method="post">
       {{ inputs(csrf) }}
       <input type="hidden" name="customer_id" value="{{ item.id }}">
@@ -81,17 +107,39 @@
         <select required name="product_id">
           {% set product = attempt.get('product_id', 'V10001') if exercise else '' %}
           {% if not exercise %}<option value="">Vælg vare</option>{% endif %}
-          {% for v in data.lists.vare if v.available > 0 %}
-            <option value="{{ v.id }}"{% if v.id == product %} selected{% endif %}>{{ v.title }} · {{ v.available }} ledige kasser</option>
+          {% for v in data.lists.vare if not exercise or v.available > 0 %}
+            <option value="{{ v.id }}" data-available="{{ v.available }}" data-days="{{ v.lead_days }}"{% if v.id == product %} selected{% endif %}>{{ v.title }} · {{ v.available }} ledige kasser{% if not exercise %} · {{ v.lead_days }} dage{% endif %}</option>
           {% endfor %}
         </select>
       </label>
       <label>Antal kasser
-        <input type="number" name="quantity" min="1" value="{{ attempt.get('quantity', '') }}" required>
+        <input type="number" name="quantity" min="1" max="999999" value="{{ attempt.get('quantity', '') }}" required>
       </label>
+      {% if not exercise %}
+        <div data-request-fields>
+          <output class="muted" aria-live="polite"></output>
+          <div class="stack">
+            <label>Skal bruges den
+              <input type="date" name="needed_on" min="{{ data.today }}" aria-describedby="levering">
+            </label>
+            <output id="levering" aria-live="polite"></output>
+            <label>Besked til Indkøb (valgfri)
+              <input name="comment" maxlength="200" placeholder="Fx til en særlig levering">
+            </label>
+          </div>
+        </div>
+      {% endif %}
       <button class="primary">Opret ordre</button>
+      {% if not exercise %}
+        <button class="primary" formaction="/arbejde/request">Send forespørgsel til Indkøb</button>
+        <script defer src="{{ assets['sale.js'] }}"></script>
+        <script defer src="{{ assets['request.js'] }}"></script>
+      {% endif %}
     </form>
   </section>
+
+{% elif k == 'behov' %}
+  {% include 'demand.html' %}
 
 {% elif k == 'ordre' and role == 'salg' and item.remaining %}
   <section class="panel action">
@@ -102,6 +150,14 @@
       <p>Vi vælger partiet med den tidligste udløbsdato (FEFO).</p>
       <p class="pick-lot"><strong>{{ lot.title }} · {{ lot.location }}</strong>
         <span>Udløb {{ date_dk(lot.expires_on) }} · {{ lot.quantity }} {{ 'kasse' if lot.quantity == 1 else 'kasser' }}</span>
+        {% if not exercise %}
+          {% set pick = namespace(left=amount) %}
+          {% for p in lot.pallets if p.quantity and pick.left %}
+            {% set take = [pick.left, p.quantity]|min %}
+            <span>Palle {{ p.number }} · {{ p.location }} · Tag {{ boxes(take) }}</span>
+            {% set pick.left = pick.left - take %}
+          {% endfor %}
+        {% endif %}
       </p>
       {% if amount < item.remaining %}
         <p>Tag {{ amount }} herfra. Efter udleveringen mangler der {{ item.remaining - amount }} på ordren.</p>
@@ -146,6 +202,8 @@
     {% if k == 'indkoeb' and item.remaining %}
       <p>Varemodtageren bruger {{ item.id }} ved rampen og registrerer, hvad der er kommet.</p>
       <a href="/login?next={{ item.path }}">Skift rolle på denne ordre {{ icon('arrow') }}</a>
+    {% elif k == 'parti' and not item.quantity %}
+      <p>Alle kasser er udleveret. Pallepladserne er ledige igen.</p>
     {% elif k == 'parti' and (not item.expires_on or item.expired) %}
       <p>{{ 'Udløbne varer kan ikke udleveres.' if item.expired else 'Lageransvarlig skal først registrere udløbsdatoen på varen.' }}</p>
     {% elif k == 'parti' and item.status == 'Modtaget' %}

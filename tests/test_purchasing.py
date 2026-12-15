@@ -69,13 +69,24 @@ def test_sales_file_rejects_missing_year_duplicate_year_and_negative_counts(tmp_
             purchasing.read_sales(file)
 
 
-def test_planning_separates_new_sales_from_existing_promises_and_held_stock():
+def test_future_planning_separates_new_sales_from_existing_promises_and_held_stock():
     fish = {"id": "V10001", "title": "Fiskefilet", "supplier": "Nordhavn Fisk",
             "stock": 15, "held": 4, "reserved": 3}
-    item = purchasing.plan([fish], {"V10001": 6}, 12, batches={"V10001": [("2027-02-01", 17)]})["items"][0]
+    item = purchasing.plan([fish], {"V10001": 6}, 12, today=date(2026, 11, 1),
+                           batches={"V10001": [("2027-02-01", 17)]})["items"][0]
     assert item["quantity"] == 24 + 3 - (15 - 4) - 6
-    covered = purchasing.plan([fish], {"V10001": 30}, 12, batches={"V10001": [("2027-02-01", 41)]})["items"][0]
+    covered = purchasing.plan([fish], {"V10001": 30}, 12, today=date(2026, 11, 1),
+                              batches={"V10001": [("2027-02-01", 41)]})["items"][0]
     assert covered["quantity"] == 0 and not covered["can_buy"]
+
+
+def test_monthly_forecast_already_includes_firm_orders_and_delivered_boxes():
+    fish = {"id": "V10001", "title": "Fiskefilet", "supplier": "Nordhavn Fisk",
+            "stock": 5, "held": 0, "reserved": 3}
+    for sold, expected in [(0, 19), (7, 12), (26, 0)]:
+        item = purchasing.plan([fish], {}, 12, today=date(2026, 12, 15),
+                               batches={"V10001": [("2027-02-01", 5)]}, shipped={"V10001": sold})["items"][0]
+        assert (item["target"], item["shipped"], item["quantity"]) == (24, sold, expected)
 
 
 def test_demo_fish_last_box_sells_before_expiry():

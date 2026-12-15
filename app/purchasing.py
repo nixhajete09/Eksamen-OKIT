@@ -12,11 +12,12 @@ MONTHS = ("januar", "februar", "marts", "april", "maj", "juni",
           "juli", "august", "september", "oktober", "november", "december")
 YEARS = tuple(range(2016, 2026))
 DEMO_TODAY = date(2026, 11, 19)
+DANISH_TIME = ZoneInfo("Europe/Copenhagen")
 DELIVERY_FILE = Path(__file__).with_name("levering.csv")
 
 
 def today_dk():
-    return datetime.now(ZoneInfo("Europe/Copenhagen")).date()
+    return datetime.now(DANISH_TIME).date()
 
 
 def read_sales(path):
@@ -96,6 +97,26 @@ def delivery_date(code, month, today):
     return max(date(today.year, month, 1), today + lead)
 
 
+def cover_on_date(batches, commitments, quantity, wanted, planned):
+    """Fordel kasser med kortest holdbarhed først. Brug kun leveringer, der er fremme på dagen."""
+    remaining = sorted(batches, key=lambda batch: batch[1])
+    for day, promised in commitments:
+        for index, (arrival, expiry, boxes) in enumerate(remaining):
+            if arrival <= day <= expiry:
+                used = min(promised, boxes)
+                remaining[index] = (arrival, expiry, boxes - used)
+                promised -= used
+                if not promised:
+                    break
+
+    # En eksisterende levering kan nå frem før et nyt køb. Find den første dag med nok kasser.
+    days = {wanted, planned} | {arrival for arrival, _, _ in remaining if wanted < arrival < planned}
+    for day in sorted(days):
+        available = sum(boxes for arrival, expiry, boxes in remaining if arrival <= day <= expiry)
+        if available >= quantity or day == planned:
+            return day, min(quantity, available)
+
+
 def usable_batches(batches, delivery, days, target, reserved):
     """Tag korteste holdbarhed først. To partier kan ikke dække det samme salg."""
     usable = []
@@ -113,11 +134,15 @@ def usable_batches(batches, delivery, days, target, reserved):
     return usable
 
 
-def coverage(batches, delivery, days, target, reserved):
+def coverage(batches, delivery, days, target, reserved, *, shipped=0, current_month=False):
     """Samme behov for nye kasser i appen og ved kontrol af en C5-linje."""
     usable = usable_batches(batches, delivery, days, target, reserved)
     covered = sum(boxes for _, boxes in usable)
-    return usable, covered, max(0, target + reserved - covered)
+    # Denne måneds åbne ordrer er en del af skønnet. I en senere måned
+    # skal kasser lovet til kunder nu stadig trækkes fra det ledige lager.
+    remaining = max(0, target - shipped)
+    demand = max(remaining, reserved) if current_month else remaining + reserved
+    return usable, covered, max(0, demand - covered)
 
 
 def delivery_plan(code, month, today, quantity, target, *, batches=(), reserved=0, delivery=None):
@@ -140,11 +165,12 @@ def delivery_plan(code, month, today, quantity, target, *, batches=(), reserved=
     }
 
 
-def plan(products, incoming, month, *, batches, scale=1, today=None):
-    """Den valgte måneds nye salg skal dækkes ud over det, som er lovet væk."""
+def plan(products, incoming, month, *, batches, scale=1, today=None, shipped=None):
+    """Fratræk månedens udleveringer uden at ændre selve salgsprognosen."""
     if not 1 <= month <= 12:
         raise ValueError("Vælg en måned fra januar til december.")
     today = today or today_dk()
+    shipped = shipped or {}
     items = []
     seasonal_rises = []
     totals = [0] * 12
@@ -165,13 +191,15 @@ def plan(products, incoming, month, *, batches, scale=1, today=None):
             december = model["sales"][-1] if today.year - 1 == YEARS[-1] else models(today.year - 1)[code]["forecast"]
             previous = december[-1] * scale
         on_order = incoming.get(code, 0)
+        sold = shipped.get(code, 0)
         usable, covered, needed = coverage(batches.get(code, ()), delivery_date(code, month, today),
-                                           monthrange(today.year, month)[1], target, product["reserved"])
+                                           monthrange(today.year, month)[1], target, product["reserved"],
+                                           shipped=sold, current_month=month == today.month)
         items.append({
             "product_id": code, "product": product["title"], "supplier": product["supplier"],
             "stock": product["stock"], "reserved": product["reserved"], "held": product["held"],
             "excluded": product["stock"] - product["held"] + on_order - covered,
-            "incoming": on_order, "target": target, "quantity": needed,
+            "incoming": on_order, "target": target, "shipped": sold, "quantity": needed,
             **delivery_plan(code, month, today, needed, target,
                             batches=usable, reserved=product["reserved"]),
             "previous": previous,

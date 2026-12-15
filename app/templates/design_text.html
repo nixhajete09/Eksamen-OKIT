@@ -1,12 +1,12 @@
 {# Hver side forklarer en konkret opgave og den beslutning, der ligger bag. #}
 {% if slide == 'login' %}
   <h2>Hvor starter jeg?</h2>
-  <p>På login kan man følge 200 kasser fiskefilet fra indkøb til betaling. Den guidede demo tager cirka 5–8 minutter.</p>
-  <h3>To tydelige valg</h3>
-  <p>»Start demo som indkøber« åbner en øvelse med egne data. Medarbejderlogin åbner det fælles lager, hvor ændringer bliver gemt.</p>
+  <p>»Start demo som Salg« åbner en øvelse på 5–8 minutter. Havnekøkkenet ønsker 22 kasser fiskefilet. Vi har 4. Salg sender derfor en forespørgsel til Indkøb.</p>
+  <h3>Hvor bliver ændringerne gemt?</h3>
+  <p>Øvelserne bruger prøvedata. Under »Fælles lager« kan kollegerne se og arbejde videre med de ændringer, du gemmer.</p>
   <h3>Hvorfor tilbage til login?</h3>
-  <p>Ved hvert skift ser man, hvem der tager over. På den fælles installation skal næste medarbejder selv logge ind.</p>
-  <p class="look">Vælg »Rolleskift« for at se, hvad varemodtageren får at vide efter indkøbet.</p>
+  <p>Den guidede demo viser automatisk den næste rolle på login. Lokalt vælger man »Fortsæt som …«. På Azure bruger hver medarbejder sin egen kode.</p>
+  <p class="look">De næste fem sider viser rollerne i den separate C5-øvelse. Her henter Indkøber et køb på 200 kasser fra en prøvefil.</p>
 {% elif slide == 'indkoeb' %}
   <h2>Hvorfor købe 200 kasser?</h2>
   <p>Assistenten forventer et salg på 240 kasser fiskefilet i december. Der er 40 ledige på lager. Indkøberen mangler derfor 200.</p>
@@ -17,7 +17,7 @@
   <p class="look">Vælg »Resultat«. De 200 kasser er allerede bestilt i C5. En prøvefil viser, hvordan indkøberen henter købet én gang.</p>
 {% elif slide == 'modtagelse' %}
   <h2>Er det den rigtige levering?</h2>
-  <p>C5-4711/1 står på indkøb I40002. Varemodtageren tjekker følgesedlen fra Nordhavn Fisk og tæller kasserne ved rampen.</p>
+  <p>C5-4711/1 står på indkøb I40002. Varemodtageren sammenligner følgesedlen med de 20 paller med 10 kasser på hver. Fiskefilet har normalt 11 dages leveringstid.</p>
   <h3>Datoen kommer fra varen</h3>
   <p>Medarbejderen registrerer mærket FISK-02, antallet og udløbsdatoen. Datofeltet står tomt fra start, så man tjekker kassen, selv om leverandøren har lovet en dato.</p>
   <h3>Fra skærm til rampe</h3>
@@ -27,7 +27,7 @@
   <h2>Hvor står FISK-02?</h2>
   <p>De 200 nye kasser står ved varemodtagelsen. Lageransvarlig flytter dem til Køl A3 og vælger »Klar til salg«.</p>
   <h3>Plads og status</h3>
-  <p>Partikortet viser datoen og kravet om køl. Det hjælper medarbejderen med at finde en egnet plads. Status fortæller, om kasserne må sælges.</p>
+  <p>Alle 20 paller kan stå på Køl A3 i øvelsen. På fælleslageret viser appen, hvor mange pladser der er ledige. Medarbejderen kan placere pallerne hver for sig.</p>
   <h3>En synlig afslutning</h3>
   <p>Reolen og den gyldne farve følger lagerrollen. Efter registreringen viser siden, at Salg kan tage over.</p>
   <p class="look">Vælg »Resultat«. Salg kan nu reservere fiskefilet. Først ved udlevering vælger appen parti.</p>
@@ -35,7 +35,7 @@
   <h2>Hvornår forlader varerne lageret?</h2>
   <p>Havnekøkkenet vil købe 120 kasser. Kundekortet viser, hvor de 240 ledige kasser kommer fra. Der er 200 i FISK-02 og 40 i FISK-01.</p>
   <h3>Reservér først</h3>
-  <p>På ordre O58330 reserverer Salg 120 kasser. Alle 240 står endnu på lageret, men kun 120 er ledige til andre kunder.</p>
+  <p>På ordre O58330 reserverer Salg 120 kasser. Der er nu 120 ledige til andre kunder. Mangler en vare på fælleslageret, kan Salg sende en forespørgsel direkte til Indkøb fra kundekortet.</p>
   <h3>Hvorfor FISK-02 først?</h3>
   <p>Ved udlevering vælger appen det salgsklare parti, der udløber først (FEFO). Salg ser begge datoer og kan se, hvorfor FISK-02 skal ud først, selv om det kom sidst.</p>
   <p class="look">Den lilla vogn viser rollen. De to handlinger gør forskellen på reservation og udlevering synlig.</p>

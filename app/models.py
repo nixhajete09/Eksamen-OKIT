@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     Date,
@@ -21,9 +22,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import insert
 
+from . import pallets as pallet_stock
 from . import purchasing
 
 metadata = MetaData()
+# Det fiktive salg indgår allerede i åbningsbeholdningen. Også på ældre
+# installationer fik det en teknisk dato ved opstart og er ikke et nyt salg.
+OPENING_ORDER = 58329
 
 
 def primary(start):
@@ -60,6 +65,14 @@ lots = Table(
     Column("received", Integer, CheckConstraint("received > 0"), nullable=False),
     Column("quantity", Integer, CheckConstraint("quantity >= 0 AND quantity <= received"), nullable=False),
 )
+pallets = Table(
+    "mb_pallets", metadata,
+    Column("lot_id", ForeignKey(lots.c.id), primary_key=True),
+    Column("number", Integer, CheckConstraint("number > 0"), primary_key=True),
+    Column("received", Integer, CheckConstraint("received > 0"), nullable=False),
+    Column("quantity", Integer, CheckConstraint("quantity >= 0 AND quantity <= received"), nullable=False),
+    Column("location", String(64), nullable=False),
+)
 orders = Table(
     "mb_sales", metadata, primary(58330),
     Column("customer_id", ForeignKey(customers.c.id), nullable=False),
@@ -67,6 +80,24 @@ orders = Table(
     Column("ordered", Integer, CheckConstraint("ordered > 0"), nullable=False),
     Column("price_ore", Integer, CheckConstraint("price_ore > 0"), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+demands = Table(
+    "mb_demands", metadata, primary(70001),
+    Column("customer_id", ForeignKey(customers.c.id)),
+    Column("source", String(10), nullable=False, server_default="salg"),
+    Column("needed_on", Date),
+    Column("comment", String(200)),
+    Column("forecast_month", Date),
+    Column("covered_on", Date),
+    Column("product_id", ForeignKey(products.c.id), nullable=False),
+    Column("quantity", Integer, CheckConstraint("quantity > 0"), nullable=False),
+    Column("shortage", Integer, CheckConstraint("shortage > 0 AND shortage <= quantity"), nullable=False),
+    Column("purchase_id", ForeignKey(purchases.c.id)),
+    Column("order_id", ForeignKey(orders.c.id)),
+    Column("declined", Boolean, nullable=False, server_default="false"),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Index("mb_one_open_demand", "customer_id", "product_id", unique=True,
+          postgresql_where=text("NOT declined AND order_id IS NULL")),
 )
 shipments = Table(
     "mb_shipments", metadata, primary(2),
@@ -112,11 +143,24 @@ def initialize(engine):
         # Manuelle køb har ingen C5-nøgle. De eksisterende køb bevares.
         conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS mb_purchases_c5 ON mb_purchases (c5_reference)"))
         conn.execute(text("ALTER TABLE mb_lots ADD COLUMN IF NOT EXISTS expires_on date"))
+        # Gamle F-kort kom alle fra Salg. Lager og assistent har ingen kunde.
+        conn.execute(text("""ALTER TABLE mb_demands
+            ALTER COLUMN customer_id DROP NOT NULL,
+            ADD COLUMN IF NOT EXISTS source varchar(10) NOT NULL DEFAULT 'salg',
+            ADD COLUMN IF NOT EXISTS needed_on date,
+            ADD COLUMN IF NOT EXISTS comment varchar(200),
+            ADD COLUMN IF NOT EXISTS forecast_month date,
+            ADD COLUMN IF NOT EXISTS covered_on date"""))
         seed(conn)
 
 
-def seed(conn, *, scale=1):
-    """Øvelsen bruger de samme varer og priser med større mængder."""
+def seed(conn, *, scale=1, today=None):
+    """Øvelsen kan starte på en fast dato uanset den aktuelle kalenderdag."""
+    _seed_trade(conn, scale, today or (purchasing.DEMO_TODAY if scale > 1 else purchasing.today_dk()))
+    pallet_stock.backfill(conn)
+
+
+def _seed_trade(conn, scale, today):
     # Tilføj de nye demovarer også på en installation med køb og historik.
     new_products = insert(products).values([
         {"id": 10003, "name": "Svinekam", "supplier": "Engdal Kød", "price_ore": 45000},
@@ -132,7 +176,6 @@ def seed(conn, *, scale=1):
     ])
     conn.execute(customers.insert().values(id=28475, name="Havnekøkkenet"))
     peas, fish, sold = 12 * scale, 6 * scale, 2 * scale
-    today = purchasing.DEMO_TODAY if scale > 1 else purchasing.today_dk()
     december = purchasing.delivery_plan("V10001", 12, today, 20, 24)
     conn.execute(purchases.insert(), [
         {"id": 40000, "product_id": 10002, "ordered": peas},
@@ -149,7 +192,7 @@ def seed(conn, *, scale=1):
         expires_on=date.fromisoformat(december["expires_on"]) + timedelta(days=7),
     ))
     conn.execute(orders.insert().values(
-        id=58329, customer_id=28475, product_id=10001, ordered=sold, price_ore=25000,
+        id=OPENING_ORDER, customer_id=28475, product_id=10001, ordered=sold, price_ore=25000,
     ))
-    conn.execute(shipments.insert().values(id=1, sale_id=58329, lot_id=50001, quantity=sold))
-    conn.execute(payments.insert().values(id=60001, order_id=58329, amount_ore=25000 * sold, paid_at=func.now()))
+    conn.execute(shipments.insert().values(id=1, sale_id=OPENING_ORDER, lot_id=50001, quantity=sold))
+    conn.execute(payments.insert().values(id=60001, order_id=OPENING_ORDER, amount_ore=25000 * sold, paid_at=func.now()))
