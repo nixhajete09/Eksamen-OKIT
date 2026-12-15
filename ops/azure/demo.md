@@ -1,10 +1,14 @@
 # MB FOOD på Azure · demo på 5–8 minutter
 
-Brug **én computer** til hele demoen. Én person starter og slukker. Skift rolle ved tastaturet, og tast selv jeres rollekoder. Hold koder og private nøgler ude af chatten.
+**[Åbn MB FOOD](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
+
+**Skal du prøve demoen?** Når gruppen har startet begge maskiner, kan du åbne linket i din browser og gå til [trin 2](#2-vis-handlen). Brug samme browser gennem hele øvelsen. Du skal kun bruge rollekoderne, som gruppen deler privat. Stop før login, hvis browseren advarer om certifikatet.
 
 ## 1. Start
 
-Åbn mappen `Eksamen-OKIT` i Codex eller en anden AI med terminaladgang. Kopiér én besked ad gangen.
+Aftal, hvem der starter og slukker. Start først databasen og derefter appen. Vent, til [login](https://mbfood.20-91-193-131.sslip.io/) vises. Grafana er privat og vises fra en computer med SSH-adgang.
+
+Hvis I bruger Codex, så åbn mappen `Eksamen-OKIT` og kopiér én besked ad gangen. Den manuelle vejledning står under **Uden AI** nederst.
 
 **Første gang på en ny computer**
 
@@ -13,16 +17,14 @@ Læs ops/azure/demo.md. Tjek min opsætning uden at starte noget.
 Fortæl kort, hvad der mangler. Vis ingen koder eller nøgler.
 ```
 
-En kopi fra GitHub giver ikke adgang til Azure. Mangler du adgang, så brug en computer, gruppen allerede har gjort klar, eller se **Ny computer** nedenfor.
-
 **Når I er klar**
 
 ```text
 Følg ops/azure/demo.md. Start MB FOOD på Azure.
-Tjek, at appen kan nå databasen. Åbn login og Grafanas indkøbsoversigt i hver sin fane. Vi logger selv ind.
+Åbn login via HTTPS. Hvis denne computer har SSH-adgang, så tjek også forbindelsen til databasen og åbn Grafanas indkøbsoversigt i en anden fane. Vi logger selv ind.
 ```
 
-Hold forbindelsen åben. Hvis AI’en ikke kan åbne browseren, så åbn [login](http://localhost:18200/login) og [Grafana](http://127.0.0.1:13200/d/bi-december) på democomputeren.
+Hvis I viser [Grafana](http://127.0.0.1:13200/d/bi-december), så hold SSH-forbindelsen åben på den computer.
 
 ## 2. Vis handlen
 
@@ -44,17 +46,17 @@ Vælg **Start demo som Salg** og log ind med rollekoden. Tjek, at der står **De
 
 **Vil I vise tavlen?** Log ind som **Varemodtager** under **Fælles lager**. Vis **Dagens leveringer** uden at gemme noget. Log ud igen.
 
-**Slut i [Grafana](http://127.0.0.1:13200/d/bi-december).** Log ind som `indkoeb` med den [særskilte Grafana-kode](README.md#vis-indkøberens-tal). Vis **Bestil først** og **Kasser at bestille**. Sammenlign salgstallene fra 2025 med prognosen, og tjek holdbarheden nederst. Tallene gælder fælleslageret. Øvelserne ændrer dem ikke.
+**Vil I vise indkøbsplanen?** Åbn [Grafana](http://127.0.0.1:13200/d/bi-december) på computeren med SSH-forbindelsen. Log ind som `indkoeb` med den [særskilte Grafana-kode](README.md#vis-indkøberens-tal). Vis **Bestil først** og **Kasser at bestille**. Sammenlign salgstallene fra 2025 med prognosen, og tjek holdbarheden nederst. Tallene gælder fælleslageret. Øvelserne ændrer dem ikke.
 
 ## 3. Sluk
 
-Log ud af Grafana. Hvis kvitteringen stadig er åben, så vælg **Start forfra** for at logge Økonomi ud. Stopper I tidligere, så vælg **Afslut demo** og derefter **Log ud**.
+På kvitteringen vælger I **Start forfra** for at logge Økonomi ud. Stopper I tidligere, så vælg **Afslut demo**. Hvis I lander på fælleslageret efter C5-øvelsen, skal I også vælge **Log ud**. Log ud af Grafana, hvis I har vist det.
 
 Tjek med gruppen, at ingen bruger MB FOOD eller Aeris, som deler appmaskinen. Send først derefter denne besked.
 
 ```text
 Ingen bruger MB FOOD eller Aeris længere. Følg ops/azure/demo.md.
-Luk demoforbindelsen og sluk begge VM’er. Vis deres status fra Azure.
+Luk vores eventuelle SSH-forbindelse og sluk begge VM’er. Vis deres status fra Azure.
 ```
 
 **Begge skal stå som `VM deallocated`** eller **Stopped (deallocated)** i [Azure](https://portal.azure.com/). Det gælder også efter en afbrudt prøve. At lukke browseren eller terminalen slukker ikke maskinerne.
@@ -62,9 +64,9 @@ Luk demoforbindelsen og sluk begge VM’er. Vis deres status fra Azure.
 <details>
 <summary><strong>Ny computer · det aftaler I med gruppen</strong></summary>
 
-- Brug dit eget login til gruppens Azure-abonnement. Din AI skal bruge Azure CLI (`az`) og OpenSSH (`ssh`). Log selv ind med `az login`. Du skal kunne se, starte og slukke begge VM’er. En anden i gruppen kan også styre dem via Azure-portalen.
-- Få den driftsansvarlige til at godkende din **offentlige** SSH-nøgle og det netværk, du skal præsentere fra. Få hjælp til at bekræfte appmaskinens identitet og sætte `mbfood-app` op i `.platform-secrets/azure/ssh_config`. [Se eksemplet for appmaskinen](README.md#første-opsætning-og-ændringer-i-databasen). Du behøver hverken adgang til selve databasen eller Docker på din computer.
-- Aftal, hvem der viser de fem roller. Få hver rollekode privat fra den driftsansvarlige. Test forbindelsen fra det rigtige netværk inden fremlæggelsen.
+- **Vis appen.** Brug en almindelig browser og rollekoderne. Prøv linket fra det netværk, I vil bruge til fremlæggelsen.
+- **Start og sluk.** Den ansvarlige skal have adgang til begge maskiner i Azure. Brug portalen eller Azure CLI (`az`). Log selv ind med `az login`, hvis Codex skal hjælpe.
+- **Vis Grafana eller brug reserveadgangen.** Den ansvarlige skal have OpenSSH (`ssh`) og en godkendt offentlig nøgle og netværksadresse. Få hjælp til at bekræfte appmaskinens identitet og sætte `mbfood-app` op i `.platform-secrets/azure/ssh_config`. [Se eksemplet for appmaskinen](README.md#første-opsætning-og-ændringer-i-databasen).
 
 </details>
 
@@ -72,15 +74,14 @@ Luk demoforbindelsen og sluk begge VM’er. Vis deres status fra Azure.
 <summary><strong>Uden AI · sådan gør du selv i Azure</strong></summary>
 
 1. Log på [Azure](https://portal.azure.com/). Find **Virtual machines** og ressourcegruppen `vm-studiegruppe-linux_group`. Vælg **Start** på `vm-mbfood-db`. Vent på **Running**. Gør det samme for `vm-studiegruppe-linux`.
-2. Åbn en terminal i projektmappen, og kør SSH-linjen nedenfor. Lad terminalen stå åben. Det er normalt, at der ikke kommer mere tekst.
-3. [Tjek forbindelsen](http://localhost:18200/health). Når du ser `{"status":"ok"}`, kan du [åbne login](http://localhost:18200/login) og følge trin 2.
-4. Efter logout trykker du **Ctrl+C** i terminalen. Når begge maskiner er ledige, vælg **Stop** i Azure på appen først og derefter databasen. Opdatér listen, til begge viser **Stopped (deallocated)**.
+2. Åbn [MB FOOD](https://mbfood.20-91-193-131.sslip.io/) og følg [trin 2](#2-vis-handlen). Hvis I også vil vise Grafana, så kør SSH-kommandoen nedenfor i projektmappen og lad terminalen stå åben.
+3. Log ud, og luk en eventuel SSH-forbindelse med **Ctrl+C**. Tjek, at ingen bruger MB FOOD eller Aeris. Vælg **Stop** i Azure på appen først og derefter databasen. Opdatér listen, til begge viser **Stopped (deallocated)**.
 
 ```sh
 ssh -NT -F .platform-secrets/azure/ssh_config -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes -L 127.0.0.1:18200:127.0.0.1:8200 -L 127.0.0.1:13200:127.0.0.1:3200 mbfood-app
 ```
 
-**Hvis login ikke åbner**, vent et minut og prøv forbindelsen igen. Ved adgangsfejl skal den driftsansvarlige hjælpe. Hvis I afbryder, så gå til trin 3 og kontrollér, hvad der stadig kører.
+**Hvis login ikke åbner**, så tjek, at begge maskiner kører, vent et minut og prøv igen. Med SSH-forbindelsen ovenfor kan den ansvarlige [tjekke forbindelsen til databasen](http://localhost:18200/health) og bruge [login via SSH](http://localhost:18200/login) som reserve. Bed den driftsansvarlige [tjekke HTTPS](README.md#tjek-https), før I deler linket igen. Hvis I afbryder, så følg [trin 3](#3-sluk).
 
 </details>
 
@@ -89,7 +90,7 @@ ssh -NT -F .platform-secrets/azure/ssh_config -o ExitOnForwardFailure=yes -o Str
 
 Arbejd fra projektmappen. Følg kun den ønskede handling. Brug den installerede version. Undlad kodeændringer, installation, udgivelse og ændringer af adgang eller netværk. Lad brugeren selv logge ind. Åbn aldrig rollekort, miljøfiler eller private nøgler.
 
-**Tjek** uden at starte noget. Kontrollér `az`, `ssh`, at den private konfigurationsfil findes, og at `mbfood-app` er sat op. Kontrollér Azure-login, abonnement og de to navne nedenfor. Vis kun maskinernes navne og status. Ved forkert abonnement eller manglende adgang, stop og forklar næste skridt. Først ved start kan du bekræfte selve forbindelsen.
+**Tjek** uden at starte noget. Til start og stop kontrollerer du `az`, Azure-login, abonnement og de to maskinnavne nedenfor. Vis kun navne og status. Ved forkert abonnement eller manglende Azure-adgang, stop og forklar næste skridt. Til Grafana og intern kontrol skal du også tjekke `ssh` og opsætningen af `mbfood-app`. Manglende SSH-adgang forhindrer ikke en demo i browseren.
 
 ```sh
 az vm list -d -g vm-studiegruppe-linux_group --query "[].{Navn:name,Status:powerState}" -o table
@@ -102,7 +103,9 @@ az vm start -g vm-studiegruppe-linux_group -n vm-mbfood-db
 az vm start -g vm-studiegruppe-linux_group -n vm-studiegruppe-linux
 ```
 
-Åbn SSH-forbindelsen fra afsnittet **Uden AI** i en terminal, der forbliver åben. Tjek `http://localhost:18200/health` for `{"status":"ok"}` og åbn `http://localhost:18200/login` samt `http://127.0.0.1:13200/d/bi-december`. Ved fejl, oplys hvad der kører, og hjælp brugeren med at slukke det, I har startet. Brug aldrig en ukendt forbindelse på en optaget port.
+Åbn [MB FOOD via HTTPS](https://mbfood.20-91-193-131.sslip.io/) og tjek, at login vises uden certifikatadvarsel. Stop ved en advarsel. Lad brugeren logge ind.
+
+Når intern kontrol eller Grafana er ønsket og SSH er sat op, så åbn forbindelsen fra **Uden AI**. Brug aldrig en ukendt forbindelse på en optaget port. Tjek `http://localhost:18200/health` for `{"status":"ok"}` og åbn [Grafana](http://127.0.0.1:13200/d/bi-december) efter behov. Hold terminalen åben. Oplys hvilke kontroller du kunne gennemføre. Ved fejl, oplys hvad der kører og hjælp brugeren med at slukke det, I har startet.
 
 **Sluk** kræver ingen SSH-adgang. Luk kun jeres egen forbindelse. Tjek abonnement og status igen. Hvis andre stadig bruger en maskine, lad den køre og aftal, hvem der slukker. Når brugeren har bekræftet, at begge er ledige, kør følgende for de maskiner, der endnu ikke er deallokeret.
 

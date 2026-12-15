@@ -2,28 +2,47 @@
 
 **Skal I vise den installerede app?** Følg [den korte guide til start, demo og nedlukning](demo.md). Resten af denne side er til den driftsansvarlige.
 
-Åbn [platformen](http://localhost:18200), [Swagger](http://localhost:18200/docs) eller [Grafana](http://localhost:13200) fra den computer, der har SSH-adgang. De tre adresser går gennem en krypteret forbindelse til Azure. Log ind med en af platformens fem roller. Grafana har separate login til drift og indkøb.
+**[Åbn MB FOOD](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
+
+Når begge maskiner kører, kan alle med linket åbne login, designgennemgangen og Swagger i browseren. Hver af de fem roller har sin egen kode. Grafana og testindbakken kræver en privat forbindelse.
 
 | Virtuel maskine i Sweden Central | Opgave |
 | --- | --- |
-| `vm-studiegruppe-linux` | Kører webappen, Prometheus, Grafana og testindbakken Mailpit i Docker-projektet `mbfood-platform-azure`. Aeris har sine egne containere og bruger de offentlige webporte. MB FOODs porte 8200, 3200 og 8025 lytter på maskinens localhost. |
+| `vm-studiegruppe-linux` | Kører webappen, Prometheus, Grafana og testindbakken Mailpit i Docker-projektet `mbfood-platform-azure`. Caddy deler den offentlige HTTPS-adgang mellem MB FOOD og Aeris ud fra adressen. MB FOODs porte 8200, 3200 og 8025 lytter kun på maskinens localhost. |
 | `vm-mbfood-db` | Kører PostgreSQL med en vedvarende disk. Databasen lytter på maskinens private adresse, port 5432. Dens firewall tillader PostgreSQL og SSH fra appmaskinens private adresse. |
 
-## Åbn forbindelsen fra gruppens computer
+## Start maskinerne
 
-Den private mappe `.platform-secrets/azure` indeholder SSH-konfigurationen og demoens adgangsfiler på den computer, der blev brugt til installationen. Bevar mappen privat. I `rollelogins` ligger én fil pr. rolle med dens navn og kode. Medarbejderen vælger rollen på login-siden. En driftsansvarlig kan genskabe filerne med `./ops/azure/rollekort.sh` og dele den enkelte rolles kode privat med dens bruger. Adgangsfiler og SSH-nøgler hører til på driftscomputerne. Grafanas driftsbruger er `admin`. Dens kode står ved `MBFOOD_GRAFANA_PASSWORD` i den private `app.env`.
-
-Begge maskiner har automatisk nedlukning kl. 00.00 dansk tid. Sluk altid selv efter brug. Hvis maskinerne er stoppet, skal en person med adgang til gruppens Azure-abonnement starte dem. Vent til begge er i gang, før tunnelen åbnes.
+Den ansvarlige starter først databasen og derefter appen. Spring en maskine over, hvis den allerede kører. Begge har automatisk nedlukning kl. 00.00 dansk tid. [Sluk altid selv efter brug](demo.md#3-sluk).
 
 ```sh
 az vm start -g vm-studiegruppe-linux_group -n vm-mbfood-db
 az vm start -g vm-studiegruppe-linux_group -n vm-studiegruppe-linux
+```
+
+## Tjek HTTPS
+
+**Ved almindelig start** åbner du [MB FOOD](https://mbfood.20-91-193-131.sslip.io/) i browseren. Stop ved en certifikatadvarsel. Vælg **Start demo som Salg** og prøv skiftet til Lageransvarlig med prøvedata.
+
+**Hvis Docker har genskabt webcontaineren** ved fx en opdatering eller en tilbageførsel, skal den driftsansvarlige først køre `~/mbfood-platform/private/https/web.sh https` på gruppens appmaskine. Hjælperen ligger på maskinen uden for Git og kobler den aktive version til Caddy igen. Gentag derefter browserprøven.
+
+**Hvis Caddy er genskabt**, så kontrollér også MB FOODs værtsnavn og forbindelsen til webappen på Docker-netværket `mbfood-https`. Bevar Aeris’ opsætning og prøv begge adresser.
+
+Adressen afhænger af den faste offentlige IP og navneopslaget hos `sslip.io`. Stop med at dele linket, inden IP-adressen frigives. Ved ændring af IP skal værtsnavnet i Caddy, appens opsætning og de delte links opdateres.
+
+## Åbn forbindelsen fra gruppens computer
+
+Brug SSH til Grafana, Mailpit og intern kontrol. Den private mappe `.platform-secrets/azure` på driftscomputeren indeholder SSH-opsætningen og adgangsfilerne. I `rollelogins` ligger ét kort pr. rolle. Den driftsansvarlige kan genskabe kortene med `./ops/azure/rollekort.sh` og dele hver kode privat. Grafanas driftsbruger er `admin`. Dens kode står ved `MBFOOD_GRAFANA_PASSWORD` i den private `app.env`.
+
+```sh
 ssh -NT -F .platform-secrets/azure/ssh_config -o ExitOnForwardFailure=yes \
   -L 127.0.0.1:18200:127.0.0.1:8200 -L 127.0.0.1:13200:127.0.0.1:3200 \
   -L 127.0.0.1:18025:127.0.0.1:8025 mbfood-app
 ```
 
-Lad terminalen være åben under demonstrationen. Ctrl+C lukker forbindelsen. Hvis adressen allerede er i brug, kan tunnelen være åben i forvejen. Åbn først platformen i browseren.
+Hold terminalen åben. **Ctrl+C** lukker forbindelsen. Hvis en port er optaget, skal I først bekræfte, hvilken forbindelse der bruger den.
+
+[Det interne tjek](http://localhost:18200/health) viser `{"status":"ok"}`, når appen kan nå databasen. Caddy holder `/health` og `/metrics` private. Tjek derfor altid det offentlige login separat. [Login via SSH](http://localhost:18200/login) kan bruges som reserve.
 
 ## Vis indkøberens tal
 
@@ -75,7 +94,7 @@ Et alternativ er en privat lagerkonto i Azure Blob Storage. Med [Microsofts list
 
 - **Del.** Giv hver medarbejder sit eget rollekort via en privat kanal. Hold koder, nøgler og billeder af dem ude af GitHub, chat og rapport.
 - **Skift.** Hvis en kode er delt for bredt, så lav en ny i en adgangskodeadministrator. Ret kun den valgte `MBFOOD_PASSWORD_…` i driftscomputerens private `app.env` og i `~/mbfood-platform/private/settings.env` på appmaskinen. Ved mistanke om misbrug skal den driftsansvarlige også skifte `MBFOOD_SESSION_KEY` begge steder. Det logger alle ud ved genstart.
-- **Tag i brug.** Opdatér kun webappen med kommandoen nedenfor på appmaskinen. Kør så `./ops/azure/rollekort.sh` på driftscomputeren, prøv den nye kode på login-siden og udskift det gamle rollekort.
+- **Tag i brug.** På gruppens appmaskine bruger du [HTTPS-hjælperen](#tjek-https) til at opdatere webappen. Kommandoen nedenfor gælder kun installationer uden Caddy. Kør så `./ops/azure/rollekort.sh` på driftscomputeren, prøv den nye kode på login-siden og udskift det gamle rollekort.
 
 ```sh
 cd ~/mbfood-platform/aktiv
@@ -96,7 +115,7 @@ Gør dette én gang efter godkendelse af udgivelsen. Nyinstallationer får koder
 
 1. **Vælg version.** Se, at gruppen har godkendt ændringen, og at den ønskede [CD-kørsel](https://github.com/nixhajete09/Eksamen-OKIT/actions/workflows/udgiv-platformen.yml) er grøn. Brug normalt `main`. Et versionsmærke som `v0.0.0-rc.47.2` kan bruges til en aftalt prøve.
 2. **Kopiér kommandoen.** Kør `git fetch origin --tags` i projektmappen, hvis du mangler versionen. Kopiér hele linjen med `./ops/azure/installer.sh app` fra GitHubs **Summary**. Kør den på gruppens driftscomputer. GitHub har allerede udfyldt de to numre, der identificerer koden og Docker-pakken.
-3. **Tjek resultatet.** Vent på beskeden om, at appen svarer og har forbindelse til databasen. Prøv login, åbn en ordre og sammenlign lagertallet i Grafana med tallet før skiftet. Skriv version og resultat på udgivelsens kort.
+3. **Tjek resultatet.** Vent på beskeden om, at appen svarer og har forbindelse til databasen. [Tjek HTTPS efter skiftet](#tjek-https), åbn en ordre og sammenlign lagertallet i Grafana med tallet før skiftet. Skriv version og resultat på udgivelsens kort.
 
 Ved både installation og rollback tjekker scriptet, at hurtiglogin er slået fra. En gæst skal logge ind. Salg skal kunne se kunde K28475, mens Lager skal afvises. Gentag prøven uden at skifte version med `./ops/azure/installer.sh tjek`.
 
@@ -114,7 +133,7 @@ Hvis opstarten, forbindelsen til databasen eller adgangsprøven fejler ved versi
 ./ops/azure/installer.sh rollback
 ```
 
-Kontrollér bagefter version, login og lager igen. Den tidligere app ligger på maskinen, så rollback kan gennemføres uden at hente noget fra GitHub. `aktiv` og `forrige` bytter plads ved et vellykket skift. En gentagelse af selve installationen med samme version bevarer muligheden for at gå tilbage.
+Kontrollér bagefter version, [HTTPS og rolleskift](#tjek-https) samt lager igen. Den tidligere app ligger på maskinen, så rollback kan gennemføres uden at hente noget fra GitHub. `aktiv` og `forrige` bytter plads ved et vellykket skift. En gentagelse af selve installationen med samme version bevarer muligheden for at gå tilbage.
 
 **Rollback gælder appen.** Nye handler, ændringer i tabeller og rettigheder bliver i databasen. Tjek derfor altid, at den gamle app kan læse den nye database. Tag en sikkerhedskopi før ændringer i databasen.
 
@@ -122,7 +141,7 @@ Kontrollér bagefter version, login og lager igen. Den tidligere app ligger på 
 
 På appmaskinen bruger vi Linux på AMD64, Docker med containerd og Docker Compose. Begge maskiner skal have en SSH-bruger, der kan køre Docker via `sudo -n`. Appmaskinen skal kunne hente pakken fra GitHub Container Registry. SSH-konfigurationen har navnene `mbfood-app` og `mbfood-db`. DB-forbindelsen går via appmaskinen med `ProxyJump mbfood-app`. Gruppens nøgler opbevares på medarbejderens computer. Ved ny opsætning skal SSH-værternes offentlige nøgler bekræftes via Azure-kontrolplanet, og appens SSH-regel skal gælde den pågældende medarbejders adresse.
 
-På en ny driftscomputer kan en godkendt driftsansvarlig oprette `.platform-secrets/azure/ssh_config` med følgende to værter. Indsæt egne godkendte brugernavne, de faktiske hostnavne og stier til egne nøgler. Til en almindelig demonstration behøver kollegaen kun adgang til appmaskinen og sin rolle.
+På en ny driftscomputer kan en godkendt driftsansvarlig oprette `.platform-secrets/azure/ssh_config` med følgende to værter. Indsæt egne godkendte brugernavne, de faktiske hostnavne og stier til egne nøgler. En gæst, der kun skal prøve appen, skal blot have HTTPS-linket og sin rollekode.
 
 ```sshconfig
 Host mbfood-app
@@ -172,5 +191,7 @@ Ved næste start køres de to Azure-startkommandoer ovenfor og dernæst følgend
 ```sh
 ssh -F .platform-secrets/azure/ssh_config mbfood-app 'cd ~/mbfood-platform/aktiv && sudo -n docker compose -p mbfood-platform-azure --env-file ../../private/settings.env --env-file image.env -f compose.app.yaml up -d --no-build --wait'
 ```
+
+[Tjek HTTPS og rolleskift](#tjek-https) efter den manuelle start.
 
 Studieabonnementet betaler for VM-kørsel og lagring. Deallokering stopper beregningstaksten for VM’en, mens disken bevares og fortsat kan koste penge. Gruppemedlemmer, der skal åbne deres egen tunnel, skal have deres egen godkendte offentlige SSH-nøgle og en begrænset SSH-regel fra deres arbejdsplads. Fordel den relevante approlle separat. [Microsofts forklaring af VM-tilstande og fakturering](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing)

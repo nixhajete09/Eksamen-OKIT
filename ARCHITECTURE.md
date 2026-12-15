@@ -118,7 +118,23 @@ Ved første start opretter appen tabellen `mb_history` ved siden af de eksistere
 
 ## Hvor kører det?
 
-Lokalt starter Docker app, database, Prometheus og Grafana. På Azure kører appen og monitoreringen på gruppens app-VM. PostgreSQL kører på en særskilt VM og tilgås over det private net. Swagger har adresse `/docs` på appen. Prometheus henter tællere gennem et beskyttet opslag, og Grafana viser målingerne. Drift og antal kasser kan følges uden at give Grafana adgang til kunde- og betalingskortene.
+På Azure går browseren til [MB FOOD](https://mbfood.20-91-193-131.sslip.io/) via HTTPS. På den delte appmaskine tager Caddy imod den krypterede forbindelse og bruger adressen til at sende besøgende til den rigtige app. MB FOOD og Aeris har hver sit navn.
+
+```mermaid
+flowchart LR
+   B[Browser] -->|HTTPS| C
+   subgraph Appmaskine
+      C[Caddy] --> A[MB FOOD]
+      G[Grafana]
+   end
+   A -->|Privat net| D[(PostgreSQL på databasemaskinen)]
+   G -->|Læser indkøbstal| D
+   M[Gruppens computer] -->|Privat SSH-forbindelse| G
+```
+
+Begge maskiner skal køre. [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) og [Swagger](https://mbfood.20-91-193-131.sslip.io/docs) kan åbnes i browseren. Medarbejderen logger ind med sin rollekode for at arbejde i appen. Databasen, Grafana og testindbakken er private.
+
+Lokalt starter Docker tjenesterne på samme computer. Prometheus henter målinger gennem et beskyttet opslag. Grafana viser driften og læser indkøbstal fra fælleslageret uden at få adgang til kunde- og betalingskortene.
 
 Ved et minuts manglende kontakt sender Grafana en mail til Mailpit på appmaskinen. Mailpit er en lokal testindbakke. Den sender intet videre, så vi kan demonstrere både fejl og normal drift uden en ekstern mailtjeneste. Et stop af hele appmaskinen kræver overvågning udefra.
 
