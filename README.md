@@ -2,7 +2,19 @@
 
 Havnekøkkenet vil købe 22 kasser fiskefilet. MB FOOD har kun 4. Følg fem medarbejdere, der sammen sørger for, at kunden får sine varer, og at MB FOOD får sin betaling.
 
-[Systemkort](docs/systemkort.svg) · [Arkitektur](ARCHITECTURE.md) · [Azure-demo](ops/azure/demo.md) · [Test og drift](docs/drift.md) · [AI-deklaration](docs/ai-deklaration.md)
+**[Åbn MB FOOD på Azure](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
+
+Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo.md). Vælg **Start demo som Salg** og brug rollens kode. Du kan åbne appen i en almindelig browser uden SSH. Grafana kræver en [privat forbindelse](ops/azure/README.md#vis-indkøberens-tal).
+
+## Hvad vil du prøve?
+
+| Vælg på login | Hvilke tal ser du? |
+| --- | --- |
+| **Start demo som Salg** | Kunden ønsker 22 kasser. Vi har 4 og mangler 18. Assistenten forventer et samlet salg på 24 i december, så vi køber 20. Efter leveringen er der 2 tilbage. |
+| **Prøv C5-import** | I en separat øvelse henter du et køb på 200 kasser fra en prøvefil. Kunden køber 120. De 80 tilbage i det nye parti og de 40 fra før giver 120 på lager i alt. |
+| **Fælles lager** | Her gemmes ændringerne. Grafana viser indkøbsbehovet ud fra de fælles tal. De to øvelser bruger egne prøvedata og ændrer hverken lageret eller Grafana. |
+
+[Følg demoen trin for trin](#fra-forespørgsel-til-betaling) · [Systemkort](docs/systemkort.svg) · [Arkitektur](ARCHITECTURE.md) · [Test og drift](docs/drift.md) · [AI-deklaration](docs/ai-deklaration.md)
 
 ## Start lokalt
 
@@ -12,13 +24,7 @@ Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3, 
 ./ops/start.sh
 ```
 
-Åbn [MB FOOD](http://127.0.0.1:8200/login), og vælg **Start demo som Salg**. Lokalt kan du skifte rolle med ét klik. På Azure bruger hver rolle sin egen kode. [Sådan starter og slukker gruppen Azure](ops/azure/demo.md).
-
-| Vælg på login | Hvad sker der med tallene? |
-| --- | --- |
-| **Start demo som Salg** | Følg kundens forespørgsel til betaling. Øvelsen bruger egne prøvedata. |
-| **Prøv C5-import** | I en separat øvelse henter du et køb på 200 kasser fra en prøvefil. Også her kan du øve uden at ændre fælleslageret. |
-| **Fælles lager** | Handlinger gemmes. Varemodtageren ser dagens leveringer, og Grafana viser indkøbsbehovet. Følg tallene på dine egne kort. |
+Åbn [MB FOOD på din computer](http://127.0.0.1:8200/login), og vælg **Start demo som Salg**. Lokalt kan du skifte rolle med ét klik.
 
 <details>
 <summary>Se startsiden og kvitteringen fra C5-øvelsen</summary>
@@ -29,9 +35,9 @@ Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3, 
 
 </details>
 
-## Fra forespørgsel til betaling på 5–8 minutter
+## Fra forespørgsel til betaling
 
-Øvelsen starter den 15. december 2026. Når du er færdig med en rolle, viser login automatisk den næste. Lokalt vælger du **Fortsæt som …**. På Azure logger den næste medarbejder ind med sin rollekode.
+Øvelsen tager **5–8 minutter** og starter den 15. december 2026. Når du er færdig med en rolle, viser login automatisk den næste. Lokalt vælger du **Fortsæt som …**. På Azure logger den næste medarbejder ind med sin rollekode.
 
 | Rolle | Det gør du i øvelsen |
 | --- | --- |
@@ -45,9 +51,11 @@ Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3, 
 
 Nu er 22 af månedens forventede 24 kasser udleveret. Der er 2 tilbage på lager, så assistenten foreslår intet nyt køb af fiskefilet. Vælg **Start forfra** for at vende tilbage til login.
 
-**Vis indkøbsplanen.** Åbn [Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue. Log ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i din lokale `.env.platform`. Vis **Bestil først** og **Kasser at bestille**. Tallene er uændrede efter øvelsen, fordi Grafana læser fra fælleslageret.
+**Vis indkøbsplanen.** På Azure følger du [guiden til privat adgang](ops/azure/README.md#vis-indkøberens-tal). Lokalt åbner du [Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue og logger ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i din lokale `.env.platform`. Vis **Bestil først** og **Kasser at bestille**.
 
 ## Prøv fælleslageret
+
+De direkte links nedenfor åbner den lokale app. På Azure finder du de samme sider via menuen og søgefeltet.
 
 - **Bed om en vare.** Vælg **Salg** eller **Lageransvarlig**. Under [Forespørgsler](http://127.0.0.1:8200/Forespoergsler) kan du angive vare, samlet antal og ønskedato. Appen viser den tidligste levering. Salg kan også starte på kundens kort.
 - **Godkend et køb.** Som **Indkøber** ser du ønsker fra begge roller og forslag fra AI-indkøbsassistenten under **Forespørgsler**. Vælg **Gennemgå** for at tjekke datoer og bestille det, der mangler. [Prøv hele forløbet](docs/faelles-lager.md#når-kunden-ønsker-mere-end-vi-har).
