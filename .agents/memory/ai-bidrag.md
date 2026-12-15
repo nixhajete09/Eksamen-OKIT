@@ -123,3 +123,7 @@ De 104 lokale prøver dækkede blandt andet rollegrænser, udløbsdatoer, forsin
 Codex gjorde det tydeligt, når flere spørger om samme vare, viste forsinkelser i dage og tilføjede et rolleskift fra lager til salg. Indkøbsassistenten tager nu højde for månedens udleveringer og åbne ordrer. I den nye guidede demo skifter fem medarbejdere rolle gennem syv trin. C5 kan stadig prøves separat.
 
 Alle 111 automatiske prøver bestod lokalt. Codex gennemførte øvelsen i Brave ved 1280 × 720 og 390 × 844 samt det almindelige flow på et separat prøvelager. Ét køb på 20 kasser og de 4 på lager dækkede kundens 22. Betalingen var på 5.500 kr. De 2 resterende kasser dækkede resten af decembers prognose. Browserprøven målte ikke en menneskelig fremlæggelse.
+
+## Adgang til demoen fra en browser
+
+Codex opdaterede README, arkitekturen og Azure-guiderne. Den guidede handel, C5-øvelsen og fælleslageret har hver deres tal. Vejledningen bygger på HTTPS-prøven den 15. december 2026. Vi kontrollerede links, diagrammer og de lokale sider, og alle 111 automatiske prøver bestod. Azure-maskinerne forblev slukket under dokumentationsarbejdet.
