@@ -81,7 +81,7 @@ Vi simulerer en eksport fra Microsoft Dynamics C5 med en CSV-fil. Brug kun opdig
 
 ## Hvad bestiller vi først?
 
-1. Åbn [Indkøb til december i Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue. Log ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i den lokale `.env.platform`.
+1. Åbn [Indkøb til december i Grafana](http://127.0.0.1:3200/d/bi-december). Log ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i den lokale `.env.platform`.
 2. Før købet viser Grafana **159 kasser** i regneeksemplet. Grafana viser den tidligste bestillingsfrist først. Her har alle tre varer samme frist. Fiskefilet står øverst, fordi den har længst leveringstid.
 3. Har du allerede gemt C5-købet på 20 kasser, så gå til trin 4. Ellers kan du åbne [decemberplanen i MBflow](http://127.0.0.1:8200/?maaned=12), vælge **Se datoer** ved fiskefilet og bestille de 20 kasser.
 4. Vent op til 15 sekunder. Nu er der **139 kasser** tilbage at bestille, og **Oksekød (halal)** står først. En levering tæller kun med i beregningen, hvis den kan nå frem og blive solgt inden udløb.

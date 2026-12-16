@@ -156,6 +156,8 @@ Begge maskiner skal køre. [Design og UI](https://mbfood.20-91-193-131.sslip.io/
 
 Lokalt starter Docker tjenesterne på samme computer. Prometheus henter målinger gennem et beskyttet opslag. Grafana viser driften og læser indkøbstal fra fælleslageret uden at få adgang til kunde- og betalingskortene.
 
-Ved et minuts manglende kontakt sender Grafana en mail til Mailpit på appmaskinen. Mailpit er en lokal testindbakke. Den sender intet videre, så vi kan demonstrere både fejl og normal drift uden en ekstern mailtjeneste. Et stop af hele appmaskinen kræver overvågning udefra.
+Prometheus kan se, om appen svarer. Appen oplyser separat, om den kan læse lageret i PostgreSQL. Hvis appen er utilgængelig, er databasens status ukendt. Hastighed og trafik beregnes ud fra tællere uden kundeoplysninger.
+
+Efter et minut uden svar fra appen eller databasen sender Grafana en mail til Mailpit på appmaskinen. Mailpit er en lokal testindbakke. Den sender intet videre, så vi kan demonstrere både fejl og normal drift uden en ekstern mailtjeneste. Et stop af hele appmaskinen kræver overvågning udefra.
 
 [Start lokalt](README.md) · [Installér og kontrollér de to VM’er](ops/azure/README.md)

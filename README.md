@@ -18,7 +18,7 @@ Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo
 | --- | --- |
 | **Start demo som Salg** | Kunden ønsker 22 kasser. Vi har 4 og mangler 18. Assistenten forventer et samlet salg på 24 i december, så vi køber 20. Efter leveringen er der 2 tilbage. |
 | **Prøv C5-import** | I en separat øvelse henter du et køb på 200 kasser fra en prøvefil. Kunden køber 120. De 80 tilbage i det nye parti og de 40 fra før giver 120 på lager i alt. |
-| **Fælles lager** | Her gemmes ændringerne. Grafana viser indkøbsbehovet ud fra de fælles tal. De to øvelser bruger egne prøvedata og ændrer hverken lageret eller Grafana. |
+| **Fælles lager** | Her gemmes ændringerne. Indkøbsplanen i Grafana bruger de fælles tal. De to øvelser giver aktivitet på driftstavlen, men ændrer hverken lageret eller indkøbsplanen. |
 
 **Hvilke varer kan vi købe?** Fiskefilet, grønne ærter, oksekød (halal) og kylling (halal). MBflow tjekker, at varenummer, vare og leverandør passer sammen i [det godkendte prøvesortiment](docs/faelles-lager.md#hvilke-varer-kan-vi-købe). Halalstatus er en del af prøvedataene. Vi kontrollerer ingen faktiske certifikater.
 
@@ -75,7 +75,16 @@ Nu er 22 af månedens forventede 24 kasser udleveret. Der er 2 tilbage på lager
 
 **Hvorfor skal vi tjekke kundens dato?** Forestil dig, at du pakker den 16. december til en kunde, der skal bruge varen den 18. Et parti med udløb den 17. kan stadig bruges til et direkte salg i dag. Til denne ordre vælger MBflow partiet med udløb den 19. [Se prøverne af udleveringen](tests/test_demands.py).
 
-**Vis indkøbsplanen.** På Azure følger du [guiden til privat adgang](ops/azure/README.md#vis-indkøberens-tal). Lokalt åbner du [Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue og logger ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i din lokale `.env.platform`. Vis **Bestil først** og **Kasser at bestille**.
+### Vis Grafana i to faner
+
+Begge links åbner den samme lokale Grafana. Behold `127.0.0.1` i den ene fane og `localhost` i den anden, så browseren husker de to login hver for sig.
+
+| Åbn | Log ind som | Vis |
+| --- | --- | --- |
+| [Indkøb til december](http://127.0.0.1:3200/d/bi-december) | `indkoeb` | Hvilke varer skal vi bestille først, og hvor mange kasser mangler vi? |
+| [Platformens drift](http://localhost:3200/d/mbfood-drift/platformens-drift) | `admin` | Svarer appen og databasen? Tjek [svartid, aktivitet og alarmer](docs/drift.md#hvad-gør-vi-hvis-en-side-ikke-svarer). |
+
+Find koderne i din lokale `.env.platform` under `MBFOOD_BI_PASSWORD` og `MBFOOD_GRAFANA_PASSWORD`. Indkøberen har kun læseadgang til indkøbsplanen. På Azure følger du [guiden til privat adgang](ops/azure/README.md#vis-indkøberens-tal).
 
 ## Prøv fælleslageret
 

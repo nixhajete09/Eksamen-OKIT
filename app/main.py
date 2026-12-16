@@ -131,17 +131,19 @@ def create_app(engine=None):
     hosts = ["127.0.0.1", "localhost", "testserver", "web"] + os.getenv("MBFOOD_HOSTS", "").split(",")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[h.strip() for h in hosts if h.strip()])
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
-    counters = {"requests": 0, "errors": 0}
+    counters = {"requests": 0, "errors": 0, "request_duration_seconds": 0.0}
     attempts = {}
     lock = Lock()
 
     @app.middleware("http")
     async def observe(request, call_next):
+        started = monotonic()
+        path = request.url.path
         # Sidste stop før webserveren. Hold følsomme oplysninger ude af loggen, også ved ukendte fejl.
         try:
             today = purchasing.today_dk()
-            if today != app.state.plan_date:
-                # Også den almindelige driftsmåling kan være dagens første besøg.
+            if path != "/metrics" and today != app.state.plan_date:
+                # /health kan starte dagens plan. /metrics skal kunne svare selv ved databasefejl.
                 await run_in_threadpool(backend.refresh_december, app.state.db)
                 examples.update(action_examples(today))
                 app.openapi_schema = None
@@ -152,12 +154,15 @@ def create_app(engine=None):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["X-Frame-Options"] = "DENY"
-        if not request.url.path.startswith("/static/"):
+        if not path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"
-        if request.url.path not in ("/metrics", "/health"):
+        if path not in ("/metrics", "/health") and not path.startswith("/static/"):
+            # Mål appens tid frem til svaret er klar, uden netværkstid og automatiske tjek.
+            duration = monotonic() - started
             with lock:
                 counters["requests"] += 1
                 counters["errors"] += int(response.status_code >= 500)
+                counters["request_duration_seconds"] += duration
         return response
 
     def verify_login(request, role, password):
@@ -267,7 +272,12 @@ def create_app(engine=None):
         if not token or not secrets.compare_digest(request.headers.get("authorization", "").encode(),
                                                   ("Bearer " + token).encode()):
             raise HTTPException(403, "Målingerne er forbeholdt driftskontoen.")
-        totals = backend.metrics(app.state.db)
+        try:
+            totals = backend.metrics(app.state.db)
+            totals["database_up"] = 1
+        except (DBAPIError, PoolTimeout):
+            # Manglende kontakt er ikke det samme som et tomt lager.
+            totals = {"database_up": 0}
         with lock:
             counts = dict(counters)
         lines = [f"mbfood_http_{k}_total {v}" for k, v in counts.items()]

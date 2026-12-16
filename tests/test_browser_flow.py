@@ -118,6 +118,34 @@ def test_request_on_customer_card_and_two_separate_pallet_locations(client, db, 
     assert "Palle 1 · Køl B3 · Tag 8 kasser" in order.text and "Palle 2 · Køl C1 · Tag 10 kasser" in order.text
 
 
+def test_metrics_count_app_traffic_and_time_without_counting_probes_or_files(client, monkeypatch):
+    monkeypatch.setenv("MBFOOD_METRICS_TOKEN", "test-token")
+
+    def read_metrics():
+        response = client.get("/metrics", headers={"Authorization": "Bearer test-token"})
+        assert response.status_code == 200
+        return {name: float(value) for name, value in map(str.split, response.text.splitlines())}
+
+    initial = read_metrics()
+    assert initial["mbfood_database_up"] == 1
+    assert initial["mbfood_lagerkasser"] == 16
+    assert initial["mbfood_http_requests_total"] == initial["mbfood_http_request_duration_seconds_total"] == 0
+    assert client.get("/metrics").status_code == 403
+    assert client.get("/health").status_code == 200
+    assert client.get("/static/platform.css").status_code == 200
+    assert read_metrics() == initial
+
+    assert client.get("/login").status_code == 200
+    first = read_metrics()
+    assert first["mbfood_http_requests_total"] == 1
+    assert first["mbfood_http_request_duration_seconds_total"] > 0
+    assert client.get("/docs").status_code == 200
+    second = read_metrics()
+    assert second["mbfood_http_requests_total"] == 2
+    assert second["mbfood_http_request_duration_seconds_total"] > first["mbfood_http_request_duration_seconds_total"]
+    assert second["mbfood_http_errors_total"] == 0
+
+
 def test_database_outage_has_a_safe_error_number_and_recovers(client, db, monkeypatch, caplog):
     def offline():
         raise OperationalError("SELECT privat", {"kode": "hemmelig"}, Exception("intern fejltekst"))
@@ -142,16 +170,25 @@ def test_database_outage_has_a_safe_error_number_and_recovers(client, db, monkey
         assert post.status_code == 503 and "Tjek historikken" in post.text
         exercise = client.post("/Demo/sell", data={"csrf": note["csrf"], "product_id": "V10001", "quantity": "120"})
         assert exercise.status_code == 503 and "Tjek historikken" not in exercise.text
+        # Ved midnat skal appen fortsat kunne fortælle Prometheus, at databasen er nede.
+        outage.setattr(purchasing, "today_dk", lambda: date(2026, 12, 14))
         assert client.get("/health").status_code == 503
         assert client.get("/metrics").status_code == 403
-        assert client.get("/metrics", headers=headers).status_code == 503
+        metrics = client.get("/metrics", headers=headers)
+        assert metrics.status_code == 200
+        assert "mbfood_database_up 0\n" in metrics.text
+        assert "mbfood_lagerkasser" not in metrics.text
+        assert "mbfood_http_errors_total 4\n" in metrics.text
         for value in ("K28475", "hemmelig", "privat", "intern fejltekst", "test-token", "for-test-only", note["csrf"]):
-            assert value not in caplog.text + card.text + search.text + post.text
+            assert value not in caplog.text + card.text + search.text + post.text + metrics.text
 
     assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/Kunder/K28475").status_code == 200
     # Kortet, søgningen, noten og øvelsen tæller. Driftsmålingerne må ikke tælle sig selv med.
-    assert "mbfood_http_errors_total 4\n" in client.get("/metrics", headers=headers).text
+    recovered = client.get("/metrics", headers=headers)
+    assert "mbfood_http_errors_total 4\n" in recovered.text
+    assert "mbfood_database_up 1\n" in recovered.text
+    assert "mbfood_lagerkasser 16\n" in recovered.text
 
 
 def test_unexpected_error_is_not_reported_as_database_outage(client, monkeypatch, caplog):

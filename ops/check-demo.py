@@ -70,6 +70,8 @@ def check_purchasing(year, items, *, boxes, first):
     assert [org["role"] for org in orgs] == ["Viewer"]
     assert not buyer("/api/user")["isGrafanaAdmin"]
     assert [source["uid"] for source in buyer("/api/datasources")] == ["bi-indkoeb"]
+    assert [page["uid"] for page in buyer("/api/search?type=dash-db")] == ["bi-december"]
+    denied(lambda: buyer("/api/dashboards/uid/mbfood-drift"), 404)
     namespace = f'org-{orgs[0]["orgId"]}'
     path = f"/apis/dashboard.grafana.app/v1/namespaces/{namespace}/dashboards/bi-december"
     denied(lambda: request(grafana + path), 401)
@@ -104,13 +106,17 @@ def check_monitor(expected_stock):
     alarm = grafana_api("/api/v1/provisioning/alert-rules/mbfood-kontakt")
     assert not alarm["isPaused"] and alarm["for"] == "1m"
     assert alarm["notification_settings"]["receiver"] == "MB FOOD drift"
+    assert alarm["annotations"]["__dashboardUid__"] == "mbfood-drift"
+    assert "mbfood_database_up" in alarm["data"][0]["model"]["expr"]
     dashboards = {
         "mbfood-lager": ("Lager og handel", "/d/mbfood-drift/platformens-drift", {
             "Kasser på lager": expected_stock, "Åbne indkøbsordrer": 0,
             "Åbne salgsordrer": 0, "Ubetalte ordrer": 0,
         }),
         "mbfood-drift": ("Platformens drift", "/d/mbfood-lager/lager-og-handel", {
-            "Kan MBflow svare?": 1, "Serverfejl de sidste 15 minutter": 0,
+            "Kan MBflow svare?": 1, "Kan appen læse databasen?": 1,
+            "Gns. svartid · 5 min.": None, "Serverfejl de sidste 15 minutter": 0,
+            "Aktivitet i MBflow": None, "Driftsalarm": None, "Hvornår var der kontakt?": 1,
         }),
     }
     queries = []
@@ -118,33 +124,44 @@ def check_monitor(expected_stock):
         path = "/api/dashboards/uid/" + uid
         denied(lambda path=path: request(grafana + path), 401)
         dashboard = grafana_api(path)["dashboard"]
-        assert dashboard["title"] == title and len(dashboard["panels"]) == len(expected)
+        assert dashboard["title"] == title
+        assert {panel["title"] for panel in dashboard["panels"]} == set(expected)
         assert any(link["url"] == other_dashboard for link in dashboard["links"])
         for panel in dashboard["panels"]:
-            if uid == "mbfood-drift":
+            name = panel["title"]
+            if name == "Driftsalarm":
+                assert panel["type"] == "alertlist" and panel["options"]["dashboardAlerts"]
+                continue
+            if name == "Hvornår var der kontakt?":
+                assert panel["type"] == "state-timeline"
+                assert [t["legendFormat"] for t in panel["targets"]] == ["MBflow", "Database"]
+            if name == "Kan MBflow svare?":
                 states = panel["fieldConfig"]["defaults"]["mappings"][0]["options"]
-                assert states["-1"]["text"] == "Ingen data"
-                if panel["title"] == "Kan MBflow svare?":
-                    assert states["0"]["color"] == states["2"]["color"] == "red"
-                    assert states["1"]["color"] == "green"
-            expression = panel["targets"][0]["expr"]
-            queries.append((expected[panel["title"]], quote(expression)))
+                assert states["0"]["color"] == "red" and states["1"]["color"] == "green"
+            for target in panel["targets"]:
+                queries.append((name, expected[name], quote(target["expr"])))
 
-    # Serverfejl over tid kræver to målinger fra Prometheus. Vent også på den sidste handel.
+    # Giv Prometheus tid til at se handlen og måle en ny forespørgsel i appen.
     deadline = time.monotonic() + 80
+    missing = []
     while time.monotonic() < deadline:
-        actual = []
+        request(web + "/login")
+        missing = []
         try:
-            for _, query in queries:
+            for name, value, query in queries:
                 result = grafana_api("/api/datasources/proxy/uid/mbfood-prom/api/v1/query?query=" + query)
                 rows = result["data"]["result"]
-                actual.append(float(rows[0]["value"][1]) if rows else None)
-            if actual == [value for value, _ in queries]:
+                actual = float(rows[0]["value"][1]) if rows else None
+                # Svartid og aktivitet varierer. Vi forventer trafik under prøven.
+                matches = actual is not None and actual > 0 if value is None else actual == value
+                if not matches:
+                    missing.append(name)
+            if not missing:
                 return
         except (HTTPError, URLError):
-            pass
+            missing.append("Grafana eller Prometheus")
         time.sleep(2)
-    raise RuntimeError("Grafana fik ikke de forventede seks lager- og driftstal.")
+    raise RuntimeError("Tjek målingerne i Grafana for " + ", ".join(missing))
 
 
 def main():
