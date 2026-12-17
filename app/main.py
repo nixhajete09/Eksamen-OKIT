@@ -131,17 +131,19 @@ def create_app(engine=None):
     hosts = ["127.0.0.1", "localhost", "testserver", "web"] + os.getenv("MBFOOD_HOSTS", "").split(",")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[h.strip() for h in hosts if h.strip()])
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
-    counters = {"requests": 0, "errors": 0}
+    counters = {"requests": 0, "errors": 0, "request_duration_seconds": 0.0}
     attempts = {}
     lock = Lock()
 
     @app.middleware("http")
     async def observe(request, call_next):
+        started = monotonic()
+        path = request.url.path
         # Sidste stop før webserveren. Hold følsomme oplysninger ude af loggen, også ved ukendte fejl.
         try:
             today = purchasing.today_dk()
-            if today != app.state.plan_date:
-                # Også den almindelige driftsmåling kan være dagens første besøg.
+            if path != "/metrics" and today != app.state.plan_date:
+                # /health kan starte dagens plan. /metrics skal kunne svare selv ved databasefejl.
                 await run_in_threadpool(backend.refresh_december, app.state.db)
                 examples.update(action_examples(today))
                 app.openapi_schema = None
@@ -152,12 +154,15 @@ def create_app(engine=None):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["X-Frame-Options"] = "DENY"
-        if not request.url.path.startswith("/static/"):
+        if not path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"
-        if request.url.path not in ("/metrics", "/health"):
+        if path not in ("/metrics", "/health") and not path.startswith("/static/"):
+            # Mål appens tid frem til svaret er klar, uden netværkstid og automatiske tjek.
+            duration = monotonic() - started
             with lock:
                 counters["requests"] += 1
                 counters["errors"] += int(response.status_code >= 500)
+                counters["request_duration_seconds"] += duration
         return response
 
     def verify_login(request, role, password):
@@ -267,7 +272,12 @@ def create_app(engine=None):
         if not token or not secrets.compare_digest(request.headers.get("authorization", "").encode(),
                                                   ("Bearer " + token).encode()):
             raise HTTPException(403, "Målingerne er forbeholdt driftskontoen.")
-        totals = backend.metrics(app.state.db)
+        try:
+            totals = backend.metrics(app.state.db)
+            totals["database_up"] = 1
+        except (DBAPIError, PoolTimeout):
+            # Manglende kontakt er ikke det samme som et tomt lager.
+            totals = {"database_up": 0}
         with lock:
             counts = dict(counters)
         lines = [f"mbfood_http_{k}_total {v}" for k, v in counts.items()]
@@ -281,7 +291,9 @@ def create_app(engine=None):
     @app.get("/api/indkoebsforslag", tags=["Indkøb"], summary="Se forventet salg og indkøbsforslag",
              description="Kun for indkøberen. Prognosen bygger på 10 års simuleret salg. "
                          "MBflow tillader kun kød fra demoens godkendte halal-sortiment. "
-                         "Brug product_id, year, month og quantity til at godkende et køb med buy.")
+                         "Brug product_id, year, month og quantity til at godkende et køb med buy. "
+                         "Ved åbne indkøb i check_orders skal du først tjekke dem med leverandøren. "
+                         "Send derefter check_reference som checked_orders, hvis et nyt køb stadig er nødvendigt.")
     def proposals(maaned: int = Query(12, ge=1, le=12, description="Måned i det aktuelle kalenderår"),
                   role: str = Depends(api_role)):
         return backend.purchase_plan(app.state.db, role, maaned)
@@ -431,7 +443,7 @@ def create_app(engine=None):
         return PlainTextResponse(c5_example(oevelse), media_type="text/csv",
                                  headers={"Content-Disposition": "attachment; filename=MBflow-c5.csv"})
 
-    def check_orders(role, lines, exercise, expected_dates):
+    def check_orders(role, lines, exercise, expected_dates, checked):
         if exercise:
             if lines != [demo.C5_SAMPLE]:
                 raise backend.Problem(422, "Brug øvelsens prøvefil med 200 kasser fiskefilet fra Nordhavn Fisk.")
@@ -440,7 +452,8 @@ def create_app(engine=None):
             with demo.practice_stock(app.state.db) as conn:
                 return backend.c5_orders(conn, role, lines)
         with app.state.db.begin() as conn:
-            return backend.c5_orders(conn, role, lines, save=expected_dates is not None, expected_dates=expected_dates)
+            return backend.c5_orders(conn, role, lines, save=expected_dates is not None,
+                                     expected_dates=expected_dates, checked=checked)
 
     @app.post("/C5/vis", include_in_schema=False)
     @app.post("/C5/godkend", include_in_schema=False)
@@ -455,6 +468,7 @@ def create_app(engine=None):
             async with request.form(max_files=1, max_fields=4, max_part_size=32768) as form:
                 csrf = form.get("csrf", "")
                 verify_form(request, csrf)
+                checked = form.get("checked_orders") == "1"
                 expected_dates = None
                 if save:
                     content, expected_dates = security.open_preview(str(form.get("visning", "")), csrf, oevelse)
@@ -466,7 +480,7 @@ def create_app(engine=None):
                         raise ValueError("Vælg en CSV-fil eller brug prøvefilen.")
                     content = await file.read(c5.MAX_BYTES + 1)
             lines = c5.read(content)
-            result = await run_in_threadpool(check_orders, role, lines, oevelse, expected_dates)
+            result = await run_in_threadpool(check_orders, role, lines, oevelse, expected_dates, checked)
         except ValueError as exc:
             return page(request, "c5.html", getattr(exc, "status", 422), active="c5", exercise=oevelse, error=str(exc))
         if oevelse and save:

@@ -22,6 +22,26 @@
   {{ (value|string).split('-')|reverse|join('.') if value else 'Mangler dato' }}
 {%- endmacro %}
 
+{% macro check_open(plan) -%}
+  {% if plan.check_orders %}
+    <div class="order-check">
+      <strong>Undgå dobbeltkøb</strong>
+      {% for order in plan.check_orders %}
+        <div><a href="/Indkoeb/{{ order.id }}">{{ order.id }}</a> · {{ order.remaining }}
+          {{ 'kasse' if order.remaining == 1 else 'kasser' }} · {{ order.reason }}</div>
+      {% endfor %}
+      Disse kasser tæller ikke med. Afklar dem med leverandøren først.
+    </div>
+  {% endif %}
+{%- endmacro %}
+
+{% macro confirm_check(reference) -%}
+  {% if reference %}
+    <label class="late-confirm"><input type="checkbox" required name="checked_orders" value="{{ reference }}">
+      Jeg har tjekket de åbne indkøb. Der er brug for dette køb.</label>
+  {% endif %}
+{%- endmacro %}
+
 {% macro schedule(plan) -%}
   <dl class="shipment-dates">
     <div><dt>Bestil senest</dt><dd>{{ date_dk(plan.order_by) }}</dd></div>
@@ -104,7 +124,7 @@
               </td>
               <td>
                 {{ status_tag(i) }}
-                {% if i.kind == 'parti' and i.fefo_first %}<small class="lot-info">Udlevér først</small>{% endif %}
+                {% if i.kind == 'parti' and i.fefo_first %}<small class="lot-info">Udløber først</small>{% endif %}
               </td>
               <td>
                 <a class="arrow" href="{{ i.path }}" aria-label="Åbn {{ i.id }}">{{ icon('arrow') }}</a>

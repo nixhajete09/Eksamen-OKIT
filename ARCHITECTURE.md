@@ -2,7 +2,7 @@
 
 **Indkøbs-, salgs- og lagerplatform** for MB FOOD · **Fra indkøb til levering**
 
-MBflow samler de fem roller i én FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gemmer handlen. Ét køb kan blive modtaget ad flere omgange. Hver modtagelse opretter et parti. Salgsordren reserverer kasser af en vare. MBflow vælger det salgsklare parti, der udløber først. Når Salg bekræfter udleveringen, trækkes kasserne fra lageret. Betalingen hører til salgsordren og kan registreres efter fuld udlevering.
+MBflow samler de fem roller i én FastAPI-app. Jinja2 bygger siderne, og PostgreSQL gemmer handlen. Ét køb kan blive modtaget ad flere omgange. Hver modtagelse opretter et parti. Salgsordren reserverer kasser af en vare. Blandt de salgsklare partier, der holder længe nok til kunden, vælger MBflow det med tidligst udløb. Når Salg bekræfter udleveringen, trækkes kasserne fra lageret. Betalingen hører til salgsordren og kan registreres efter fuld udlevering.
 
 ```mermaid
 flowchart LR
@@ -45,6 +45,8 @@ I C5-øvelsen godkender indkøberen linjen `C5-4711/1`. Varemodtageren kan følg
 - **Salgsordren styrer betalingen.** Ordren samler reglerne for restantal, beløb og betaling. Den er derfor indgangen til aggregatet. Efter 3 af 8 kasser mangler der 5, og Økonomi må vente.
 - **Betaling registreret er en domænehændelse.** Første registrering giver én besked på hvert af kortene for betaling, ordre og kunde. [Appen](app/backend.py) gemmer betalingen og historikken sammen. Hvis det ene fejler, rulles begge dele tilbage.
 
+Se [klasserne, datamodellen og et opslag i PostgreSQL](docs/beslutningsgrundlag.md#fra-kode-til-database).
+
 ## Hvad sker der, hvis der mangler en vare?
 
 Salg og Lageransvarlig sender hver deres ønsker til Indkøber. En forespørgsel får et F-nummer. Kun Salg kan vælge en kunde. Indkøber ser varen, antal, ønskedato og besked. Kundens navn og priser bliver hos Salg. Der kan være én åben forespørgsel pr. kunde og vare.
@@ -81,7 +83,15 @@ Vi regner kun med kasser, der når frem til salgsstart og kan sælges inden udl�
 
 **Hvordan klarede modellen sig?** Vi trænede på 2016–2024 og [holdt hele 2025 ude af træningen](https://otexts.com/fpp3/toolbox.html). De 48 skøn for 2025 ramte i gennemsnit 1,42 kasser ved siden af pr. vare pr. måned. Hvis vi blot gentog samme måned i 2024, var fejlen 2,67. Vi tog den absolutte forskel hver gang, så for høje og for lave skøn ikke udlignede hinanden. Til selve forslagene bruger vi alle ti år og fører tendensen frem til det aktuelle danske kalenderår.
 
-**Hvad kan vi ikke konkludere?** Resultatet siger noget om demodataene. Inden drift skal modellen afprøves på MB FOODs egne salgstal. Vi bruger den lovede leveringsdato, indtil vi modtager varen. Når vi skifter måned, sammenligner vi forskellige behov med samme lager. Vi beregner ingen daglige udsving, og vi fremskriver ikke forbruget mellem måneder. Er fristen passeret, kan en decemberbestilling først blive leveret i januar. Planåret er stadig det år, forslaget gælder. Nye handler på det fælles lager ændrer ikke træningsfilen.
+**Holder resultatet over flere år?** På [fem årlige prøver](docs/beslutningsgrundlag.md) med i alt 240 skøn blev den gennemsnitlige fejl 1,72 mod 2,40 kasser. Prøven fra 2025 indgår i de fem.
+
+**Hvad kan vi ikke konkludere?** Resultatet siger noget om demodataene. Inden drift skal modellen afprøves på MB FOODs egne salgstal. Når vi skifter måned, sammenligner vi forskellige behov med samme lager. Vi beregner ingen daglige udsving, og vi fremskriver ikke forbruget mellem måneder. Er fristen passeret, kan en decemberbestilling først blive leveret i januar. Planåret er stadig det år, forslaget gælder. Nye handler på det fælles lager ændrer ikke træningsfilen.
+
+## Hvad hvis leveringen er usikker?
+
+Indkøbsassistenten, forespørgsler og C5 bruger samme regel i [`supply`](app/purchasing.py). Vi udelader en åben rest fra dækningen, når en leverings- eller udløbsdato mangler, levering er forsinket, eller udløb ligger før levering. Indkøberen ser restantal, årsag og link til indkøbet. I Grafana viser **Uafklaret** hvor mange af de bestilte kasser det gælder.
+
+En ny bestilling af varen kræver så en aktiv bekræftelse. Via API'et sender Indkøber forslagets `check_reference` som `checked_orders` ved `buy` eller `decide`. Ved C5-import er tjekket knyttet til den signerede forhåndsvisning. Serveren genberegner forslaget under skrivelåsen. Ændres de uafklarede I-numre, restantal eller årsager, skal Indkøber gennemgå det igen. Appen gemmer bekræftelsen i det nye indkøbs historik. Den kan ikke kontrollere samtalen med leverandøren.
 
 ## Kan varen holde længe nok?
 
@@ -89,7 +99,11 @@ Modellen skønner salget. Assistenten fordeler det jævnt over måneden og tæll
 
 Indkøberen kan kun bestille, når datoen rækker. Varemodtageren sammenligner med mærkningen. Ved forsinkelse flyttes kravet lige så mange dage. Lageret skal vælge en plads til køl eller frost. Systemet kontrollerer pladsens navn. Den fysiske opbevaring skal medarbejderen selv tjekke.
 
-Vi bruger **FEFO**. Blandt salgsklare partier med kasser tilbage går det med tidligst udløb først. Ved samme dato går det først registrerede parti først. Udløbsdagen tæller med i øvelsen og på fælleslageret. Udløbne partier, varer til kontrol og partier uden dato bliver på lagerkortet, men kan ikke sælges. Serveren kontrollerer dette igen ved udlevering.
+**Hvilket parti skal Salg tage?** Ved direkte salg gælder plukdagen. Ved en ordre fra en forespørgsel sammenligner [`_pick`](app/backend.py) også med kundens ønskedato, en bekræftet dækningsdato og en eventuel tilknyttet indkøbsordres leveringsdato. Den seneste dato bliver kravet til holdbarhed. Vi henter datoerne fra de tilknyttede kort, så ordren ikke har sin egen kopi.
+
+Vi bruger **FEFO**. Blandt salgsklare partier med kasser tilbage, der holder til og med den krævede dato, går det med tidligst udløb først. Ved samme dato går det først registrerede parti først. Partier uden dato eller til kontrol kan ikke sælges.
+
+Ordrekort og server bruger samme regel. Serveren tjekker igen ved hver deludlevering. Hvis resten af det valgte parti sættes til kontrol, kan Salg kun fortsætte med et andet egnet parti. Ellers afventer ordren. [Prøver i PostgreSQL](tests/test_demands.py)
 
 ## Hvor får Grafana indkøbstallene fra?
 
@@ -142,6 +156,8 @@ Begge maskiner skal køre. [Design og UI](https://mbfood.20-91-193-131.sslip.io/
 
 Lokalt starter Docker tjenesterne på samme computer. Prometheus henter målinger gennem et beskyttet opslag. Grafana viser driften og læser indkøbstal fra fælleslageret uden at få adgang til kunde- og betalingskortene.
 
-Ved et minuts manglende kontakt sender Grafana en mail til Mailpit på appmaskinen. Mailpit er en lokal testindbakke. Den sender intet videre, så vi kan demonstrere både fejl og normal drift uden en ekstern mailtjeneste. Et stop af hele appmaskinen kræver overvågning udefra.
+Prometheus kan se, om appen svarer. Appen oplyser separat, om den kan læse lageret i PostgreSQL. Hvis appen er utilgængelig, er databasens status ukendt. Hastighed og trafik beregnes ud fra tællere uden kundeoplysninger.
+
+Efter et minut uden svar fra appen eller databasen sender Grafana en mail til Mailpit på appmaskinen. Mailpit er en lokal testindbakke. Den sender intet videre, så vi kan demonstrere både fejl og normal drift uden en ekstern mailtjeneste. Et stop af hele appmaskinen kræver overvågning udefra.
 
 [Start lokalt](README.md) · [Installér og kontrollér de to VM’er](ops/azure/README.md)

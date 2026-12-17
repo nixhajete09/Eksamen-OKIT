@@ -36,6 +36,7 @@
               </span>
               <span><strong>{{ item.title }}</strong>
                 <small>{{ boxes(plan.quantity) ~ ' foreslået' if ai else boxes(item.quantity) ~ ' ønsket' }}</small>
+                {% if plan.quantity and plan.unconfirmed %}<small>Afklar {{ boxes(plan.unconfirmed) }} først</small>{% endif %}
                 {% if item.also_from %}<small class="also-from">Også fra {{ item.also_from }}</small>{% endif %}
               </span>
               <span>{{ 'Levering' if ai else 'Skal bruges' }} {{ date_dk(item.needed_on or plan.delivery_date) }}
@@ -61,7 +62,7 @@
               {% if ai %}
                 <p>Assistenten forventer et salg på <strong>{{ boxes(plan.target) }}</strong> i {{ months[plan_month - 1] }} ud fra ti års simuleret salg.
                   {% if plan.shipped %}Vi har allerede udleveret {{ boxes(plan.shipped) }} i {{ months[plan_month - 1] }}.{% endif %}
-                  Der er {{ plan.stock }} på lager og {{ plan.incoming }} på vej.
+                  Der er {{ plan.stock }} på lager og {{ plan.incoming }} bestilt.
                   Forslaget tager højde for reservationer, levering og holdbarhed.</p>
                 <p><a href="/?maaned={{ plan_month }}#suggestions">Se beregningen for {{ months[plan_month - 1] }}</a></p>
               {% else %}

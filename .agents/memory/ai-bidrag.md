@@ -2,6 +2,18 @@
 
 Gruppen bruger Codex til kode, prøver, vejledning og Kanban. Gruppemedlemmerne står for beslutninger, egen afprøvning og godkendelser.
 
+## Holder varen til kundens dato?
+
+På eksamensgrenen viste [to nye prøver](../../tests/test_demands.py) fejlen ved tidligt pluk. Salg plukkede 16. december til en kunde med behov den 18. Ordren foreslog partiet med udløb den 17., og serveren accepterede det. Codex samlede valget af parti i [`_pick`](../../app/backend.py). Derefter bestod begge prøver. Med syv ekstra kontroller bestod alle 130 lokale tests.
+
+Codex gentog de to øvelser i Brave. På det isolerede fælleslager faldt forslaget i Grafana fra 159 til 139 kasser efter indkøbet af fiskefilet. En særskilt ordre på fem kasser oksekød blev udleveret ad to gange. Efter de første to kom resten af partiet til kontrol. Ordren ventede, indtil et nyt parti kunne levere de sidste tre.
+
+## Uafklarede indkøb og kontrol af prognosen
+
+På den selvstændige eksamensgren tilføjede Codex en fælles leveringskontrol til indkøbsforslag, forespørgsler og C5. Codex udvidede Grafana, skrev [prøven over fem år](../../ops/evaluer_prognose.py) og [beskrev resultaterne](../../docs/beslutningsgrundlag.md).
+
+I en isoleret lokal installation bestod 121 automatiske tests og en gendannelse af en sikkerhedskopi. Codex gennemførte begge øvelser i Brave med egne prøvekonti. En supplerende prøve med 26 kasser uden leveringsdato viste en advarsel i MBflow og Grafana. Prøverne gælder denne gren. Der er ikke udgivet en ny version på Azure.
+
 ## Start demoen og find en gemt handel
 
 I forbindelse med [gruppens gennemgang i #32](https://github.com/nixhajete09/Eksamen-OKIT/issues/32) forkortede Codex forsiden og samlede eksemplerne om [fælleslageret](../../docs/faelles-lager.md) og [driften](../../docs/drift.md) i hver sin vejledning.
@@ -133,3 +145,9 @@ Codex opdaterede README, arkitekturen og Azure-guiderne. Den guidede handel, C5-
 Codex opdaterede navn, vejledninger, skærmbilleder og demovarer i [opgave #100](https://github.com/nixhajete09/Eksamen-OKIT/issues/100). MB FOOD er virksomheden. MBflow tjekker varenummer, navn og leverandør ved nye køb. De to kødvarer er oksekød og kylling fra en fiktiv halal-leverandør. Halalstatus er en del af prøvedataene. Tidligere handler beholder deres oprindelige varer.
 
 Alle 116 automatiske prøver bestod lokalt. Prøverne dækker blandt andet en udgået vare, et ændret varenavn og en forkert leverandør. Codex gennemførte den guidede handel i Brave ved 1366 og 390 pixels i bredden samt C5-øvelsen med de fem roller. Kunden fik 22 kasser fiskefilet i den guidede handel. Økonomi registrerede 5.500 kr., og der var 2 kasser tilbage.
+
+## Lokal overvågning af MBflow
+
+Den 16. december 2026 udvidede Codex [Platformens drift](../../docs/drift.md) med separat status for app og database, svartid, trafik, historik og alarmstatus. På eksamensgrenen bestod alle 131 tests lokalt. Vi afprøvede også handlen og gendannede en sikkerhedskopi i en testdatabase. Indkøberen kunne læse indkøbsplanen og blev afvist på driftstavlen.
+
+I en isoleret kopi stoppede vi først databasen og derefter appen. Ved databasefejlen svarede appen stadig på målingen. Da appen var stoppet, viste databasen »Ukendt«. Mailpit modtog en alarm og en ny mail om normal drift for hver prøve. Det fælles lager og Azure blev ikke brugt til fejlprøverne.

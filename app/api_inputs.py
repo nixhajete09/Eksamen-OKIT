@@ -8,6 +8,10 @@ from . import purchasing
 
 ActionName = Literal["buy", "receive", "place", "customer", "sell", "dispatch", "pay", "note", "request", "decide"]
 Quantity = Annotated[int, Field(strict=True)] | str
+CheckedOrders = Annotated[str, Field(
+    pattern="^[0-9a-f]{64}$",
+    description="Kun ved usikre leveringer. Tjek dem først, og brug så check_reference fra forslaget.",
+)]
 
 
 class InputFields(BaseModel):
@@ -16,6 +20,7 @@ class InputFields(BaseModel):
 
 class Buy(InputFields):
     product_id: str
+    checked_orders: CheckedOrders | None = None
     year: int | None = Field(default=None, description="Året fra forslaget. Et forældet år afvises.")
     month: Quantity = Field(description="Planmåned i det aktuelle kalenderår, fra 1 til 12.")
     quantity: Quantity = Field(description="Det foreslåede køb i kasser. Hent et nyt forslag, hvis det er ændret.")
@@ -67,6 +72,7 @@ class Decide(InputFields):
     """Bestil det aktuelle antal eller afvis med decline og forespørgslens F-nummer."""
 
     demand_id: str
+    checked_orders: CheckedOrders | None = None
     decision: Literal["order", "decline", "covered"]
     accept_late: Literal["1"] | None = Field(default=None, description="Bekræft en senere levering end ønsket.")
     quantity: Quantity | None = Field(default=None, description="Ved køb bruges proposal.quantity fra F-kortet.")
@@ -74,7 +80,7 @@ class Decide(InputFields):
 
 
 class Dispatch(InputFields):
-    """Udlevér fra det salgsklare parti, der udløber først."""
+    """Brug ordrens next_lot_id. Partiet skal holde til og med required_until."""
 
     order_id: str
     lot_id: str

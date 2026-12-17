@@ -93,13 +93,14 @@
           {{ fact('Status', demand.status) }}
         </dl>
       {% elif key in ('parti', 'rest') %}
-        {% set order = data.lists.ordre|selectattr('id','eq','O58330')|first %}
+        {% set order = data.order %}
         <h2>{{ icon('receipt') }} Ordre {{ order.id }}</h2>
         <p>{{ order.shipped }} af {{ order.ordered }} kasser udleveret. <strong>{{ order.remaining }} mangler.</strong></p>
+        <p>Varen skal holde til og med <strong>{{ date_dk(order.required_until) }}</strong>.</p>
         {% for lot in data.lists.parti if lot.product_id == order.product_id %}
-          <div class="guide-row {{ 'current' if lot.fefo_first }}">
+          <div class="guide-row {{ 'current' if lot.id == order.next_lot_id }}">
             <strong>{{ lot.label }} · {{ lot.quantity }} kasser</strong>
-            <span>Udløb {{ date_dk(lot.expires_on) }}{{ ' · Tag herfra' if lot.fefo_first }}</span>
+            <span>Udløb {{ date_dk(lot.expires_on) }}{{ ' · Tag herfra' if lot.id == order.next_lot_id }}</span>
           </div>
         {% endfor %}
       {% else %}
@@ -188,7 +189,7 @@
           <p>Brug den oprindelige forespørgsel. Når du opretter ordren, reserverer du de 22 kasser. De forlader først lageret ved udlevering.</p>
         {% elif key == 'parti' %}
           <h2>FISK-02 udløber først</h2>
-          <p>Tag 10 kasser fra Køl A2 og 10 fra Køl B3. Vi bruger det parti med kortest holdbarhed først (FEFO).</p>
+          <p>Begge partier holder til kundens dato. Vi vælger det med kortest holdbarhed først (FEFO). Tag 10 kasser fra Køl A2 og 10 fra Køl B3.</p>
         {% elif key == 'rest' %}
           <h2>FISK-01 · Køl A1</h2>
           <p>Tag de sidste 2 kasser fra det tidligere parti. Så er hele ordren udleveret, og der er {{ fish.stock - order.remaining }} tilbage på lager.</p>

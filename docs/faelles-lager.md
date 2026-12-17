@@ -58,6 +58,16 @@ Log ind som **Indkøber** og skift mellem **november** og **december** i søjled
 
 Alle tal er i kasser. Du kan se de ti års tal og modellens prøve på 2025 under **Hvordan er forslaget beregnet?** Alle måneder bruger samme lager. **Bestil** gemmer en indkøbsordre på det fælles lager. Ingen besked går til en virkelig leverandør.
 
+## Undgå at købe samme vare to gange
+
+Et gammelt indkøb kan stadig stå åbent. Hvis datoen mangler, leveringen er forsinket eller holdbarheden ikke rækker til leveringen, viser MBflow **Undgå dobbeltkøb**. Grafana viser den uafklarede del af de bestilte kasser. Forslaget er foreløbigt, fordi det ikke regner med de usikre kasser.
+
+1. Åbn I-nummeret. Tjek restantal og noter. Afklar med leverandøren, om resten stadig kommer.
+2. Skriv svaret i **Historik og noter**. En note ændrer hverken dato eller antal. Vent med at købe, hvis der er tvivl. Når Varemodtageren registrerer kasserne, falder restantallet.
+3. Hvis der stadig er brug for et nyt køb, så åbn forslaget igen, bekræft tjekket og godkend. Det gælder også, når du gemmer nye køb fra C5.
+
+Indkøber kan afvise et forslag. I denne version kan man ikke annullere et gammelt indkøb eller ændre dets leveringsdato. Hvis resten aldrig kommer, vil den derfor blive ved med at fremgå som uafklaret.
+
 ## Prøv et åbent indkøb fra C5 på fælleslageret
 
 Er købet allerede bestilt hos leverandøren, så brug prøvefilen. Vil du selv bestille i decemberplanen, så spring dette afsnit over.
@@ -71,7 +81,7 @@ Vi simulerer en eksport fra Microsoft Dynamics C5 med en CSV-fil. Brug kun opdig
 
 ## Hvad bestiller vi først?
 
-1. Åbn [Indkøb til december i Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue. Log ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i den lokale `.env.platform`.
+1. Åbn [Indkøb til december i Grafana](http://127.0.0.1:3200/d/bi-december). Log ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i den lokale `.env.platform`.
 2. Før købet viser Grafana **159 kasser** i regneeksemplet. Grafana viser den tidligste bestillingsfrist først. Her har alle tre varer samme frist. Fiskefilet står øverst, fordi den har længst leveringstid.
 3. Har du allerede gemt C5-købet på 20 kasser, så gå til trin 4. Ellers kan du åbne [decemberplanen i MBflow](http://127.0.0.1:8200/?maaned=12), vælge **Se datoer** ved fiskefilet og bestille de 20 kasser.
 4. Vent op til 15 sekunder. Nu er der **139 kasser** tilbage at bestille, og **Oksekød (halal)** står først. En levering tæller kun med i beregningen, hvis den kan nå frem og blive solgt inden udløb.
@@ -100,7 +110,7 @@ Log ind som **Varemodtager** på det fælles lager. **Dagens leveringer** viser,
 
 Vi forventede at sælge 24 kasser fiskefilet i december. Vi har udleveret 6 og har 18 tilbage på lager. Det dækker resten af månedens forventede salg. Grafana viser stadig **139 kasser** at bestille i alt, alle fra andre varer.
 
-**Prøv også at lave en fejl.** Brug en dato før det forventede salg, eller forsøg at lægge fiskefileten på `Frost B2`. Begge dele bliver afvist. Salg får automatisk det godkendte parti med den tidligste gyldige udløbsdato. Hvis partiet ikke rækker, viser ordren det næste parti efter deludleveringen.
+**Prøv også at lave en fejl.** Brug en dato før det forventede salg, eller forsøg at lægge fiskefileten på `Frost B2`. Begge dele bliver afvist. Ved direkte salg skal varen holde til plukdagen. På en ordre fra en forespørgsel kan kundens dato kræve længere holdbarhed. Salg får automatisk det egnede parti med tidligst udløb. Efter en deludlevering tjekker MBflow de resterende partier igen. Hvis ingen holder længe nok, må ordren vente.
 
 **Har I allerede data fra en tidligere version?** Lageransvarlig skal åbne partier med **Mangler dato**, aflæse mærkningen og registrere udløbsdatoen én gang. Datoen låses, når du gemmer. Hvis I bruger simulerede datoer til fiktive prøvevarer, så skriv det i partiets historik. De kasser tæller først med som salgsklare, når dato og opbevaring er i orden. Tallene i eksemplet gælder et nyt lager.
 

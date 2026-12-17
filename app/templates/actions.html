@@ -50,7 +50,7 @@
       <p>Partiet mangler en udløbsdato. Aflæs den på kasserne, før du frigiver partiet til salg.</p>
     {% elif not exercise and item.status == 'Klar til salg' %}
       <h2>{{ item.title }} er klar til salg</h2>
-      {% if item.fefo_first %}<p>Udlevér dette parti først. Det har den tidligste udløbsdato (FEFO).</p>{% endif %}
+      {% if item.fefo_first %}<p>Dette parti udløber først. Salg kan bruge det, hvis det holder til kundens dato.</p>{% endif %}
       <p class="handoff"><a class="primary" href="/login?rolle=salg">Skift til Salg {{ icon('arrow') }}</a></p>
     {% else %}
       <h2>Placér partiet</h2>
@@ -149,7 +149,8 @@
     {% if lot %}
       {% set amount = item.next_lot_quantity %}
       <h2>Udlevér til kunden</h2>
-      <p>Vi vælger partiet med den tidligste udløbsdato (FEFO).</p>
+      <p>Varen skal holde til og med <strong>{{ date_dk(item.required_until) }}</strong>.
+        Vi vælger det parti, der udløber først blandt dem, der holder længe nok (FEFO).</p>
       <p class="pick-lot"><strong>{{ lot.title }} · {{ lot.location }}</strong>
         <span>Udløb {{ date_dk(lot.expires_on) }} · {{ lot.quantity }} {{ 'kasse' if lot.quantity == 1 else 'kasser' }}</span>
         {% if not exercise %}
@@ -176,7 +177,8 @@
       </form>
     {% else %}
       <h2>Afventer et salgsklart parti</h2>
-      <p>Ingen kasser kan udleveres lige nu. Bed lageret tjekke datoer og status på {{ item.title|lower }}.</p>
+      <p>Ingen salgsklare kasser holder til og med <strong>{{ date_dk(item.required_until) }}</strong>.
+        Bed lageret tjekke datoer og status på {{ item.title|lower }}.</p>
     {% endif %}
   </section>
 
@@ -212,7 +214,7 @@
       <p>Lageransvarlig kan nu vælge plads og gøre kasserne klar til salg.</p>
       <a href="/login?next={{ item.path }}">Skift rolle på dette parti {{ icon('arrow') }}</a>
     {% elif k == 'parti' and item.status == 'Klar til salg' %}
-      <p>Salg kan oprette en ordre fra kundens profil. Det parti, der udløber først, udleveres først (FEFO).</p>
+      <p>Salg kan oprette en ordre fra kundens profil. Blandt partier, der holder til kundens dato, går det med tidligst udløb først (FEFO).</p>
       <a href="{{ '/Kunder/K28475' if role == 'salg' else '/login?next=/Kunder/K28475' }}">Fortsæt hos kunden {{ icon('arrow') }}</a>
     {% elif k == 'ordre' %}
       <p>Ordrens betaling følger med under tilknyttede kort.</p>

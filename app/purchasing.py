@@ -1,8 +1,10 @@
 """Indkøbsassistentens domæneservice. Salgstal er i hele kasser pr. måned."""
 import csv
 from calendar import monthrange
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import cache
+from hashlib import sha256
 from math import ceil
 from pathlib import Path
 from statistics import linear_regression, mean
@@ -59,6 +61,17 @@ def evaluate(sales):
     return {"model": error(predicted), "last_year": error(sales[-2])}
 
 
+def rolling_errors(sales):
+    """Fem års startgrundlag. Efter hver prøve indgår teståret i næste træning."""
+    for index in range(5, len(YEARS)):
+        for code, series in sales.items():
+            predicted = forecast(series[:index])
+            for month, (guess, previous, actual) in enumerate(
+                zip(predicted, series[index - 1], series[index], strict=True), start=1
+            ):
+                yield YEARS[index], code, month, guess, previous, actual
+
+
 @cache
 def models(year):
     # Kun det uforanderlige demodatasæt og prognoserne genbruges mellem opslag.
@@ -98,6 +111,49 @@ def delivery_date(code, month, today):
     """Lever ved månedens start eller hurtigst muligt, hvis fristen er passeret."""
     lead = timedelta(days=delivery_terms(code)["lead_days"])
     return max(date(today.year, month, 1), today + lead)
+
+
+@dataclass
+class Supply:
+    """Skeln mellem bestilte kasser og kasser, vi tør love kunden."""
+
+    incoming: dict
+    batches: dict
+    uncertain: dict
+
+    def available_by(self, code, day):
+        return [(expiry, boxes) for arrival, expiry, boxes in self.batches.get(code, ())
+                if arrival <= day.isoformat()]
+
+    def review(self, code):
+        orders = self.uncertain.get(code, [])
+        # Et nyt ordrenummer, en anden restmængde eller en ny årsag kræver et nyt tjek.
+        state = ",".join(f'{o["id"]}/{o["remaining"]}/{o["reason"]}' for o in orders)
+        return {"check_orders": orders, "unconfirmed": sum(o["remaining"] for o in orders),
+                "check_reference": sha256(state.encode()).hexdigest() if orders else None}
+
+
+def supply(lots, orders, today):
+    """Brug samme leveringsgrundlag til AI, forespørgsler og C5. Datoer er ÅÅÅÅ-MM-DD."""
+    result = Supply({}, {}, {})
+    for lot in lots:
+        result.batches.setdefault(lot["product_id"], []).append((today, lot["expires_on"], lot["quantity"]))
+    for order in orders:
+        code = order["product_id"]
+        remaining = order["remaining"]
+        result.incoming[code] = result.incoming.get(code, 0) + remaining
+        arrival, expiry = order["delivery_date"], order["expires_on"]
+        if not arrival or not expiry:
+            reason = "Mangler leveringsdato" if not arrival else "Mangler holdbarhed"
+        elif arrival < today:
+            reason = "Forsinket levering"
+        elif expiry < arrival:
+            reason = "Udløb før levering"
+        else:
+            result.batches.setdefault(code, []).append((arrival, expiry, remaining))
+            continue
+        result.uncertain.setdefault(code, []).append({"id": order["id"], "remaining": remaining, "reason": reason})
+    return result
 
 
 def cover_on_date(batches, commitments, quantity, wanted, planned):

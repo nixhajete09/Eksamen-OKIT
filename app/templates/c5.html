@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'ui.html' import date_dk, icon %}
+{% from 'ui.html' import date_dk, icon, check_open, confirm_check %}
 {% set mode = '?oevelse=1' if exercise else '' %}
 {% block title %}Indlæs fra C5{% endblock %}
 {% block styles %}<link href="{{ assets['demo.css'] }}" rel="stylesheet">{% endblock %}
@@ -63,6 +63,7 @@
           <span class="tag">{{ 'Findes allerede' if row.existing else ('Gemt' if saved else 'Nyt indkøb') }}</span>
         </div>
         <p class="muted">{{ row.line.supplier }} · {{ row.line.product_id }} · {{ row.line.reference }}</p>
+        {% if not saved %}{{ check_open(row) }}{% endif %}
         <dl class="facts">
           <div><dt>Forventet levering</dt><dd>{{ date_dk(row.line.delivery.isoformat()) }}</dd></div>
           <div><dt>Forventet udsolgt</dt><dd>{{ date_dk(row.sale_date) }}</dd></div>
@@ -76,6 +77,7 @@
         <form action="/C5/godkend{{ mode }}" method="post">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="visning" value="{{ preview }}">
+          {% if rows|selectattr('check_reference')|first %}{{ confirm_check('1') }}{% endif %}
           <button class="primary">{{ icon('check') }}
             {{ 'Godkend i øvelsen' if exercise else 'Gem ' ~ new_count ~ (' nyt indkøb' if new_count == 1 else ' nye indkøb') }}
           </button>

@@ -12,6 +12,10 @@ Kør `./ops/start.sh --test`. Prøverne bruger deres egen database. Når du er f
 | Hvad viser tavlen ved en dellevering omkring midnat? | [Varemodtagelse med dansk tid](../tests/test_receiving.py) |
 | Kan vi følge en vare fra indkøb til betaling? | [Gennemgang af handlen](../tests/test_platform.py) |
 | Hvad sker der med decemberplanen ved nytår? | [Indkøbsforslag og årsskifte](../tests/test_purchasing.py) |
+| Kan en gammel bekræftelse genbruges efter en dellevering? | [Forespørgsler](../tests/test_demands.py) · [Web, API og C5](../tests/test_browser_flow.py) |
+| Kan en kasse være salgsklar i dag og stadig holde for kort til en ordre? | [Tidligt pluk, deludlevering og kontrol](../tests/test_demands.py) |
+
+Kør `python3 -m ops.evaluer_prognose` for at [sammenligne modellen med sidste års salg](beslutningsgrundlag.md). Du behøver hverken adgangskoder eller en kørende database.
 
 ## Hvad tjekker GitHub, når vi sender kode ind?
 
@@ -27,19 +31,25 @@ Er prøven rød, så åbn det første røde trin under **Actions**. Ret fejlen o
 ## Swagger og Grafana
 
 - [Swagger](http://127.0.0.1:8200/docs) viser appens indgange til andre programmer. Under **Authorize** bruger du fx salgskontoen til `GET /api/kort/K28475`. Skrivehandlinger bruger et unikt `request_id`. Genbrug det, hvis det samme forsøg skal gentages.
-- I Grafana kan `indkoeb` læse [decemberplanen](http://127.0.0.1:3200/d/bi-december). Driftskontoen har to andre oversigter. **Lager og handel** viser kasser, åbne køb, åbne salg og ubetalte ordrer. **Platformens drift** viser, om appen svarer, og om der har været serverfejl. Begge kræver login med `admin` og koden ved `MBFOOD_GRAFANA_PASSWORD` i `.env.platform`. [Lager og handel](http://127.0.0.1:3200/d/mbfood-lager/lager-og-handel) · [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift)
+- Åbn [indkøbsplanen](http://127.0.0.1:3200/d/bi-december) som `indkoeb`. Her ser du kun fælleslagerets tal. De to øvelser giver aktivitet i appen, men ændrer ikke indkøbsplanen.
+- Åbn [Platformens drift](http://localhost:3200/d/mbfood-drift/platformens-drift) og [Lager og handel](http://localhost:3200/d/mbfood-lager/lager-og-handel) som `admin`. Koden står ved `MBFOOD_GRAFANA_PASSWORD` i den lokale `.env.platform`. Brug adresserne som vist, så de to login kan være åbne samtidig.
 
 ## Hvad gør vi, hvis en side ikke svarer?
 
 **Medarbejderen** giver fejlnummeret fra skærmen til den driftsansvarlige. Hvis fejlen opstod under fx en bestilling, så tjek først historikken, når appen svarer igen. Ordren kan allerede være gemt.
 
-**Den driftsansvarlige** åbner [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift) og finder **Kan MBflow svare?** Grafana opdaterer hvert 10. sekund.
+**Den driftsansvarlige** åbner [Platformens drift](http://localhost:3200/d/mbfood-drift/platformens-drift). Læs først de to felter øverst til venstre. Prometheus tjekker hvert 10. sekund.
 
-| Det ser vi | Betydning |
-| --- | --- |
-| 🟢 Svar | Appen og databasen svarede ved sidste måling. Tjek også de seneste 15 minutters fejl. |
-| 🔴 Intet svar | Målingen mislykkedes. Ved gentagne fejl står der **Tjek driften**. Åbn [helbredstjekket](http://127.0.0.1:8200/health) og se, om appen kan nå databasen. |
-| ⚪ Ingen data | Der mangler målinger. Vi kan endnu ikke sige, hvor mange fejl der er. |
+| MBflow | Database | Hvad gør vi? |
+| --- | --- | --- |
+| Svar | Ja | Begge svarede. Tjek også serverfejl de sidste 15 minutter. En enkelt side kan stadig fejle. |
+| Svar | Nej | Appen svarer, men kunne ikke læse lageret. Tjek databasen og forbindelsen til den. |
+| Intet svar | Ukendt | Prometheus fik ikke svar fra appen. Tjek appen og [helbredstjekket](http://127.0.0.1:8200/health). |
+| Ingen data | Ukendt | Tjek, at Prometheus leverer målinger, før du konkluderer noget om driften. |
+
+**Svartid og aktivitet.** Vi viser den gennemsnitlige tid i appen for de sidste fem minutter og antallet af kald pr. minut. Netværkstid indgår ikke. Vi tæller ikke filer, helbredstjek eller målingerne selv. Uden kald viser vi »Ingen trafik« i stedet for en svartid på nul.
+
+**Tidligere udfald.** Find tidspunktet nederst på siden. Rød viser manglende kontakt. Grå viser, at vi ikke kunne måle tilstanden. Grafana viser den seneste halve time som udgangspunkt. Prometheus gemmer målinger i op til syv dage.
 
 Find fejlen lokalt med kommandoen herunder. Erstat eksemplet med nummeret fra skærmen.
 
@@ -53,9 +63,9 @@ Loggen viser tidspunkt, hvilken slags side der fejlede, status og fejltype. Ved 
 
 Åbn [testindbakken](http://127.0.0.1:8025) efter `./ops/start.sh`. Mailpit beholder beskederne lokalt. Ingen i gruppen får en rigtig mail.
 
-Prometheus henter tal fra appen hvert 10. sekund. Appen læser samtidig databasen. Hvis målingerne mangler i et minut, sender Grafana **MBflow mangler svar**. Når målingerne er tilbage, kommer **MBflow svarer igen**. Et kort udfald kan nå at farve Grafana rød uden at udløse mail.
+Feltet **Driftsalarm** følger kontakten til app og database. Hvis appen ikke svarer eller ikke kan læse databasen i et minut, sender Grafana **MBflow mangler svar**. Når begge svarer igen, kommer **MBflow svarer igen**. Der kan gå nogle sekunder fra måling til mail. Et kort udfald kan nå at farve Grafana rød uden at udløse mail.
 
-**Prøv det på din egen computer**, når ingen bruger den lokale app. Lad Grafana køre, og stop kun den lokale webapp.
+**Prøv i en separat testkopi** uden andre brugere. Lad Grafana og Prometheus køre. Stop kun webappen og se, at databasens status bliver ukendt.
 
 ```sh
 docker compose --env-file .env.platform stop web
@@ -67,7 +77,9 @@ Vent på den første mail i testindbakken. Det tager normalt 1–2 minutter. Sta
 docker compose --env-file .env.platform start web
 ```
 
-Tjek den anden mail og [Platformens drift](http://127.0.0.1:3200/d/mbfood-drift/platformens-drift). Hvis hele appmaskinen stopper, stopper Grafana også. Den kan derfor ikke varsle om sit eget stop.
+Tjek den anden mail og [Platformens drift](http://localhost:3200/d/mbfood-drift/platformens-drift). Gentag eventuelt prøven med `db` i stedet for `web`. Husk at starte den igen.
+
+Hvis hele appmaskinen stopper, stopper Grafana også. Den kan derfor ikke varsle om sit eget stop.
 
 ## Kan vi få en handel tilbage?
 
