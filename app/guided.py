@@ -94,6 +94,8 @@ def screen(engine, key, role, *, attempt=None):
                 break
             backend.HANDLERS[previous.action](conn, previous.role, previous.fields)
         data = backend.dashboard(conn, role, month=12, review=role == "indkoeb")
+        if key in ("parti", "rest"):
+            data["order"] = backend.detail(conn, role, step.fields["order_id"])
         # Øvelsens kvittering viser resultatet af den samme beregning som hos Indkøb.
         if key == "slut":
             plan = backend._purchase_plan(conn, "indkoeb", 12)

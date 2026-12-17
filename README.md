@@ -4,6 +4,10 @@
 
 Havnekøkkenet vil købe 22 kasser fiskefilet. MB FOOD har kun 4. Følg fem medarbejdere, der sammen sørger for, at kunden får sine varer, og at MB FOOD får sin betaling.
 
+**På denne gren** tjekker MBflow ved hver udlevering, at varen holder til kundens dato. Indkøberen får også en advarsel, når et tidligere køb har en usikker levering. [Start lokalt](#start-lokalt) for at prøve den nye version. [Se, hvad prognosen rammer rigtigt og forkert](docs/beslutningsgrundlag.md).
+
+**Gruppens udgivne version** kører separat på Azure. Ændringerne på denne gren er ikke lagt på Azure.
+
 **[Åbn MBflow på Azure](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
 
 Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo.md). Vælg **Start demo som Salg** og brug rollens kode. Du kan åbne MBflow i en almindelig browser uden SSH. Grafana kræver en [privat forbindelse](ops/azure/README.md#vis-indkøberens-tal).
@@ -14,7 +18,7 @@ Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo
 | --- | --- |
 | **Start demo som Salg** | Kunden ønsker 22 kasser. Vi har 4 og mangler 18. Assistenten forventer et samlet salg på 24 i december, så vi køber 20. Efter leveringen er der 2 tilbage. |
 | **Prøv C5-import** | I en separat øvelse henter du et køb på 200 kasser fra en prøvefil. Kunden køber 120. De 80 tilbage i det nye parti og de 40 fra før giver 120 på lager i alt. |
-| **Fælles lager** | Her gemmes ændringerne. Grafana viser indkøbsbehovet ud fra de fælles tal. De to øvelser bruger egne prøvedata og ændrer hverken lageret eller Grafana. |
+| **Fælles lager** | Her gemmes ændringerne. Indkøbsplanen i Grafana bruger de fælles tal. De to øvelser giver aktivitet på driftstavlen, men ændrer hverken lageret eller indkøbsplanen. |
 
 **Hvilke varer kan vi købe?** Fiskefilet, grønne ærter, oksekød (halal) og kylling (halal). MBflow tjekker, at varenummer, vare og leverandør passer sammen i [det godkendte prøvesortiment](docs/faelles-lager.md#hvilke-varer-kan-vi-købe). Halalstatus er en del af prøvedataene. Vi kontrollerer ingen faktiske certifikater.
 
@@ -22,13 +26,27 @@ Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo
 
 ## Start lokalt
 
-Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3, OpenSSL og Docker med Compose, der understøtter `include`. Start Docker, og kør fra projektmappen.
+Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3.10 eller nyere, OpenSSL og Docker med Compose, der understøtter `include`. Start Docker. Hent denne gren i en ny mappe, hvis du ikke allerede har gjort det.
+
+```sh
+git clone --branch eksamen/mbflow-beslutningsgrundlag-151226 --single-branch https://github.com/nixhajete09/Eksamen-OKIT.git MBflow
+cd MBflow
+```
+
+**Har du allerede en lokal installation af MBflow?** Giv kopien sin egen database, sit eget Docker-image og sine egne porte med disse to linjer, før du starter. Brug samme terminal til start, test og stop. Åbn i så fald [MBflow på 18200](http://127.0.0.1:18200/login) og [Grafana på 13200](http://127.0.0.1:13200/d/bi-december). Genbrug de to linjer i en ny terminal.
+
+```sh
+export COMPOSE_PROJECT_NAME=mbflow-eksamen MBFOOD_WEB_IMAGE=mbflow-eksamen-web:local
+export MBFOOD_PORT=18200 MBFOOD_GRAFANA_PORT=13200 MBFOOD_MAIL_PORT=18025
+```
+
+Start MBflow fra projektmappen.
 
 ```sh
 ./ops/start.sh
 ```
 
-Åbn [MBflow på din computer](http://127.0.0.1:8200/login), og vælg **Start demo som Salg**. Lokalt kan du skifte rolle med ét klik.
+Åbn det link, som terminalen viser, og vælg **Start demo som Salg**. Lokalt kan du skifte rolle med ét klik. Alle links herunder bruger standardportene 8200, 3200 og 8025.
 
 <details>
 <summary>Se startsiden og kvitteringen fra C5-øvelsen</summary>
@@ -55,7 +73,18 @@ Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3, 
 
 Nu er 22 af månedens forventede 24 kasser udleveret. Der er 2 tilbage på lager, så assistenten foreslår intet nyt køb af fiskefilet. Vælg **Start forfra** for at vende tilbage til login.
 
-**Vis indkøbsplanen.** På Azure følger du [guiden til privat adgang](ops/azure/README.md#vis-indkøberens-tal). Lokalt åbner du [Grafana](http://127.0.0.1:3200/d/bi-december) i et privat vindue og logger ind som `indkoeb` med koden ved `MBFOOD_BI_PASSWORD` i din lokale `.env.platform`. Vis **Bestil først** og **Kasser at bestille**.
+**Hvorfor skal vi tjekke kundens dato?** Forestil dig, at du pakker den 16. december til en kunde, der skal bruge varen den 18. Et parti med udløb den 17. kan stadig bruges til et direkte salg i dag. Til denne ordre vælger MBflow partiet med udløb den 19. [Se prøverne af udleveringen](tests/test_demands.py).
+
+### Vis Grafana i to faner
+
+Begge links åbner den samme lokale Grafana. Behold `127.0.0.1` i den ene fane og `localhost` i den anden, så browseren husker de to login hver for sig.
+
+| Åbn | Log ind som | Vis |
+| --- | --- | --- |
+| [Indkøb til december](http://127.0.0.1:3200/d/bi-december) | `indkoeb` | Hvilke varer skal vi bestille først, og hvor mange kasser mangler vi? |
+| [Platformens drift](http://localhost:3200/d/mbfood-drift/platformens-drift) | `admin` | Svarer appen og databasen? Tjek [svartid, aktivitet og alarmer](docs/drift.md#hvad-gør-vi-hvis-en-side-ikke-svarer). |
+
+Find koderne i din lokale `.env.platform` under `MBFOOD_BI_PASSWORD` og `MBFOOD_GRAFANA_PASSWORD`. Indkøberen har kun læseadgang til indkøbsplanen. På Azure følger du [guiden til privat adgang](ops/azure/README.md#vis-indkøberens-tal).
 
 ## Prøv fælleslageret
 

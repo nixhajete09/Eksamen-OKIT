@@ -530,7 +530,17 @@ dd {
 .review-body { padding: 20px; font-size: .96rem; }
 .review-body .pick-lot { border-left: 3px solid #92ac79; padding-left: 12px; }
 .request-note { overflow-wrap: anywhere; }
-.late-confirm { flex-basis: 100%; }
+.late-confirm { display: block; flex-basis: 100%; margin-bottom: 8px; }
+.order-check {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: #fff3dc;
+  border-radius: 8px;
+  color: #693508;
+  font-size: .9rem;
+  text-align: left;
+}
+.order-check a { font-weight: 700; }
 .decline { padding: .65rem 1rem; color: #854022; }
 .review-actions { align-items: end; }
 .review-actions form { max-width: 100%; }

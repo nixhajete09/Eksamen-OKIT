@@ -62,8 +62,10 @@ compose up -d --build --wait web prometheus grafana
 python3 "$project_dir/ops/monitoring/indkoeb.py" "$project_dir/$settings"
 printf 'Åbn MBflow på http://%s og Swagger på http://%s/docs\n' "$(compose port web 8000)" "$(compose port web 8000)"
 grafana_address=$(compose port grafana 3000)
-printf 'Lager og handel: http://%s/d/mbfood-lager/lager-og-handel\n' "$grafana_address"
-printf 'Platformens drift: http://%s/d/mbfood-drift/platformens-drift\n' "$grafana_address"
+# To lokale adresser holder indkøberens og driftskontoens login adskilt i browseren.
+grafana_admin="localhost:${grafana_address##*:}"
 printf 'Indkøb til december: http://%s/d/bi-december (indkoeb med MBFOOD_BI_PASSWORD fra .env.platform)\n' "$grafana_address"
+printf 'Platformens drift: http://%s/d/mbfood-drift/platformens-drift (admin)\n' "$grafana_admin"
+printf 'Lager og handel: http://%s/d/mbfood-lager/lager-og-handel (admin)\n' "$grafana_admin"
 printf 'Åbn testindbakken til driftsalarmer på http://%s\n' "$(compose port mailpit 8025)"
 printf 'Log ind i Grafana som admin med koden ved MBFOOD_GRAFANA_PASSWORD i .env.platform.\n'

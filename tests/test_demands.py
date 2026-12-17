@@ -23,6 +23,139 @@ def approval(db, card):
             "delivery_date": plan["delivery_date"]}
 
 
+def early_pick(db, monkeypatch, *, requested_day=18):
+    # Kunden ønsker 5 kasser til 18/12. Leveringen kommer to dage før tid.
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2026, 12, 11))
+    demand = act(db, "salg", "request", customer_id="K28475", product_id="V10005",
+                 quantity=5, needed_on=f"2026-12-{requested_day}")["id"]
+    fields = approval(db, demand)
+    if requested_day < 18:
+        fields["accept_late"] = "1"
+    purchase = act(db, "indkoeb", "decide", **fields)["id"]
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2026, 12, 16))
+    with db.begin() as conn:
+        conn.execute(text("INSERT INTO mb_purchases (id, product_id, ordered) VALUES (41000, 10005, 5)"))
+    for source, day in [("I41000", 17), (purchase, 19)]:
+        lot = act(db, "modtagelse", "receive", purchase_id=source, lot=f"OKSE-{day}",
+                  quantity=5, expires_on=f"2026-12-{day}")["id"]
+        act(db, "lager", "place", lot_id=lot, location="Køl A3", status="Klar til salg")
+    return act(db, "salg", "sell", demand_id=demand, customer_id="K28475",
+               product_id="V10005", quantity=5)["id"]
+
+
+def test_early_pick_skips_stock_expiring_before_customer_date(db, monkeypatch):
+    order = early_pick(db, monkeypatch)
+    card = backend.detail(db, "salg", order)
+    assert card["next_lot"]["label"] == "OKSE-19"
+
+
+def test_early_dispatch_rechecks_customer_date_on_server(db, monkeypatch):
+    order = early_pick(db, monkeypatch)
+    with pytest.raises(backend.Problem) as denied:
+        act(db, "salg", "dispatch", order_id=order, lot_id="P50002", quantity=5)
+    assert denied.value.status == 409
+    assert backend.detail(db, "salg", order)["shipped"] == 0
+    assert backend.detail(db, "salg", "P50002")["quantity"] == 5
+
+
+def test_order_screen_and_api_agree_on_earliest_valid_lot(db, client, monkeypatch):
+    order = early_pick(db, monkeypatch)
+    client.cookies.set(COOKIE, security.new_session("salg"))
+    page = client.get("/Ordre/" + order).text
+    assert "18.12.2026" in page and "OKSE-19" in page and 'name="lot_id" value="P50003"' in page
+    monkeypatch.setenv("MBFOOD_PASSWORD_SALG", "for-test-only")
+    auth = ("salg", "for-test-only")
+    card = client.get("/api/kort/" + order, auth=auth).json()
+    assert (card["required_until"], card["next_lot_id"]) == ("2026-12-18", "P50003")
+    fields = {"order_id": order, "lot_id": "P50002", "quantity": 5}
+    denied = client.post("/api/handlinger/dispatch", auth=auth, json={"request_id": str(uuid4()), "fields": fields})
+    assert denied.status_code == 409 and "18.12.2026" in denied.text
+
+
+def test_partial_pick_waits_for_a_suitable_replacement_after_control(db, client, monkeypatch):
+    order = early_pick(db, monkeypatch)
+    act(db, "salg", "dispatch", order_id=order, lot_id="P50003", quantity=2)
+    act(db, "lager", "place", lot_id="P50003", location="Køl A3", status="Til kontrol")
+    # Der står stadig fem salgsklare kasser i OKSE-17, men de holder for kort.
+    waiting = backend.detail(db, "salg", order)
+    assert waiting["next_lot_id"] is None and waiting["remaining"] == 3
+    client.cookies.set(COOKIE, security.new_session("salg"))
+    page = client.get("/Ordre/" + order).text
+    assert "Mangler at udlevere" in page and "Ingen salgsklare kasser" in page
+    assert 'action="/arbejde/dispatch"' not in page
+    for wrong in ("P50002", "P50003"):
+        with pytest.raises(backend.Problem):
+            act(db, "salg", "dispatch", order_id=order, lot_id=wrong, quantity=3)
+    with db.begin() as conn:
+        conn.execute(text("INSERT INTO mb_purchases (id, product_id, ordered) VALUES (41001, 10005, 5)"))
+    replacement = act(db, "modtagelse", "receive", purchase_id="I41001", lot="OKSE-20",
+                      quantity=5, expires_on="2026-12-20")["id"]
+    act(db, "lager", "place", lot_id=replacement, location="Køl C1", status="Klar til salg")
+    card = backend.detail(db, "salg", order)
+    assert (card["next_lot_id"], card["next_lot_quantity"]) == (replacement, 3)
+    act(db, "salg", "dispatch", order_id=order, lot_id=replacement, quantity=3)
+    assert backend.detail(db, "salg", order)["remaining"] == 0
+    assert backend.detail(db, "salg", "P50002")["quantity"] == 5
+    assert backend.detail(db, "salg", replacement)["quantity"] == 2
+
+
+def test_direct_sale_can_still_take_the_earlier_lot(db, monkeypatch):
+    dated_order = early_pick(db, monkeypatch)
+    direct = act(db, "salg", "sell", customer_id="K28475", product_id="V10005", quantity=5)["id"]
+    card = backend.detail(db, "salg", direct)
+    assert (card["required_until"], card["next_lot_id"]) == ("2026-12-16", "P50002")
+    act(db, "salg", "dispatch", order_id=direct, lot_id="P50002", quantity=5)
+    assert backend.detail(db, "salg", dated_order)["next_lot_id"] == "P50003"
+
+
+def test_accepted_late_purchase_moves_the_shelf_life_requirement(db, monkeypatch):
+    order = early_pick(db, monkeypatch, requested_day=17)
+    card = backend.detail(db, "salg", order)
+    assert card["required_until"] == "2026-12-18" and card["next_lot"]["label"] == "OKSE-19"
+
+
+def test_demand_date_applies_when_stock_arrives_before_buyer_review(db):
+    demand = act(db, "salg", "request", customer_id="K28475", product_id="V10005",
+                 quantity=5, needed_on="2026-12-18")["id"]
+    with db.begin() as conn:
+        conn.execute(text("INSERT INTO mb_purchases (id, product_id, ordered) VALUES (41000, 10005, 10)"))
+    for day in (17, 18):
+        lot = act(db, "modtagelse", "receive", purchase_id="I41000", lot=f"OKSE-{day}",
+                  quantity=5, expires_on=f"2026-12-{day}")["id"]
+        act(db, "lager", "place", lot_id=lot, location="Køl A3", status="Klar til salg")
+    order = act(db, "salg", "sell", customer_id="K28475", demand_id=demand, product_id="V10005", quantity=5)["id"]
+    card = backend.detail(db, "salg", order)
+    assert card["required_until"] == "2026-12-18" and card["next_lot"]["label"] == "OKSE-18"
+
+
+def test_late_pick_rechecks_shelf_life_after_expiry_day(db, monkeypatch):
+    order = early_pick(db, monkeypatch)
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2026, 12, 19))
+    card = backend.detail(db, "salg", order)
+    assert card["required_until"] == "2026-12-19" and card["next_lot_id"] == "P50003"
+    act(db, "salg", "dispatch", order_id=order, lot_id="P50003", quantity=1)
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2026, 12, 20))
+    assert backend.detail(db, "salg", order)["next_lot"] is None
+    with pytest.raises(backend.Problem):
+        act(db, "salg", "dispatch", order_id=order, lot_id="P50003", quantity=4)
+
+
+def test_later_coverage_date_applies_to_sales_without_a_direct_purchase(db, monkeypatch):
+    monkeypatch.setattr(purchasing, "today_dk", lambda: date(2026, 12, 11))
+    stock = act(db, "lager", "request", product_id="V10005", quantity=5, needed_on="2026-12-18")["id"]
+    purchase = act(db, "indkoeb", "decide", **approval(db, stock))["id"]
+    demand = act(db, "salg", "request", customer_id="K28475", product_id="V10005",
+                 quantity=5, needed_on="2026-12-17")["id"]
+    act(db, "indkoeb", "decide", demand_id=demand, decision="covered", delivery_date="2026-12-18",
+        accept_late="1")
+    lot = act(db, "modtagelse", "receive", purchase_id=purchase, lot="OKSE-18", quantity=5,
+              expires_on="2026-12-18")["id"]
+    act(db, "lager", "place", lot_id=lot, location="Køl A3", status="Klar til salg")
+    order = act(db, "salg", "sell", customer_id="K28475", demand_id=demand, product_id="V10005", quantity=5)["id"]
+    card = backend.detail(db, "salg", order)
+    assert card["required_until"] == "2026-12-18" and card["next_lot_id"] == lot
+
+
 def test_shortage_through_both_roles_and_two_pallets(db, client):
     before = backend.metrics(db)
     demand = request_boxes(db)
@@ -169,6 +302,24 @@ def test_late_delivery_requires_explicit_approval_even_for_requests_without_cust
     assert backend.metrics(db)["aabne_koeb"] == 0
     purchase = act(db, "indkoeb", "decide", accept_late="1", **fields)["id"]
     assert backend.detail(db, "modtagelse", purchase)["delivery_date"] == "2026-12-20"
+
+
+def test_late_open_purchase_cannot_be_promised_twice_or_expose_ids_to_sales(db, client):
+    with db.begin() as conn:
+        conn.execute(text("""INSERT INTO mb_purchases (id, product_id, ordered, delivery_date, expires_on)
+                             VALUES (41000, 10001, 20, '2026-12-12', '2027-01-11')"""))
+    card = request_boxes(db)
+    client.cookies.set(COOKIE, security.new_session("indkoeb"))
+    assert "Forsinket levering" in client.get(f"/Forespoergsler/{card}").text
+    assert "I41000" not in str(backend.detail(db, "salg", card))
+    plan = backend.detail(db, "indkoeb", card)["proposal"]
+    assert plan["quantity"] == 18 and plan["unconfirmed"] == 20
+    fields = approval(db, card)
+    with pytest.raises(backend.Problem, match="leverandøren"):
+        act(db, "indkoeb", "decide", **fields)
+    assert backend.detail(db, "indkoeb", card)["pending"]
+    order = act(db, "indkoeb", "decide", checked_orders=plan["check_reference"], **fields)
+    assert backend.detail(db, "indkoeb", order["id"])["ordered"] == 18
 
 
 def test_warehouse_request_api_checks_date_and_source(client, monkeypatch):

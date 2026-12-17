@@ -1,4 +1,4 @@
-{% from 'ui.html' import date_dk, schedule %}
+{% from 'ui.html' import date_dk, schedule, check_open, confirm_check %}
 {% set plan = data.plan %}
 {% set month = months[plan.month - 1] %}
 {% set previous = months[plan.month - 2] %}
@@ -57,7 +57,7 @@
         <th>{{ previous_label }}</th>
         <th>Skøn i {{ month }}</th>
         <th>På lager</th>
-        <th>På vej</th>
+        <th>Bestilt</th>
         <th>Foreslået køb</th>
       </tr>
     </thead>
@@ -85,10 +85,11 @@
             {% if item.reserved %}<small>{{ item.reserved }} lovet væk</small>{% endif %}
             {% if item.held %}<small>{{ item.held }} holdt tilbage</small>{% endif %}
           </td>
-          <td data-label="På vej">{{ item.incoming }}</td>
+          <td data-label="Bestilt">{{ item.incoming }}</td>
           <td>
-            {% if item.excluded %}
-              <small>{{ item.excluded }} tæller ikke med på grund af levering eller holdbarhed.</small>
+            {{ check_open(item) }}
+            {% if item.excluded > item.unconfirmed %}
+              <small>{{ item.excluded - item.unconfirmed }} tæller ikke med på grund af levering eller holdbarhed.</small>
             {% endif %}
             {% if not item.quantity %}
               <span class="tag">{{ icon('check') }} Behov dækket</span>
@@ -102,6 +103,7 @@
                 <input type="hidden" name="month" value="{{ plan.month }}">
                 <input type="hidden" name="quantity" value="{{ item.quantity }}">
                 <input type="hidden" name="delivery_date" value="{{ item.delivery_date }}">
+                {{ confirm_check(item.check_reference) }}
                 <button class="primary">
                   Bestil {{ item.quantity }} {{ 'kasse' if item.quantity == 1 else 'kasser' }}
                   <span class="sr">{{ item.product|lower }} hos {{ item.supplier }}</span>

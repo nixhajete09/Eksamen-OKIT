@@ -1,16 +1,16 @@
 {
   "uid": "mbfood-drift",
   "title": "Platformens drift",
-  "description": "Se, om MBflow svarer, og om der har været serverfejl.",
+  "description": "Følg appen, databasen og trafikken. Se også fejl og alarmer.",
   "tags": [
     "MBflow"
   ],
   "timezone": "browser",
   "schemaVersion": 40,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
   "time": {
-    "from": "now-3h",
+    "from": "now-30m",
     "to": "now"
   },
   "panels": [
@@ -18,29 +18,31 @@
       "id": 5,
       "type": "stat",
       "title": "Kan MBflow svare?",
-      "description": "Prometheus tjekker hvert 10. sekund. Efter 30 sekunder uden svar skal I tjekke driften. Hvis problemet varer et minut, sender Grafana en mail til testindbakken. Der kommer en ny, når målingerne er tilbage.",
+      "description": "Prometheus henter målinger hvert 10. sekund. Et svar viser, at appen kan nås. Se den næste boks for databasen.",
       "datasource": {
         "type": "prometheus",
         "uid": "mbfood-prom"
       },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
       "targets": [
         {
+          "expr": "min(up{job=\"mbfood\"}) or vector(-1)",
           "refId": "A",
-          "expr": "min(up{job=\"mbfood\"} + 2 * (max_over_time(up{job=\"mbfood\"}[30s]) == bool 0) * (count_over_time(up{job=\"mbfood\"}[30s]) >= bool 2)) or vector(-1)",
+          "legendFormat": "",
           "instant": true,
           "range": false
         }
       ],
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 5
-      },
       "options": {
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "textMode": "value",
-        "graphMode": "none"
+        "graphMode": "none",
+        "justifyMode": "center"
       },
       "fieldConfig": {
         "defaults": {
@@ -49,13 +51,135 @@
             {
               "type": "value",
               "options": {
-                "-1": { "text": "Ingen data", "color": "#808080" },
-                "0": { "text": "Intet svar", "color": "red" },
-                "1": { "text": "Svar", "color": "green" },
-                "2": { "text": "Intet svar · tjek driften", "color": "red" }
+                "0": {
+                  "text": "Intet svar",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Svar",
+                  "color": "green"
+                },
+                "-1": {
+                  "text": "Ingen data",
+                  "color": "#808080"
+                }
               }
             }
           ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Kan appen læse databasen?",
+      "description": "MBflow prøver at læse lageret. Uden svar fra appen kender vi ikke databasens status.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mbfood-prom"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "expr": "min(mbfood_database_up{job=\"mbfood\"} and (up{job=\"mbfood\"} == 1)) or vector(-1)",
+          "refId": "A",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "textMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Ingen data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Nej",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Ja",
+                  "color": "green"
+                },
+                "-1": {
+                  "text": "Ukendt",
+                  "color": "#808080"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Gns. svartid · 5 min.",
+      "description": "Appens gennemsnitlige tid frem til svaret er klar, uden netværkstid, statiske filer og automatiske tjek. Ingen trafik betyder, at der ikke er kald at beregne tid for.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mbfood-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "expr": "1000 * sum(rate(mbfood_http_request_duration_seconds_total{job=\"mbfood\"}[5m]) and (up{job=\"mbfood\"} == 1)) / (sum(rate(mbfood_http_requests_total{job=\"mbfood\"}[5m]) and (up{job=\"mbfood\"} == 1)) > 0) or ((sum(rate(mbfood_http_requests_total{job=\"mbfood\"}[5m]) and (up{job=\"mbfood\"} == 1)) == 0) - 2) or vector(-1)",
+          "refId": "A",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "textMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Ingen data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Ingen data",
+                  "color": "#808080"
+                },
+                "-2": {
+                  "text": "Ingen trafik",
+                  "color": "#808080"
+                }
+              }
+            }
+          ],
+          "unit": "ms",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
         },
         "overrides": []
       }
@@ -69,48 +193,220 @@
         "type": "prometheus",
         "uid": "mbfood-prom"
       },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
       "targets": [
         {
+          "expr": "sum(increase(mbfood_http_errors_total{job=\"mbfood\"}[15m]) and (up{job=\"mbfood\"} == 1)) or vector(-1)",
           "refId": "A",
-          "expr": "sum(increase(mbfood_http_errors_total{job=\"mbfood\"}[15m]) and (up{job=\"mbfood\"} == 1) and (time() - timestamp(mbfood_http_errors_total{job=\"mbfood\"}) < 30)) or vector(-1)",
+          "legendFormat": "",
           "instant": true,
           "range": false
         }
       ],
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 12,
-        "h": 5
-      },
       "options": {
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "textMode": "value",
-        "graphMode": "none"
+        "graphMode": "none",
+        "justifyMode": "center"
       },
       "fieldConfig": {
         "defaults": {
-          "decimals": 0,
           "noValue": "Ingen data",
+          "decimals": 0,
           "mappings": [
             {
               "type": "value",
               "options": {
-                "-1": { "text": "Ingen data", "color": "#808080" }
+                "-1": {
+                  "text": "Ingen data",
+                  "color": "#808080"
+                }
               }
             }
           ],
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "value": null, "color": "#808080" },
-              { "value": 0, "color": "green" },
-              { "value": 1, "color": "red" }
+              {
+                "value": null,
+                "color": "#808080"
+              },
+              {
+                "value": 0,
+                "color": "green"
+              },
+              {
+                "value": 1,
+                "color": "red"
+              }
             ]
           }
         },
         "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Aktivitet i MBflow",
+      "description": "Anslået antal kald pr. minut. Her tæller både sider og API-kald. Filer og automatiske driftstjek tæller ikke med.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mbfood-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(mbfood_http_requests_total{job=\"mbfood\"}[1m]) and (up{job=\"mbfood\"} == 1)) * 60",
+          "refId": "A",
+          "legendFormat": "Kald pr. minut",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "axisLabel": "Kald pr. minut",
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 20,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "showLegend": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "alertlist",
+      "title": "Driftsalarm",
+      "description": "Efter ét minut uden svar fra appen eller databasen sender Grafana en mail til testindbakken. En ny mail fortæller, når begge svarer igen.",
+      "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "dashboardAlerts": true,
+        "viewMode": "list",
+        "groupMode": "default",
+        "maxItems": 3,
+        "sortOrder": 1,
+        "stateFilter": {
+          "firing": true,
+          "pending": true,
+          "noData": true,
+          "normal": true,
+          "error": true,
+          "recovering": true
+        },
+        "showInstances": false
+      }
+    },
+    {
+      "id": 11,
+      "type": "state-timeline",
+      "title": "Hvornår var der kontakt?",
+      "description": "Grøn betyder kontakt. Rød betyder manglende svar. Grå betyder, at vi ikke har en måling. Vælg et tidsrum øverst for at se tidligere udfald.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mbfood-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "expr": "min(up{job=\"mbfood\"}) or vector(-1)",
+          "refId": "A",
+          "legendFormat": "MBflow",
+          "instant": false,
+          "range": true
+        },
+        {
+          "expr": "min(mbfood_database_up{job=\"mbfood\"} and (up{job=\"mbfood\"} == 1)) or vector(-1)",
+          "refId": "B",
+          "legendFormat": "Database",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Ingen kontakt",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Kontakt",
+                  "color": "green"
+                },
+                "-1": {
+                  "text": "Ukendt",
+                  "color": "#808080"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 78,
+            "lineWidth": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "auto",
+        "alignValue": "center",
+        "rowHeight": 0.72,
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
       }
     }
   ],

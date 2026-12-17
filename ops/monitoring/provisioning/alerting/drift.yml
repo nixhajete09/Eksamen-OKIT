@@ -11,9 +11,9 @@ contactPoints:
           addresses: $MBFOOD_ALERT_EMAIL
           subject: '{{ if eq .Status "firing" }}MBflow mangler svar{{ else }}MBflow svarer igen{{ end }}'
           message: >-
-            {{ if eq .Status "firing" }}Grafana har manglet kontakt i et minut.
+            {{ if eq .Status "firing" }}MBflow eller databasen har ikke svaret i et minut.
             Åbn Platformens drift og tjek appen, databasen og Prometheus.
-            {{ else }}Målingerne er tilbage. Tjek historikken, før du gentager en bestilling.{{ end }}
+            {{ else }}MBflow og databasen svarer igen. Tjek historikken, før du gentager en bestilling.{{ end }}
 
 groups:
   - orgId: 1
@@ -22,7 +22,7 @@ groups:
     interval: 10s
     rules:
       - uid: mbfood-kontakt
-        title: Kontakt til MBflow
+        title: Kontakt til MBflow og databasen
         for: 1m
         noDataState: Alerting
         execErrState: Alerting
@@ -32,13 +32,13 @@ groups:
           summary: Tjek forbindelsen mellem Prometheus, appen og databasen.
         condition: B
         data:
-          # Appen læser databasen ved hver måling. Et manglende svar giver 0.
+          # Begge målinger skal være 1. Mangler en af dem, får vi 0.
           - refId: A
             datasourceUid: mbfood-prom
             relativeTimeRange: {from: 60, to: 0}
             model:
               refId: A
-              expr: 'min(up{job="mbfood"}) or vector(0)'
+              expr: 'min(up{job="mbfood"} * mbfood_database_up{job="mbfood"}) or vector(0)'
               instant: true
               range: false
           - refId: B
