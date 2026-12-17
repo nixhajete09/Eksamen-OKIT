@@ -4,9 +4,9 @@
 
 Havnekøkkenet vil købe 22 kasser fiskefilet. MB FOOD har kun 4. Følg fem medarbejdere, der sammen sørger for, at kunden får sine varer, og at MB FOOD får sin betaling.
 
-**På denne gren** tjekker MBflow ved hver udlevering, at varen holder til kundens dato. Indkøberen får også en advarsel, når et tidligere køb har en usikker levering. [Start lokalt](#start-lokalt) for at prøve den nye version. [Se, hvad prognosen rammer rigtigt og forkert](docs/beslutningsgrundlag.md).
+MBflow tjekker ved hver udlevering, at varen holder til kundens dato. Indkøberen får en advarsel, når et tidligere køb har en usikker levering. [Se, hvad prognosen rammer rigtigt og forkert](docs/beslutningsgrundlag.md).
 
-**Gruppens udgivne version** kører separat på Azure. Ændringerne på denne gren er ikke lagt på Azure.
+**Til bedømmelse** kan du [starte MBflow lokalt fra `main`](#start-lokalt) uden adgang til Azure. Rapporten tager udgangspunkt i [kodeversion `5c8c0d9`](https://github.com/nixhajete09/Eksamen-OKIT/tree/5c8c0d943a896c913bc6b93ad9ff39b7576d6461). Azure opdateres separat og kan køre en anden version.
 
 **[Åbn MBflow på Azure](https://mbfood.20-91-193-131.sslip.io/)** · [Design og UI](https://mbfood.20-91-193-131.sslip.io/design) · [Swagger](https://mbfood.20-91-193-131.sslip.io/docs)
 
@@ -26,14 +26,14 @@ Linkene virker, når gruppen har [startet begge maskiner i Azure](ops/azure/demo
 
 ## Start lokalt
 
-Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Python 3.10 eller nyere, OpenSSL og Docker med Compose, der understøtter `include`. Start Docker. Hent denne gren i en ny mappe, hvis du ikke allerede har gjort det.
+Brug en terminal på Mac, Linux eller i WSL på Windows. Du skal have Git, Python 3.10 eller nyere, OpenSSL og Docker med Compose, der understøtter `include`. Start Docker, og hent `main` i en ny mappe.
 
 ```sh
-git clone --branch eksamen/mbflow-beslutningsgrundlag-151226 --single-branch https://github.com/nixhajete09/Eksamen-OKIT.git MBflow
+git clone --branch main --single-branch https://github.com/nixhajete09/Eksamen-OKIT.git MBflow
 cd MBflow
 ```
 
-**Har du allerede en lokal installation af MBflow?** Giv kopien sin egen database, sit eget Docker-image og sine egne porte med disse to linjer, før du starter. Brug samme terminal til start, test og stop. Åbn i så fald [MBflow på 18200](http://127.0.0.1:18200/login) og [Grafana på 13200](http://127.0.0.1:13200/d/bi-december). Genbrug de to linjer i en ny terminal.
+**Har du allerede en lokal installation af MBflow?** Giv kopien sin egen database, sit eget Docker-image og sine egne porte med disse to linjer, før du starter. Brug samme terminal til start, test og stop. Åbn i så fald [MBflow på 18200](http://127.0.0.1:18200/login) og [Grafana på 13200](http://127.0.0.1:13200/d/bi-december). Genbrug de to linjer i en ny terminal. Luk først eventuelle Azure-tunneler på de samme porte.
 
 ```sh
 export COMPOSE_PROJECT_NAME=mbflow-eksamen MBFOOD_WEB_IMAGE=mbflow-eksamen-web:local
@@ -46,7 +46,7 @@ Start MBflow fra projektmappen.
 ./ops/start.sh
 ```
 
-Åbn det link, som terminalen viser, og vælg **Start demo som Salg**. Lokalt kan du skifte rolle med ét klik. Alle links herunder bruger standardportene 8200, 3200 og 8025.
+Åbn [MBflow lokalt](http://127.0.0.1:8200/login) eller brug adressen fra terminalen, og vælg **Start demo som Salg**. Lokalt kan du skifte rolle med ét klik. Alle links herunder bruger standardportene 8200, 3200 og 8025.
 
 <details>
 <summary>Se startsiden og kvitteringen fra C5-øvelsen</summary>
